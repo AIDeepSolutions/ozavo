@@ -42,7 +42,7 @@ services:
   # docs/decisions/0022-base-de-conhecimento.md). Vem de Debian (glibc), não de Alpine: quem atualiza
   # de uma instalação anterior precisa reconstruir os índices de texto uma vez (docs/guides/base-de-conhecimento.md).
   postgres:
-    image: pgvector/pgvector:0.8.2-pg17-bookworm@sha256:feb68f4f15446397d8cac7f4fe48fe4586de83160d1fc48b46283312d1a33966
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     restart: unless-stopped
     environment:
       POSTGRES_USER: ozavo
