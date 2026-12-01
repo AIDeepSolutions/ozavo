@@ -336,6 +336,8 @@ export interface Finops {
     costPerMinuteCents: number | null;
     withinTarget: boolean | null;
   };
+  byComponent?: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; usdCents: number }>;
+  telephony?: { recordedBrlCents: number | null; ratedCalls: number; unratedCalls: number; monthlyFeesBrlCents: number };
   costTargetCentsPerMinute: number;
   settings: OperationSettings;
   alerts: Array<{ threshold: number; at: string }>;
