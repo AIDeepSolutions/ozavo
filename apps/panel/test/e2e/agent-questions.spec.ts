@@ -129,3 +129,108 @@ test("Escrever do zero abre o formulário livre sem criar agente", async ({ page
   await page.getByRole("textbox", { name: agents.instructions }).fill("Atenda com calma.");
   expect(writes).toEqual([]);
 });
+
+test("responder por áudio funciona nas 6 perguntas e a IA continua a partir do texto transcrito", async ({ page }) => {
+  await signIn(page);
+
+  await page.addInitScript(() => {
+    const fakeTrack = { stop() {} };
+    const fakeStream = { getTracks: () => [fakeTrack] };
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => fakeStream },
+    });
+    class FakeMediaRecorder {
+      state = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: "audio/webm" }) });
+        this.onstop?.();
+      }
+    }
+    (window as unknown as { MediaRecorder: unknown }).MediaRecorder = FakeMediaRecorder;
+  });
+
+  let transcribeCall = 0;
+  const spokenByQuestion = [
+    "Clínica Aurora no Centro de Campinas, odontologia completa.",
+    "Pacientes novos e remarcações.",
+    "Agendar e remarcar horários oferecendo duas opções.",
+    "Avaliação gratuita e limpeza a partir de R$ 180.",
+    "Passar para recepção em reclamação ou dor forte.",
+    "Nunca dar diagnóstico nem prometer desconto.",
+  ];
+  await page.route("**/api/v1/agents/assist/transcribe", async (route) => {
+    const text = spokenByQuestion[transcribeCall++] ?? "Resposta falada.";
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, data: { text, provider: "deepgram" } }) });
+  });
+
+  const seenAnswersInSuggest: Array<Record<string, string>> = [];
+  await page.route("**/api/v1/agents/assist", async (route) => {
+    const body = route.request().postDataJSON() as { mode: "suggest" | "compose"; answers?: Record<string, string> };
+    if (body.mode === "suggest") {
+      seenAnswersInSuggest.push(body.answers ?? {});
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, data: { text: "Sugestão da IA.", source: "ai" } }) });
+      return;
+    }
+    const text = `${w.sections.who}\n${body.answers?.company ?? ""}\n\n${w.sections.limits}\n${body.answers?.never ?? ""}`;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, data: { text, source: "ai" } }) });
+  });
+
+  await page.goto("/agents/new");
+  await page.getByRole("button", { name: w.startQuestions, exact: true }).click();
+
+  const questionTitles = [
+    w.questions.company.title,
+    w.questions.callers.title,
+    w.questions.autonomy.title,
+    w.questions.facts.title,
+    w.questions.handoff.title,
+    w.questions.never.title,
+  ];
+  for (let i = 0; i < 6; i++) {
+    await page.getByRole("button", { name: w.audioRecord, exact: true }).click();
+    await expect(page.getByText(w.audioStopHint)).toBeVisible();
+    await page.getByRole("button", { name: w.audioStop, exact: true }).click();
+    await expect(page.getByText(w.audioDoneLead)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: questionTitles[i] })).toHaveValue(spokenByQuestion[i] ?? "");
+    await page.getByRole("button", { name: i === 5 ? w.compose : w.next, exact: true }).click();
+  }
+
+  expect(seenAnswersInSuggest.some((ans) => ans.company === spokenByQuestion[0])).toBe(true);
+  await expect(page.getByRole("textbox", { name: w.composedLabel })).toContainText("Clínica Aurora no Centro de Campinas");
+});
+
+test("falha de microfone ou transcrição mostra aviso curto e não trava a digitação", async ({ page }) => {
+  await signIn(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          throw new DOMException("Permission denied", "NotAllowedError");
+        },
+      },
+    });
+  });
+
+  await page.route("**/api/v1/agents/assist", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, data: { text: "Sugestão.", source: "ai" } }) });
+  });
+
+  await page.goto("/agents/new");
+  await page.getByRole("button", { name: w.startQuestions, exact: true }).click();
+  await page.getByRole("button", { name: w.audioRecord, exact: true }).click();
+  await expect(page.getByText(w.audioPermissionDenied)).toBeVisible();
+
+  // Continua digitando e avançando normalmente.
+  await page.getByRole("textbox", { name: w.questions.company.title }).fill("Clínica Aurora");
+  await expect(page.getByRole("button", { name: w.next, exact: true })).toBeEnabled();
+});

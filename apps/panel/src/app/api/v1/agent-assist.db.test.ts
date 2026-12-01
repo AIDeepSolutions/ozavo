@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pt from "../../../i18n/pt-BR/agents";
 import { SECRET_KEY, call, createOrganization, createUser, insert, startPanel } from "../../../../test/kit";
 import { POST as assist } from "./agents/assist/route";
+import { POST as transcribe } from "./agents/assist/transcribe/route";
 
 const panel = startPanel();
 
@@ -252,5 +253,85 @@ describe("POST /api/v1/agents/assist", () => {
       q.many<{ id: string }>("select id::text from organization_events where kind = 'agent_prompt_assisted'"),
     );
     expect(leakedEvents).toEqual([]);
+  });
+});
+
+function audioForm(bytes: Uint8Array, extra: Record<string, string> = {}): FormData {
+  const form = new FormData();
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  form.set("audio", new File([copy], "resposta.wav", { type: "audio/wav" }));
+  for (const [k, v] of Object.entries(extra)) form.set(k, v);
+  return form;
+}
+
+async function postTranscribe(cookie: string | undefined, form: FormData) {
+  const headers: Record<string, string> = {};
+  if (cookie) headers.cookie = cookie;
+  const request = new Request("http://panel.test/api/v1/agents/assist/transcribe", {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  const response = await transcribe(request, { params: Promise.resolve(undefined) });
+  const body = (await response.json()) as { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+  return { status: response.status, data: body.data, code: body.error?.code };
+}
+
+describe("POST /api/v1/agents/assist/transcribe", () => {
+  it("transcreve áudio usando a chave da empresa e registra o custo em organization_events", async () => {
+    panel.deps.fetch = async (url) => {
+      expect(String(url)).toContain("api.deepgram.com/v1/listen");
+      return Response.json({
+        metadata: { duration: 15 },
+        results: { channels: [{ alternatives: [{ transcript: "Clínica Aurora, aberta das 8h às 19h." }] }] },
+      });
+    };
+
+    const before = await withOrg(panel.app, orgWithKey, (q) =>
+      q.many<{ id: string }>("select id::text from organization_events where kind = 'agent_prompt_assisted' and payload->>'mode' = 'transcribe'"),
+    );
+
+    const res = await postTranscribe(ownerWithKey, audioForm(new Uint8Array([1, 2, 3, 4]), { locale: "pt-BR", seconds: "15" }));
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({
+      text: "Clínica Aurora, aberta das 8h às 19h.",
+      provider: "deepgram",
+      model: "nova-3",
+    });
+
+    const after = await withOrg(panel.app, orgWithKey, (q) =>
+      q.many<{ payload: { mode?: string; provider?: string; costMicrocents?: number; fallback?: boolean } }>(
+        "select payload from organization_events where kind = 'agent_prompt_assisted' and payload->>'mode' = 'transcribe' order by id desc",
+      ),
+    );
+    expect(after.length).toBe(before.length + 1);
+    expect(after[0]?.payload).toMatchObject({ mode: "transcribe", provider: "deepgram", fallback: false });
+    expect(after[0]?.payload.costMicrocents ?? 0).toBeGreaterThan(0);
+  });
+
+  it("falha da transcrição devolve 502 limpo e respeita permissões/isolamento (401, 403, 404, 409)", async () => {
+    panel.deps.fetch = async () => new Response("upstream down", { status: 502 });
+    const failed = await postTranscribe(ownerWithKey, audioForm(new Uint8Array([1, 2, 3, 4]), { locale: "pt-BR" }));
+    expect([failed.status, failed.code]).toEqual([502, "transcription_failed"]);
+
+    let providerCalls = 0;
+    panel.deps.fetch = async () => {
+      providerCalls++;
+      return Response.json({});
+    };
+
+    const unauth = await postTranscribe(undefined, audioForm(new Uint8Array([1, 2, 3])));
+    expect([unauth.status, unauth.code]).toEqual([401, "unauthenticated"]);
+
+    const forbidden = await postTranscribe(operatorWithKey, audioForm(new Uint8Array([1, 2, 3])));
+    expect([forbidden.status, forbidden.code]).toEqual([403, "forbidden"]);
+
+    const crossOrg = await postTranscribe(ownerWithoutKey, audioForm(new Uint8Array([1, 2, 3]), { agentId: agentOfOrgWithKey }));
+    expect([crossOrg.status, crossOrg.code]).toEqual([404, "not_found"]);
+
+    const noKey = await postTranscribe(ownerWithoutKey, audioForm(new Uint8Array([1, 2, 3])));
+    expect([noKey.status, noKey.code]).toEqual([409, "transcription_no_key"]);
+    expect(providerCalls).toBe(0);
   });
 });

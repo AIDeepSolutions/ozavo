@@ -3,6 +3,8 @@ import en from "../i18n/en/agents";
 import es from "../i18n/es/agents";
 import pt from "../i18n/pt-BR/agents";
 import { buildComposeMessages, buildSuggestMessages, callAssistProvider, type ResolvedAssistProvider } from "./agent-assist";
+import { transcribeAudioWithProvider } from "./agent-assist-transcribe";
+import { encodeMonoWav } from "../app/(app)/agents/audio-wav";
 import type { WizardAnswers, WizardNorth } from "../app/(app)/agents/instruction-builder";
 
 const northHealth: WizardNorth = {
@@ -168,5 +170,42 @@ describe("agent-assist prompts e provedores", () => {
         }),
     });
     expect(timeoutFail).toMatchObject({ ok: false, failure: "timeout", status: null });
+  });
+
+  it("gera WAV PCM16 mono válido e transcreve via Deepgram com cálculo de custo e tratamento de falha", async () => {
+    const wav = encodeMonoWav(new Float32Array([0, 0.5, -0.5, 0.25]), 16000);
+    expect(Buffer.from(wav.subarray(0, 4)).toString("ascii")).toBe("RIFF");
+    expect(Buffer.from(wav.subarray(8, 12)).toString("ascii")).toBe("WAVE");
+    expect(wav.byteLength).toBe(44 + 8);
+
+    let seenAuth = "";
+    const ok = await transcribeAudioWithProvider(
+      { kind: "deepgram", engineId: "deepgram-openrouter-cartesia", apiKey: "dg-secret", model: "nova-3" },
+      { audio: wav, mimeType: "audio/wav", seconds: 6, language: "pt-BR" },
+      {
+        fetch: async (_url, init) => {
+          seenAuth = new Headers(init?.headers).get("authorization") ?? "";
+          return Response.json({
+            metadata: { duration: 12 },
+            results: { channels: [{ alternatives: [{ transcript: "Clínica Aurora no Centro de Campinas." }] }] },
+          });
+        },
+      },
+    );
+    expect(seenAuth).toBe("Token dg-secret");
+    expect(ok).toMatchObject({
+      ok: true,
+      text: "Clínica Aurora no Centro de Campinas.",
+      provider: "deepgram",
+      model: "nova-3",
+    });
+    if (ok.ok) expect(ok.usage.costMicrocents).toBeGreaterThan(0);
+
+    const fail = await transcribeAudioWithProvider(
+      { kind: "deepgram", engineId: "deepgram-openrouter-cartesia", apiKey: "dg-secret", model: "nova-3" },
+      { audio: wav, mimeType: "audio/wav", seconds: 6, language: "pt-BR" },
+      { fetch: async () => new Response("err", { status: 503 }) },
+    );
+    expect(fail).toMatchObject({ ok: false, failure: "http_error", status: 503, provider: "deepgram" });
   });
 });
