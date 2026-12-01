@@ -138,6 +138,31 @@ O custo dos provedores vem do extrato, que é medido em dólar. Para virar real,
 cotação; o custo de telefonia por minuto também é informado. Sem um dos dois, a tela mostra
 "Sem dado" na margem em vez de um número errado.
 
+## Simulador de venda
+
+Tela **Plataforma › Simulador de venda** (`/platform/simulator`), para o comercial usar na frente
+do cliente. Entra quem é da organização da plataforma, em qualquer papel; uma empresa cliente é
+recusada (`platform_only`).
+
+`POST /api/v1/platform/simulator` recebe ligações por mês, duração média, % atendidas e,
+opcionais, pico ao mesmo tempo, gasto mensal de hoje do cliente, taxa de implantação e preço do
+minuto excedente. A conta (`simulateSale`, em `packages/core/src/sales-simulator.ts`):
+
+- minutos por mês = ligações × % atendidas × duração, arredondado para cima;
+- para cada plano do catálogo: mensalidade + minutos além da franquia × preço do excedente;
+- recomenda o menor total entre os planos que aguentam o pico; acima de todos, Personalizado;
+- gasto do 1º ano = implantação + 12 × mensalidade; economia, retorno do 1º ano e prazo para a
+  economia pagar a implantação.
+
+Nada é inventado: valor que o comercial não informou fica "Não informado" (`null`), nunca zero.
+Os preços são os do catálogo (especificação de 2026-11-16); a taxa de implantação é a da opção C
+da proposta comercial, como item à parte, e não tem valor padrão.
+
+Nosso custo e a margem (`internal`) só vão na resposta para dono ou administrador da plataforma,
+decidido na rota; a tela os mostra num bloco fechado, "não mostrar ao cliente". Por enquanto o
+custo por minuto é provisório e sem valor (`PROVISIONAL_COST_PER_MINUTE`); ele passa a vir do
+custo medido por componente quando esse custo existir.
+
 ## O que ficou de fora
 
 - **Painel consolidado de todas as organizações.** A tela é por organização. Uma visão que
