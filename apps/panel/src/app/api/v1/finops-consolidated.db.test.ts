@@ -36,6 +36,6 @@ describe("GET /api/v1/finops/consolidated", () => {
 
   it("empresa cliente e operador da plataforma não leem", async () => {
     expect(await call(consolidated, { cookie: tenantOwner })).toMatchObject({ status: 403, code: "platform_only" });
-    expect(await call(consolidated, { cookie: platformOperator })).toMatchObject({ status: 403, code: "forbidden" });
+    expect(await call(consolidated, { cookie: platformOperator })).toMatchObject({ status: 403, code: "platform_role" });
   });
 });

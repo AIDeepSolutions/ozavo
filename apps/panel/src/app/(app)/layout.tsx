@@ -11,8 +11,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   const session = await findSession(serverDeps(), jar.get(SESSION_COOKIE)?.value);
   if (!session) redirect("/login");
-  // Só decide o que a lateral oferece; cada rota da área de plataforma confere de novo.
-  const platform = await withOrg(serverDeps().db, session.organizationId, isPlatformOrganization);
+  // Só decide o que a lateral oferece; cada rota da área de plataforma confere de novo. Sem papel
+  // de plataforma (MT-15), a área não aparece nem para o dono da organização da plataforma.
+  const platform = session.platformRole !== null && (await withOrg(serverDeps().db, session.organizationId, isPlatformOrganization));
   const theme = jar.get(THEME_COOKIE)?.value;
   return (
     <LiveProvider>

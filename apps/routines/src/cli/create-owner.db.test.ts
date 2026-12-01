@@ -53,6 +53,19 @@ describe("createOwner", () => {
     expect(await tasksOf(app, result.organizationId)).toEqual([]);
   });
 
+  it("MT-15: o dono nasce admin de plataforma só se a organização dele é a plataforma", async () => {
+    const result = await createOwner(app, input());
+    if (!result.created) throw new Error("expected the owner to be created");
+    const row = await withSystem(app, (q) =>
+      q.one<{ platform: boolean; platform_role: string | null }>(
+        "select o.platform, u.platform_role from users u join organizations o on o.id = u.organization_id where u.id = $1",
+        [result.userId],
+      ),
+    );
+    // O banco de teste é compartilhado: quem é a plataforma depende da ordem dos arquivos. A regra vale nos dois casos.
+    expect(row?.platform_role).toBe(row?.platform ? "admin" : null);
+  });
+
   it("é idempotente: e-mail já cadastrado não cria nada, nem com outra caixa de letras", async () => {
     const data = input();
     await createOwner(app, data);

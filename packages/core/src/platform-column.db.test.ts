@@ -38,3 +38,38 @@ describe("coluna platform", () => {
     expect(await platformOf(org)).toBe(false);
   });
 });
+
+/** MT-15: o papel de plataforma também só muda pelo papel de sistema. */
+describe("coluna users.platform_role", () => {
+  const newUser = (org: string, platformRole: string | null = null) =>
+    withSystem(app, async (q) => {
+      const row = await q.one<{ id: string }>(
+        "insert into users (organization_id, email, name, password_hash, role, platform_role) values ($1, $2, 'X', 'x', 'owner', $3) returning id",
+        [org, `papel-${org}-${platformRole ?? "nenhum"}@example.test`, platformRole],
+      );
+      return row?.id ?? "";
+    });
+  const roleOf = async (id: string): Promise<string | null> =>
+    (await owner.pool.query<{ platform_role: string | null }>("select platform_role from users where id = $1", [id])).rows[0]?.platform_role ?? null;
+
+  it("o papel de aplicação não concede nem tira papel de plataforma", async () => {
+    const org = await createOrganization(app, "papel pelo app");
+    const plain = await newUser(org);
+    await expect(withOrg(app, org, (q) => q.exec("update users set platform_role = 'admin' where id = $1", [plain]))).rejects.toThrow(/platform_role/);
+    expect(await roleOf(plain)).toBeNull();
+    const granted = await newUser(org, "admin");
+    await expect(withOrg(app, org, (q) => q.exec("update users set platform_role = null where id = $1", [granted]))).rejects.toThrow(/platform_role/);
+    await expect(
+      withOrg(app, org, (q) => q.exec("insert into users (organization_id, email, name, password_hash, role, platform_role) values ($1, 'novo-papel@example.test', 'X', 'x', 'owner', 'support')", [org])),
+    ).rejects.toThrow(/platform_role/);
+  });
+
+  it("o papel de aplicação ainda muda o resto da pessoa, e o sistema muda o papel", async () => {
+    const org = await createOrganization(app, "papel pelo sistema");
+    const id = await newUser(org, "support");
+    await withOrg(app, org, (q) => q.exec("update users set name = 'Outro', role = 'admin' where id = $1", [id]));
+    expect(await roleOf(id)).toBe("support");
+    await withSystem(app, (q) => q.exec("update users set platform_role = 'admin' where id = $1", [id]));
+    expect(await roleOf(id)).toBe("admin");
+  });
+});

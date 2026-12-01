@@ -5,12 +5,18 @@ import type { z, ZodType } from "zod";
 import { trustedProxyHops } from "./client-ip";
 
 export type Role = "owner" | "admin" | "operator";
+/**
+ * Papel na área de plataforma, separado do papel na organização (MT-15). `admin` lê e escreve,
+ * `support` só lê, `null` não entra. Só o papel de sistema o concede (gatilho no banco).
+ */
+export type PlatformRole = "admin" | "support";
 
 export interface Session {
   id: string;
   userId: string;
   organizationId: string;
   role: Role;
+  platformRole: PlatformRole | null;
   name: string;
   email: string;
 }
@@ -161,7 +167,7 @@ export async function findSession(deps: ServerDeps, token: string | undefined): 
   if (!token) return null;
   return withSystem(deps.db, (q) =>
     q.one<Session>(
-      `select s.id, s.user_id as "userId", s.organization_id as "organizationId", u.role, u.name, u.email
+      `select s.id, s.user_id as "userId", s.organization_id as "organizationId", u.role, u.platform_role as "platformRole", u.name, u.email
          from sessions s join users u on u.id = s.user_id and u.organization_id = s.organization_id
         where s.token_hash = $1 and s.expires_at > $2 and u.disabled_at is null`,
       [hashToken(token), deps.clock.now()],
@@ -180,6 +186,12 @@ export const CONFIG_ROLES: readonly Role[] = ["owner", "admin"];
 /** Único lugar que decide o que cada papel pode. Sem `allowed`, exige quem altera configuração. */
 export function requireRole(session: Session, allowed: readonly Role[] = CONFIG_ROLES): void {
   if (!allowed.includes(session.role)) throw new ApiError(403, "forbidden", "Your role cannot change this. Ask an owner or admin.");
+}
+
+/** Leitura da área de plataforma: `admin` e `support`. Escrita: só `admin`. */
+export function canUsePlatform(platformRole: PlatformRole | null, method: string): boolean {
+  if (platformRole === "admin") return true;
+  return platformRole === "support" && (method === "GET" || method === "HEAD");
 }
 
 export interface RouteContext {
@@ -209,9 +221,11 @@ interface HandleOptions<S extends ZodType, R> {
   /** Rota que altera configuração: só `owner` e `admin`. */
   configure?: boolean;
   /**
-   * Rota comercial (plano, franquia, limites da conta compartilhada): além de `configure`, só a
-   * organização que administra a instalação (`organizations.platform`). Uma empresa cliente lê,
-   * mas não grava: senão ela mesma subiria a própria franquia ou afrouxaria as travas.
+   * Rota comercial (plano, franquia, limites da conta compartilhada): só a organização que
+   * administra a instalação (`organizations.platform`) e, nela, só quem tem papel de plataforma
+   * (`users.platform_role`): `support` lê (GET), `admin` lê e escreve. Ser dono ou administrador
+   * da organização da plataforma não basta (MT-15). Uma empresa cliente não grava: senão ela
+   * mesma subiria a própria franquia ou afrouxaria as travas.
    */
   platform?: boolean;
   /**
@@ -235,7 +249,7 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
     try {
       const deps = serverDeps();
       const session = await requireSession(request, deps);
-      if (options.configure || options.platform) requireRole(session);
+      if (options.configure) requireRole(session);
       const params = (await context.params) ?? {};
       // Id malformado nunca chega ao banco: para quem chama, é só um registro que não existe.
       if (params.id !== undefined && !UUID.test(params.id)) throw new ApiError(404, "not_found", "Not found.");
@@ -245,6 +259,9 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
       const result = await org(async (q) => {
         if (options.platform && !(await isPlatformOrganization(q))) {
           throw new ApiError(403, "platform_only", "Only the organization that runs this installation can change plans and operation limits.");
+        }
+        if (options.platform && !canUsePlatform(session.platformRole, request.method)) {
+          throw new ApiError(403, "platform_role", "Your platform role does not allow this. Ask a platform admin.");
         }
         return fn({ ...base, q });
       });

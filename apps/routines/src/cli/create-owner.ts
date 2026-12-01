@@ -63,6 +63,9 @@ export async function createOwner(db: Db, input: OwnerInput): Promise<CreateOwne
       name,
       passwordHash,
     ]);
+    // O dono da organização da plataforma nasce com o papel de plataforma `admin` (MT-15): senão a
+    // instalação nova nasceria sem ninguém que abra a área de plataforma.
+    await q.exec("update users set platform_role = 'admin' where id = $1 and exists (select from organizations where id = $2 and platform)", [userId, organizationId]);
     await q.exec("insert into outbound_policy (organization_id, enabled) values ($1, false)", [organizationId]);
     const agentId = await insert(
       "insert into agents (organization_id, name, role_label, instructions, greeting, engine, language, tools) values ($1, $2, $3, $4, $5, 'simulated', 'pt-BR', $6) returning id",
