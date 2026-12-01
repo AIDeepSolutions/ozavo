@@ -117,6 +117,7 @@ export const POST = handle<typeof assistBody, AssistPlan>(
         maxTokens: body.mode === "suggest" ? 450 : 1600,
         temperature: body.mode === "suggest" ? (body.avoid.length > 0 ? 0.9 : 0.7) : body.refinement === "redo" ? 0.85 : 0.5,
         fetch: deps.fetch,
+        ...(body.mode === "compose" ? { composeLocale: body.locale } : {}),
       });
 
       await org((q) =>

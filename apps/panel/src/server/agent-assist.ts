@@ -244,6 +244,7 @@ const openAiLikeSchema = z.object({
   choices: z
     .array(
       z.object({
+        finish_reason: z.string().nullish(),
         message: z.object({
           content: z.string().nullish(),
         }),
@@ -264,6 +265,7 @@ const geminiSchema = z.object({
   candidates: z
     .array(
       z.object({
+        finishReason: z.string().nullish(),
         content: z.object({
           parts: z.array(z.object({ text: z.string().optional() })),
         }),
@@ -285,6 +287,25 @@ function cleanModelOutput(raw: string): string {
   return (fenced?.[1] ?? trimmed).trim();
 }
 
+/** Exige as oito seções, em ordem, cada uma com conteúdo. */
+export function validComposedPrompt(text: string, locale: Locale): boolean {
+  const headings = Object.values(agentsDictFor(locale).sections);
+  const lines = text.trim().split("\n");
+  const actual = lines.filter((line) => /^#/.test(line.trim()));
+  if (actual.length !== headings.length || actual.some((line, i) => line.trim() !== headings[i])) return false;
+  let remaining = text.trim();
+  for (let i = 0; i < headings.length; i++) {
+    const heading = headings[i]!;
+    if (!remaining.startsWith(`${heading}\n`)) return false;
+    remaining = remaining.slice(heading.length).trim();
+    const next = headings[i + 1];
+    const end = next ? remaining.indexOf(`\n${next}\n`) : remaining.length;
+    if (end < 0 || !remaining.slice(0, end).trim()) return false;
+    remaining = remaining.slice(end).trim();
+  }
+  return true;
+}
+
 export async function callAssistProvider(
   provider: ResolvedAssistProvider,
   options: {
@@ -294,6 +315,7 @@ export async function callAssistProvider(
     temperature: number;
     fetch: typeof fetch;
     timeoutMs?: number;
+    composeLocale?: Locale;
   },
 ): Promise<AssistCallResult> {
   const emptyUsage: AssistUsage = { inputTokens: 0, outputTokens: 0, costMicrocents: 0 };
@@ -324,8 +346,10 @@ export async function callAssistProvider(
             { role: "system", content: options.system },
             { role: "user", content: options.user },
           ],
-          max_tokens: options.maxTokens,
-          temperature: options.temperature,
+          ...(provider.kind === "openai" && provider.model === "gpt-5-nano"
+            // O limite inclui raciocínio: reserva curta, além do orçamento de texto.
+            ? { max_completion_tokens: options.maxTokens + 1024, reasoning_effort: "minimal" }
+            : { max_tokens: options.maxTokens, temperature: options.temperature }),
         }),
         signal: controller.signal,
       });
@@ -355,7 +379,8 @@ export async function callAssistProvider(
       const text = cleanModelOutput(
         parsed.data.candidates[0]?.content.parts.map((part) => part.text ?? "").join("") ?? "",
       );
-      if (!text) return { ok: false, failure: "unexpected_response", status: response.status, provider: provider.kind, model: provider.model, usage };
+      if (!text || (options.composeLocale !== undefined &&
+          (parsed.data.candidates[0]?.finishReason !== "STOP" || !validComposedPrompt(text, options.composeLocale)))) return { ok: false, failure: "unexpected_response", status: response.status, provider: provider.kind, model: provider.model, usage };
       return { ok: true, text, provider: provider.kind, model: provider.model, usage };
     }
 
@@ -378,7 +403,8 @@ export async function callAssistProvider(
     }
     const usage: AssistUsage = { inputTokens, outputTokens, costMicrocents };
     const text = cleanModelOutput(parsed.data.choices[0]?.message.content ?? "");
-    if (!text) return { ok: false, failure: "unexpected_response", status: response.status, provider: provider.kind, model: provider.model, usage };
+    if (!text || (options.composeLocale !== undefined &&
+        (parsed.data.choices[0]?.finish_reason !== "stop" || !validComposedPrompt(text, options.composeLocale)))) return { ok: false, failure: "unexpected_response", status: response.status, provider: provider.kind, model: provider.model, usage };
     return { ok: true, text, provider: provider.kind, model: provider.model, usage };
   } catch (error) {
     const isAbort = error instanceof Error && error.name === "AbortError";

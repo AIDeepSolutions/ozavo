@@ -1,3 +1,4 @@
+import { encodeMonoWav } from "../../(app)/agents/audio-wav";
 import { encryptSecret, withOrg } from "@ozavo/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pt from "../../../i18n/pt-BR/agents";
@@ -70,7 +71,7 @@ describe("POST /api/v1/agents/assist", () => {
         reply = "Instituto Vida Plena: consultas médicas e exames rápidos com hora marcada.";
       }
       return Response.json({
-        choices: [{ message: { content: reply } }],
+        choices: [{ finish_reason: "stop", message: { content: reply } }],
         usage: { prompt_tokens: 180, completion_tokens: 45, cost: 0.0008 },
       });
     };
@@ -134,7 +135,7 @@ describe("POST /api/v1/agents/assist", () => {
 
     panel.deps.fetch = async () =>
       Response.json({
-        choices: [{ message: { content: aiPrompt } }],
+        choices: [{ finish_reason: "stop", message: { content: aiPrompt } }],
         usage: { prompt_tokens: 520, completion_tokens: 240, cost: 0.0019 },
       });
 
@@ -203,11 +204,27 @@ describe("POST /api/v1/agents/assist", () => {
     expect((composeFallback.data as { text: string }).text).toContain("Clínica Aurora");
   });
 
+  it.each(["missing", "length", "missing-finish"])("compose inválido (%s) cai no template preservando consumo", async (failure) => {
+    const text = failure === "missing" ? "Somente uma frase sem seções." :
+      Object.values(pt.wizard.sections).map((heading) => `${heading}\nConteúdo completo.`).join("\n\n");
+    panel.deps.fetch = async () => Response.json({
+      choices: [{ ...(failure === "missing-finish" ? {} : { finish_reason: failure === "length" ? "length" : "stop" }), message: { content: text } }],
+      usage: { prompt_tokens: 100, completion_tokens: 80, cost: 0.001 },
+    });
+    const res = await call(assist, { method: "POST", cookie: ownerWithKey,
+      body: { mode: "compose", locale: "pt-BR", north: NORTH_HEALTH, answers: FULL_ANSWERS, refinement: "default" } });
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({ source: "template", fallbackReason: "provider_failed", usage: { outputTokens: 80, costMicrocents: 100000 } });
+    const events = await withOrg(panel.app, orgWithKey, (q) => q.many<{ payload: { fallback: boolean } }>(
+      "select payload from organization_events where kind = 'agent_prompt_assisted' order by id desc limit 1"));
+    expect(events[0]?.payload.fallback).toBe(true);
+  });
+
   it("respeita permissões e isolamento entre empresas (401, 403, 404 e isolamento de chaves/eventos)", async () => {
     let providerCalls = 0;
     panel.deps.fetch = async () => {
       providerCalls++;
-      return Response.json({ choices: [{ message: { content: "não deveria chamar" } }] });
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "não deveria chamar" } }] });
     };
 
     const unauth = await call(assist, {
@@ -279,6 +296,15 @@ async function postTranscribe(cookie: string | undefined, form: FormData) {
 }
 
 describe("POST /api/v1/agents/assist/transcribe", () => {
+  it("recusa WAV de 301s com seconds=0.1 sem chamar o provedor", async () => {
+    let calls = 0;
+    panel.deps.fetch = async () => { calls++; return Response.json({}); };
+    const wav = encodeMonoWav(new Float32Array(16000 * 301), 16000);
+    const res = await postTranscribe(ownerWithKey, audioForm(wav, { seconds: "0.1" }));
+    expect([res.status, res.code]).toEqual([413, "transcription_audio_too_long"]);
+    expect(calls).toBe(0);
+  });
+
   it("transcreve áudio usando a chave da empresa e registra o custo em organization_events", async () => {
     panel.deps.fetch = async (url) => {
       expect(String(url)).toContain("api.deepgram.com/v1/listen");
@@ -292,7 +318,7 @@ describe("POST /api/v1/agents/assist/transcribe", () => {
       q.many<{ id: string }>("select id::text from organization_events where kind = 'agent_prompt_assisted' and payload->>'mode' = 'transcribe'"),
     );
 
-    const res = await postTranscribe(ownerWithKey, audioForm(new Uint8Array([1, 2, 3, 4]), { locale: "pt-BR", seconds: "15" }));
+    const res = await postTranscribe(ownerWithKey, audioForm(encodeMonoWav(new Float32Array(16000), 16000), { locale: "pt-BR", seconds: "15" }));
     expect(res.status).toBe(200);
     expect(res.data).toMatchObject({
       text: "Clínica Aurora, aberta das 8h às 19h.",
@@ -312,7 +338,7 @@ describe("POST /api/v1/agents/assist/transcribe", () => {
 
   it("falha da transcrição devolve 502 limpo e respeita permissões/isolamento (401, 403, 404, 409)", async () => {
     panel.deps.fetch = async () => new Response("upstream down", { status: 502 });
-    const failed = await postTranscribe(ownerWithKey, audioForm(new Uint8Array([1, 2, 3, 4]), { locale: "pt-BR" }));
+    const failed = await postTranscribe(ownerWithKey, audioForm(encodeMonoWav(new Float32Array(16000), 16000), { locale: "pt-BR" }));
     expect([failed.status, failed.code]).toEqual([502, "transcription_failed"]);
 
     let providerCalls = 0;
@@ -321,16 +347,16 @@ describe("POST /api/v1/agents/assist/transcribe", () => {
       return Response.json({});
     };
 
-    const unauth = await postTranscribe(undefined, audioForm(new Uint8Array([1, 2, 3])));
+    const unauth = await postTranscribe(undefined, audioForm(encodeMonoWav(new Float32Array(16000), 16000)));
     expect([unauth.status, unauth.code]).toEqual([401, "unauthenticated"]);
 
-    const forbidden = await postTranscribe(operatorWithKey, audioForm(new Uint8Array([1, 2, 3])));
+    const forbidden = await postTranscribe(operatorWithKey, audioForm(encodeMonoWav(new Float32Array(16000), 16000)));
     expect([forbidden.status, forbidden.code]).toEqual([403, "forbidden"]);
 
-    const crossOrg = await postTranscribe(ownerWithoutKey, audioForm(new Uint8Array([1, 2, 3]), { agentId: agentOfOrgWithKey }));
+    const crossOrg = await postTranscribe(ownerWithoutKey, audioForm(encodeMonoWav(new Float32Array(16000), 16000), { agentId: agentOfOrgWithKey }));
     expect([crossOrg.status, crossOrg.code]).toEqual([404, "not_found"]);
 
-    const noKey = await postTranscribe(ownerWithoutKey, audioForm(new Uint8Array([1, 2, 3])));
+    const noKey = await postTranscribe(ownerWithoutKey, audioForm(encodeMonoWav(new Float32Array(16000), 16000)));
     expect([noKey.status, noKey.code]).toEqual([409, "transcription_no_key"]);
     expect(providerCalls).toBe(0);
   });

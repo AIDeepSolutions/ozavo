@@ -80,6 +80,22 @@ describe("agent-assist prompts e provedores", () => {
     });
   });
 
+  it.each([450, 1600])("OpenAI gpt-5-nano respeita contrato estrito (orçamento %i)", async (maxTokens) => {
+    let sent: Record<string, unknown> = {};
+    const result = await callAssistProvider({ kind: "openai", apiKey: "fake", model: "gpt-5-nano" }, {
+      system: "sys", user: "usr", maxTokens, temperature: 0.7,
+      fetch: async (_url, init) => {
+        sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        if (sent.temperature !== undefined || sent.max_tokens !== undefined ||
+            sent.max_completion_tokens !== maxTokens + 1024 || sent.reasoning_effort !== "minimal") {
+          return new Response("unsupported model parameters", { status: 400 });
+        }
+        return Response.json({ choices: [{ finish_reason: "stop", message: { content: "Resposta válida." } }] });
+      },
+    });
+    expect(result.ok, JSON.stringify(sent)).toBe(true);
+  });
+
   it("calcula custo pela tabela em OpenAI e Gemini", async () => {
     const openai: ResolvedAssistProvider = { kind: "openai", apiKey: "oa-key", model: "gpt-5-nano" };
     const openaiRes = await callAssistProvider(openai, {

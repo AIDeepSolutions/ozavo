@@ -1,5 +1,6 @@
 import { recordOrgEvent } from "@ozavo/core";
 import { z } from "zod";
+import { wavDurationSeconds } from "../../../../../../server/agent-assist-wav";
 import { ApiError, handle, notFound, type RouteContext } from "../../../../../../server/context";
 import {
   resolveAssistTranscriber,
@@ -9,7 +10,7 @@ import {
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 const MULTIPART_OVERHEAD = 64 * 1024;
-const ALLOWED_MIME_PREFIXES = ["audio/wav", "audio/x-wav", "audio/wave", "audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/flac"];
+const ALLOWED_MIME_PREFIXES = ["audio/wav", "audio/x-wav", "audio/wave"];
 
 const metaSchema = z.object({
   locale: z.enum(["pt-BR", "en", "es"]).default("pt-BR"),
@@ -73,11 +74,19 @@ async function readAudioUpload(request: Request): Promise<AudioUpload> {
     const problems = parsedMeta.error.issues.map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`);
     throw new ApiError(400, "validation_error", problems.join("; "));
   }
+  const audio = new Uint8Array(await file.arrayBuffer());
+  const seconds = wavDurationSeconds(audio);
+  if (seconds === null) {
+    throw new ApiError(422, "transcription_invalid_audio", "A valid PCM WAV recording is required.");
+  }
+  if (seconds > 300) {
+    throw new ApiError(413, "transcription_audio_too_long", "The recorded audio is over the 300 second limit.");
+  }
   return {
-    audio: new Uint8Array(await file.arrayBuffer()),
+    audio,
     mimeType: mime,
     locale: parsedMeta.data.locale,
-    seconds: parsedMeta.data.seconds,
+    seconds,
     agentId: parsedMeta.data.agentId,
   };
 }

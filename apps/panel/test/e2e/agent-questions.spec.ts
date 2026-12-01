@@ -234,3 +234,49 @@ test("falha de microfone ou transcrição mostra aviso curto e não trava a digi
   await page.getByRole("textbox", { name: w.questions.company.title }).fill("Clínica Aurora");
   await expect(page.getByRole("button", { name: w.next, exact: true })).toBeEnabled();
 });
+
+for (const action of ["exit", "next", "back", "concurrent"] as const) {
+  test(`permissão tardia: ${action}, starts=stops`, async ({ page }) => {
+    await signIn(page);
+    await page.addInitScript(() => {
+      const stats = { starts: 0, stops: 0, recorderStarts: 0, pending: [] as Array<() => void> };
+      (window as unknown as { micStats: typeof stats }).micStats = stats;
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: {
+        getUserMedia: () => new Promise((resolve) => stats.pending.push(() => {
+          stats.starts++;
+          resolve({ getTracks: () => [{ stop() { stats.stops++; } }] });
+        })),
+      } });
+      class FakeRecorder {
+        state = "inactive";
+        start() { stats.recorderStarts++; this.state = "recording"; }
+        stop() { this.state = "inactive"; }
+      }
+      (window as unknown as { MediaRecorder: unknown }).MediaRecorder = FakeRecorder;
+    });
+    await page.route("**/api/v1/agents/assist", (route) => route.fulfill({ json: { ok: true, data: { text: "Sugestão.", source: "ai" } } }));
+    await page.goto("/agents/new");
+    await page.getByRole("button", { name: w.startQuestions, exact: true }).click();
+    await page.getByRole("button", { name: w.audioRecord, exact: true }).click();
+    if (action === "exit") await page.getByRole("button", { name: w.scratch, exact: true }).click();
+    if (action === "next") {
+      await page.getByRole("textbox", { name: w.questions.company.title }).fill("Clínica Aurora");
+      await page.getByRole("button", { name: w.next, exact: true }).click();
+    }
+    if (action === "back") await page.getByRole("button", { name: w.back, exact: true }).click();
+    if (action === "concurrent") await page.getByRole("button", { name: w.audioRecord, exact: true }).click();
+    await page.evaluate(() => {
+      const stats = (window as unknown as { micStats: { pending: Array<() => void> } }).micStats;
+      // Resolve a mais recente antes da antiga para exercitar a corrida.
+      for (const resolve of stats.pending.reverse()) resolve();
+    });
+    if (action === "concurrent") {
+      await expect(page.getByText(w.audioStopHint)).toBeVisible();
+      await page.getByRole("button", { name: w.scratch, exact: true }).click();
+    }
+    await expect.poll(() => page.evaluate(() => {
+      const { starts, stops, recorderStarts } = (window as unknown as { micStats: { starts: number; stops: number; recorderStarts: number } }).micStats;
+      return { starts, stops, recorderStarts };
+    })).toEqual({ starts: action === "concurrent" ? 2 : 1, stops: action === "concurrent" ? 2 : 1, recorderStarts: action === "concurrent" ? 1 : 0 });
+  });
+}

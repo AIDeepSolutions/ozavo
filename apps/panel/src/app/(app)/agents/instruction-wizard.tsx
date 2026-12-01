@@ -92,7 +92,9 @@ export function InstructionWizard({ t, onComplete, onScratch }: {
   useEffect(() => {
     if (audioState !== "recording") return;
     const id = setInterval(() => {
-      setRecordingSec(Math.max(0, Math.floor((performance.now() - recordStartedAtRef.current) / 1000)));
+      const elapsed = Math.max(0, Math.floor((performance.now() - recordStartedAtRef.current) / 1000));
+      setRecordingSec(elapsed);
+      if (elapsed >= 300 && recorderRef.current?.state === "recording") recorderRef.current.stop();
     }, 500);
     return () => clearInterval(id);
   }, [audioState]);
@@ -138,11 +140,17 @@ export function InstructionWizard({ t, onComplete, onScratch }: {
       setAudioError(t.audioUnsupported);
       return;
     }
+    const seq = ++audioSeq.current;
+    releaseMedia();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setAudioError(t.audioPermissionDenied);
+      if (seq === audioSeq.current) setAudioError(t.audioPermissionDenied);
+      return;
+    }
+    if (seq !== audioSeq.current) {
+      for (const track of stream.getTracks()) track.stop();
       return;
     }
     let recorder: MediaRecorder;
@@ -154,7 +162,6 @@ export function InstructionWizard({ t, onComplete, onScratch }: {
       return;
     }
 
-    const seq = ++audioSeq.current;
     streamRef.current = stream;
     recorderRef.current = recorder;
     chunksRef.current = [];
