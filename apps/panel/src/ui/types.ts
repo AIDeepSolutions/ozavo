@@ -58,6 +58,14 @@ export interface Call {
   answeredAt: string | null;
   endedAt: string | null;
   costCents: number;
+  /** O extrato por componente, em micro-centavos de dólar; `component: null` é a parte anterior à separação. */
+  costBreakdown?: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; usdMicrocents: number; characters: number }>;
+  /** Telefonia da chamada, em centavos de real; `null` = tarifa não informada. */
+  telephonyCostCents?: number | null;
+  telephonyBilledSeconds?: number | null;
+  telephonyBrlPerMinute?: number | null;
+  telephonyRounding?: string | null;
+  usdBrlRate?: number | null;
   summary: string | null;
   /** O desfecho comercial, quando alguém leu a conversa. `null` = não classificado. */
   outcome: string | null;
@@ -143,6 +151,10 @@ export interface Trunk {
   matchExtra: string[];
   /** Destino das ligações de saída, quando difere do `host`; `null` vale o `host`. */
   outboundHost: string | null;
+  /** Custo da operadora, em reais; `null` = não informado. */
+  telephonyBrlPerMinute?: number | null;
+  telephonyRounding?: "minute" | "second" | "30_6" | "6_6";
+  monthlyFeeBrl?: number | null;
   status: string;
   lastCheckAt: string | null;
   lastError: string | null;
@@ -259,6 +271,8 @@ export interface Costs {
   from: string;
   to: string;
   totalCents: number;
+  byComponent: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; costCents: number }>;
+  telephony: { brlCents: number | null; rated: number; unrated: number };
   byDay: Array<{ day: string; costCents: number; billedSeconds: number }>;
   byAgent: Array<{ agentId: string | null; name: string | null; costCents: number; calls: number }>;
   byEngine: Array<{ engine: string; label: string; costCents: number; callSeconds: number; priceCheckedOn: string | null; priceSource: string | null }>;

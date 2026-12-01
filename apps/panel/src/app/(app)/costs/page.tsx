@@ -8,7 +8,7 @@ import ptBR from "../../../i18n/pt-BR/costs";
 import { useDict, useLocale } from "../../../i18n/provider";
 import { useApi } from "../../../ui/api";
 import { useErrorText } from "../../../ui/errors";
-import { formatDay, formatMoney } from "../../../ui/format";
+import { formatBrl, formatDay, formatMoney } from "../../../ui/format";
 import { Notice, PageHeader, Panel, Skeleton } from "../../../ui/kit";
 import type { Costs } from "../../../ui/types";
 
@@ -78,6 +78,24 @@ export default function CostsPage() {
                       <span className="data text-right">{formatMoney(row.costCents, locale)}</span>
                     </li>
                   ))}
+                </ul>
+              </Panel>
+              <Panel title={t.byComponent}>
+                <ul className="grid gap-3">
+                  {data.byComponent.map((row) => (
+                    <li key={row.component ?? "unsplit"} className="flex items-baseline justify-between gap-3">
+                      <span>{t[row.component ?? "unsplit"]}</span>
+                      <span className="data">{formatMoney(row.costCents, locale)}</span>
+                    </li>
+                  ))}
+                  <li className="grid gap-0.5 border-t border-line pt-2">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span>{t.telephonyTitle}</span>
+                      <span className="data">{data.telephony.brlCents === null ? "" : formatBrl(data.telephony.brlCents, locale)}</span>
+                    </span>
+                    {data.telephony.brlCents === null ? <span className="text-[0.87rem] text-muted italic">{t.telephonyMissing}</span> : null}
+                    {data.telephony.brlCents !== null && data.telephony.unrated > 0 ? <span className="text-[0.87rem] text-muted">{fill(t.telephonyUnrated, { n: data.telephony.unrated })}</span> : null}
+                  </li>
                 </ul>
               </Panel>
               <div className="grid gap-6 md:grid-cols-2">

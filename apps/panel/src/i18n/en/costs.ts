@@ -15,6 +15,16 @@ const costs: CostsDictionary = {
   minutes: "{n} min",
   priceChecked: "Price checked on {date}",
   priceSource: "Price source",
+  byComponent: "By component",
+  telephonyTitle: "Telephony (in reais, for the calls of the period)",
+  telephonyMissing: "Not provided: no call in the period has a telephony rate.",
+  telephonyUnrated: "{n} calls without a rate were left out.",
+  stt: "Transcription",
+  llm: "AI",
+  tts: "Voice",
+  realtime: "Direct voice",
+  post_call: "AI after the call",
+  unsplit: "Not split (before the split)",
   deletedAgent: "Deleted agent",
 };
 

@@ -56,6 +56,18 @@ export const GET = handle({}, async ({ q, url, deps }) => {
       group by s.engine, a.seconds order by coalesce(sum(s.cost_microcents), 0) desc`,
     range,
   );
+  // Por componente (em dólar) e a telefonia (em reais) das chamadas que terminaram no período.
+  const byComponent = await q.many<{ component: string | null; microcents: string }>(
+    `select l.component, coalesce(sum(l.cost_microcents), 0)::text as microcents ${scope} group by 1 order by 2 desc`,
+    range,
+  );
+  const telephony = await q.one<{ cents: string | null; rated: number; unrated: number }>(
+    `select sum(c.telephony_cost_cents)::text as cents, count(*) filter (where c.telephony_cost_cents is not null)::int as rated,
+            count(*) filter (where c.telephony_cost_cents is null)::int as unrated
+       from calls c cross join (select coalesce((select timezone from outbound_policy), 'America/Sao_Paulo') as zone) z
+      where c.channel = 'phone' and c.ended_at is not null and (c.ended_at at time zone z.zone)::date between $1::date and $2::date`,
+    range,
+  );
   const engines = new Map((await listEngines()).map((engine) => [engine.id, engine]));
   return {
     from,
@@ -65,6 +77,9 @@ export const GET = handle({}, async ({ q, url, deps }) => {
     totalCents: centsOf(byDay.reduce((sum, row) => sum + Number(row.microcents), 0)),
     // Dois nomes, porque são duas medidas: `billedSeconds` é o uso que os motores declararam para
     // cobrar (o OpenAI Realtime declara token, não segundo), e `callSeconds` é a duração das ligações.
+    byComponent: byComponent.map((row) => ({ component: row.component, costCents: centsOf(row.microcents) })),
+    // Reais. `brlCents` é nulo enquanto nenhuma chamada do período tiver tarifa; `unrated` são as chamadas sem tarifa.
+    telephony: { brlCents: telephony?.cents == null ? null : Math.round(Number(telephony.cents)), rated: telephony?.rated ?? 0, unrated: telephony?.unrated ?? 0 },
     byDay: byDay.map((row) => ({ day: row.day, costCents: centsOf(row.microcents), billedSeconds: row.seconds })),
     byAgent: byAgent.map((row) => ({ agentId: row.agentId, name: row.name, costCents: centsOf(row.microcents), calls: row.calls })),
     byEngine: byEngine.map((row) => ({

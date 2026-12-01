@@ -130,6 +130,9 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
     sipTls: trunk?.sipTls ?? false,
     matchExtra: (trunk?.matchExtra ?? []).join("\n"),
     outboundHost: trunk?.outboundHost ?? "",
+    telephonyBrlPerMinute: trunk?.telephonyBrlPerMinute == null ? "" : String(trunk.telephonyBrlPerMinute),
+    telephonyRounding: trunk?.telephonyRounding ?? "minute",
+    monthlyFeeBrl: trunk?.monthlyFeeBrl == null ? "" : String(trunk.monthlyFeeBrl),
   });
   const [applied, setApplied] = useState(true);
   const [result, setResult] = useState<CheckResult | null>(null);
@@ -143,7 +146,8 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     void save.run(async () => {
-      const { password, matchExtra, outboundHost, ...rest } = draft;
+      const { password, matchExtra, outboundHost, telephonyBrlPerMinute, monthlyFeeBrl, ...rest } = draft;
+      const money = (text: string): number | null => (text.trim() === "" ? null : Number(text.replace(",", ".")));
       // Uma linha por campo; o que ficou em branco não vira endereço. Fora do modo por IP a lista
       // e o destino de saída não existem: a API recusa, e a tela não manda lixo para lá.
       const addresses = matchExtra
@@ -157,6 +161,8 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
           callerDisplayName: rest.callerDisplayName.trim() || null,
           matchExtra: rest.authMode === "ip" ? addresses : [],
           outboundHost: rest.authMode === "ip" && outboundHost.trim() !== "" ? outboundHost.trim() : null,
+          telephonyBrlPerMinute: money(telephonyBrlPerMinute),
+          monthlyFeeBrl: money(monthlyFeeBrl),
           ...(password && { password }),
         },
       });
@@ -195,6 +201,20 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
           </Field>
           <Field label={t.callerId} hint={t.callerIdHint}>
             <TextInput mono type="tel" value={draft.callerId} onChange={(event) => set("callerId", event.target.value)} />
+          </Field>
+          <Field label={t.telephonyRate} hint={t.telephonyRateHint}>
+            <TextInput mono inputMode="decimal" value={draft.telephonyBrlPerMinute} onChange={(event) => set("telephonyBrlPerMinute", event.target.value)} />
+          </Field>
+          <Field label={t.telephonyRounding} hint={t.telephonyRoundingHint}>
+            <Select value={draft.telephonyRounding} onChange={(event) => set("telephonyRounding", event.target.value)}>
+              <option value="minute">{t.telephonyRMinute}</option>
+              <option value="second">{t.telephonyRSecond}</option>
+              <option value="30_6">{t.telephonyR30}</option>
+              <option value="6_6">{t.telephonyR66}</option>
+            </Select>
+          </Field>
+          <Field label={t.telephonyFee} hint={t.telephonyFeeHint}>
+            <TextInput mono inputMode="decimal" value={draft.monthlyFeeBrl} onChange={(event) => set("monthlyFeeBrl", event.target.value)} />
           </Field>
           {draft.authMode === "register" ? (
             <>
