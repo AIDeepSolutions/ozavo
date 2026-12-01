@@ -126,9 +126,12 @@ export function getPlatformFinops(db: Db, platformId: string, now: Date): Promis
         continue;
       }
       const summary = await getFinopsSummary({ ...q, organizationId: row.id }, now);
-      const own = summary.settings.usdBrlRate !== null && summary.settings.telephonyBrlPerMinute !== null;
+      // Não confunde o padrão implícito zero com uma tarifa própria configurada: a tarifa da
+      // plataforma continua sendo reserva na visão administrativa, quando informada por ela.
+      const ownTariff = await q.one<{ rate: string | null }>("select telephony_brl_per_minute::text as rate from operation_settings where organization_id = $1", [row.id]);
+      const own = summary.settings.usdBrlRate !== null && ownTariff?.rate != null;
       const usdBrlRate = summary.settings.usdBrlRate ?? platformRates.usdBrlRate;
-      const telephonyBrlPerMinute = summary.settings.telephonyBrlPerMinute ?? platformRates.telephonyBrlPerMinute;
+      const telephonyBrlPerMinute = ownTariff?.rate != null ? Number(ownTariff.rate) : platformRates.telephonyBrlPerMinute;
       const margin = own
         ? summary.margin
         : computeMargin({
@@ -141,6 +144,7 @@ export function getPlatformFinops(db: Db, platformId: string, now: Date): Promis
             providerCostUsdMicrocents: summary.providerCostUsdCents * MICROCENTS_PER_CENT,
             usdBrlRate,
             telephonyBrlPerMinute,
+            telephonyRecordedCents: summary.telephony.unratedCalls === 0 && summary.telephony.ratedCalls > 0 ? summary.telephony.recordedBrlCents : null,
           });
       tenants.push({
         organizationId: row.id,

@@ -39,7 +39,7 @@ export interface Margin {
   overageRevenueCents: number;
   /** Custo dos provedores em centavos de real; `null` sem cotação. */
   providerCostCents: number | null;
-  /** Custo de telefonia em centavos de real; `null` quando o custo por minuto não foi informado. */
+  /** Custo variável de telefonia em centavos de real; tarifa ausente usa zero. */
   telephonyCostCents: number | null;
   /** Provedores mais telefonia; `null` enquanto faltar um dos dois. */
   variableCostCents: number | null;
@@ -63,9 +63,7 @@ export function computeMargin(input: MarginInput): Margin {
   const telephonyCostCents =
     input.telephonyRecordedCents != null
       ? Math.round(input.telephonyRecordedCents)
-      : input.telephonyBrlPerMinute === null
-        ? null
-        : Math.round(minutes * input.telephonyBrlPerMinute * 100);
+      : Math.round(minutes * (input.telephonyBrlPerMinute ?? 0) * 100);
   const variableCostCents = providerCostCents === null || telephonyCostCents === null ? null : providerCostCents + telephonyCostCents;
   const grossMarginCents = variableCostCents === null ? null : revenueCents - variableCostCents;
   const costPerMinuteCents = variableCostCents === null || minutes <= 0 ? null : round2(variableCostCents / minutes);
@@ -100,8 +98,8 @@ export interface FinopsSummary {
   margin: Margin;
   /** O custo dos provedores do período por componente, em centavos de dólar; `component: null` é o extrato anterior à separação. */
   byComponent: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; usdCents: number }>;
-  /** A telefonia gravada nas chamadas do período (reais) e a mensalidade das linhas (custo fixo, reais). */
-  telephony: { recordedBrlCents: number | null; ratedCalls: number; unratedCalls: number; monthlyFeesBrlCents: number };
+  /** Telefonia variável gravada e mensalidades por número; nulo se alguma mensalidade está ausente. */
+  telephony: { recordedBrlCents: number | null; ratedCalls: number; unratedCalls: number; monthlyFeesBrlCents: number | null };
   costTargetCentsPerMinute: number;
   settings: OperationSettings;
   alerts: Array<{ threshold: number; at: Date }>;
@@ -159,7 +157,7 @@ export async function getFinopsSummary(q: OrgQuery, now: Date): Promise<FinopsSu
         and (answered_at at time zone $2::text)::date >= $3::date and (answered_at at time zone $2::text)::date < $4::date`,
     range,
   );
-  const fees = await q.one<{ cents: string }>("select coalesce(round(sum(monthly_fee_brl) * 100), 0)::text as cents from trunks where organization_id = $1", [q.organizationId]);
+  const fees = await q.one<{ cents: string; missing: number }>("select coalesce(round(sum(coalesce(p.monthly_fee_brl, t.monthly_fee_brl)) * 100), 0)::text as cents, count(*) filter (where coalesce(p.monthly_fee_brl, t.monthly_fee_brl) is null)::int as missing from phone_numbers p join trunks t on t.organization_id = p.organization_id and t.id = p.trunk_id where p.organization_id = $1", [q.organizationId]);
   const alerts = await q.many<{ threshold: number; at: Date }>("select threshold, at from usage_alerts where organization_id = $1 and period_start = $2::date order by threshold", [
     q.organizationId,
     period.start,
@@ -210,7 +208,7 @@ export async function getFinopsSummary(q: OrgQuery, now: Date): Promise<FinopsSu
       recordedBrlCents: recorded?.cents == null ? null : Math.round(Number(recorded.cents)),
       ratedCalls: recorded?.rated ?? 0,
       unratedCalls: recorded?.unrated ?? 0,
-      monthlyFeesBrlCents: Number(fees?.cents ?? 0),
+      monthlyFeesBrlCents: (fees?.missing ?? 0) > 0 ? null : Number(fees?.cents ?? 0),
     },
     costTargetCentsPerMinute: COST_TARGET_CENTS_PER_MINUTE,
     settings,

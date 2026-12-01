@@ -16,7 +16,7 @@ const costs = {
   byComponent: "Por componente",
   telephonyTitle: "Telefonia (em reais, das chamadas do período)",
   telephonyMissing: "Não informada: nenhuma chamada do período tem tarifa de telefonia.",
-  telephonyUnrated: "{n} chamadas sem tarifa informada ficaram de fora.",
+  telephonyUnrated: "{n} chamadas sem custo variável gravado ficaram de fora.",
   stt: "Transcrição",
   llm: "IA",
   tts: "Voz",

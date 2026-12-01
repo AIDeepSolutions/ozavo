@@ -70,11 +70,11 @@ describe("custo por chamada: extrato por componente e telefonia", () => {
     expect(await telephony(callId)).toEqual({ cost: "90.0000", billed: 180, rate: "0.3000", rounding: "minute", fx: "5.5000", cost_cents: call.cost_cents });
   });
 
-  it("sem tarifa informada, a telefonia fica nula (não informada), nunca zero", async () => {
+  it("sem tarifa variável informada, usa o padrão aprovado zero", async () => {
     const { callId, session, timers } = await pipelineCall("custo-sem-tarifa", null);
     timers.fire(45_000);
     timers.fire(6000);
     await session.done;
-    expect(await telephony(callId)).toMatchObject({ cost: null, rate: null, billed: 0 });
+    expect(await telephony(callId)).toMatchObject({ cost: "0.0000", rate: "0.0000", billed: 0 });
   });
 });

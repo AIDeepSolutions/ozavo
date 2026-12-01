@@ -29,7 +29,7 @@ export const POST = handle(
         body.outboundHost ?? null,
         body.callerDisplayName ?? null,
         body.sipTls ?? false,
-        body.telephonyBrlPerMinute ?? null,
+        body.telephonyBrlPerMinute === undefined ? 0 : body.telephonyBrlPerMinute,
         body.telephonyRounding ?? "minute",
         body.monthlyFeeBrl ?? null,
       ],

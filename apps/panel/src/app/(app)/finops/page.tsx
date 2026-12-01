@@ -172,6 +172,7 @@ export default function FinopsPage() {
   return (
     <>
       <PageHeader title={t.title} lead={t.lead} actions={<span className="data text-[0.87rem] text-muted">{fill(t.period, { start: formatDay(data.period.start, locale), end: formatDay(data.period.end, locale) })}</span>} />
+      <Notice>{t.transitionNote}</Notice>
       <ReadOnlyNotice />
       {canConfigure && !plan.data.platform ? <Notice>{t.platformOnly}</Notice> : null}
 
@@ -240,7 +241,7 @@ export default function FinopsPage() {
               value={money(margin.telephonyCostCents)}
               hint={data.telephony && data.telephony.unratedCalls > 0 ? fill(t.telephonyUnrated, { n: data.telephony.unratedCalls }) : undefined}
             />
-            {data.telephony && data.telephony.monthlyFeesBrlCents > 0 ? <Line label={t.monthlyFees} value={formatBrl(data.telephony.monthlyFeesBrlCents, locale)} /> : null}
+            {data.telephony && data.telephony.monthlyFeesBrlCents !== 0 ? <Line label={t.monthlyFees} value={data.telephony.monthlyFeesBrlCents === null ? t.notInformed : formatBrl(data.telephony.monthlyFeesBrlCents, locale)} /> : null}
             <Line label={t.variableCost} value={money(margin.variableCostCents)} strong />
             <Line
               label={t.grossMargin}

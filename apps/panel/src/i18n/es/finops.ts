@@ -1,6 +1,8 @@
 import type { FinopsDictionary } from "../pt-BR/finops";
 
 const finops: FinopsDictionary = {
+  notInformed: "No informado",
+  transitionNote: "Tarifa variable predeterminada: BRL 0/min, configurable en Línea. En ciclos de empresa, las llamadas antiguas sin costo registrado usan la tarifa de la empresa (predeterminado cero). Mensualidad por número, prorrateada entre llamadas atendidas y terminadas del mes UTC. El total de instalación la incluye una vez por número, sin volver a sumar las partes.",
   title: "FinOps",
   lead: "El consumo del plan, el costo de la operación y el margen del ciclo en curso.",
   period: "Ciclo del {start} al {end}",
@@ -41,7 +43,7 @@ const finops: FinopsDictionary = {
   post_call: "IA después de la llamada",
   unsplit: "No separado (antes de la separación)",
   telephonyRecorded: "Telefonía registrada en las llamadas ({n})",
-  telephonyUnrated: "{n} llamadas sin tarifa informada quedaron fuera de la telefonía.",
+  telephonyUnrated: "{n} llamadas sin costo variable registrado quedaron fuera de la telefonía.",
   monthlyFees: "Mensualidad de las líneas (costo fijo)",
   telephonyCost: "Telefonía",
   variableCost: "Costo variable",

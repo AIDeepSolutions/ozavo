@@ -1,8 +1,8 @@
-import { PURGED_SUMMARY_TEXT, storedCallAnalysisSchema } from "@ozavo/core";
+import { getTelephonyAllocation, PURGED_SUMMARY_TEXT, storedCallAnalysisSchema } from "@ozavo/core";
 import { handle, notFound } from "../../../../../server/context";
 import { CALL_COLUMNS } from "../../../../../server/shapes";
 
-export const GET = handle({}, async ({ q, params }) => {
+export const GET = handle({}, async ({ q, params, deps }) => {
   const call = await q.one<Record<string, unknown> & { analysis: unknown; summary: string | null }>(
     `select ${CALL_COLUMNS}, a.max_call_seconds as "maxCallSeconds", a.cost_ceiling_cents as "costCeilingCents",
             c.analysis, c.erased_at is not null as "erased",
@@ -23,8 +23,11 @@ export const GET = handle({}, async ({ q, params }) => {
   // O resumo que saiu pelo prazo de guarda é um marcador no banco. A tela não mostra o marcador: ela
   // diz, no idioma de quem lê, que o resumo saiu com o prazo.
   const summaryPurged = call.summary === PURGED_SUMMARY_TEXT;
+  const allocation = await getTelephonyAllocation(q, params.id!, deps.clock.now());
   return {
     ...call,
+    telephonyMonthlyShareCents: allocation.monthlyShareCents,
+    telephonyMonthlyShareProvisional: allocation.provisional,
     summary: summaryPurged ? null : call.summary,
     summaryPurged,
     costBreakdown: parts.map((part) => ({ component: part.component, usdMicrocents: Number(part.microcents), characters: part.characters })),

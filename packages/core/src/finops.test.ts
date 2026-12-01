@@ -132,11 +132,11 @@ describe("margem", () => {
     expect(billed.revenueCents).toBe(50_000);
   });
 
-  it("sem cotação ou sem custo de telefonia, a margem fica sem número em vez de errada", () => {
+  it("sem cotação a margem fica sem número; tarifa variável ausente usa zero", () => {
     const noRate = computeMargin({ ...base, usdBrlRate: null });
     expect(noRate).toMatchObject({ providerCostCents: null, telephonyCostCents: 1800, variableCostCents: null, grossMarginCents: null, costPerMinuteCents: null, withinTarget: null });
     const noTelephony = computeMargin({ ...base, telephonyBrlPerMinute: null });
-    expect(noTelephony).toMatchObject({ providerCostCents: 4500, telephonyCostCents: null, variableCostCents: null, grossMarginPercent: null });
+    expect(noTelephony).toMatchObject({ providerCostCents: 4500, telephonyCostCents: 0, variableCostCents: 4500 });
   });
 
   it("sem minuto falado não há custo por minuto", () => {

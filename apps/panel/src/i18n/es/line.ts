@@ -1,6 +1,8 @@
 import type { LineDictionary } from "../pt-BR/line";
 
 const line: LineDictionary = {
+  numberMonthlyFeeHint: "Vacío usa la mensualidad por número de la línea. Si ambas están vacías, queda no informada.",
+  numberMonthlyFee: "Mensualidad de este número (BRL)",
   title: "Línea telefónica",
   lead: "Conecta la línea de tu proveedor de telefonía e indica qué agente atiende cada número. Todo se hace en esta pantalla, sin editar archivos en el servidor.",
   trunkLead: "Los datos que el proveedor de telefonía entrega cuando contratas una línea. En la jerga de telefonía, esta conexión se llama troncal SIP.",
@@ -20,15 +22,15 @@ const line: LineDictionary = {
   outboundHost: "Dirección para las llamadas salientes (opcional)",
   outboundHostHint: "Nombre o IP del proveedor para las llamadas que salen por esta línea, como cuenta.pstn.twilio.com. Es el único campo de la línea por IP que acepta nombre. En blanco, vale la dirección del servidor de arriba; con un bloque, la línea solo recibe.",
   telephonyRate: "Tarifa por minuto (R$)",
-  telephonyRateHint: "Lo que cobra el operador por minuto en esta línea. En blanco, el costo de telefonía de las llamadas aparece como “no informado”: nunca se cuenta como cero.",
+  telephonyRateHint: "Predeterminado: BRL 0 por minuto. Cambie si el contrato cobra tarifa variable; vacío usa la tarifa de la empresa o cero.",
   telephonyRounding: "Redondeo del tiempo cobrado",
   telephonyRoundingHint: "Cómo redondea el operador: minuto completo, por segundo, 30 s y luego de 6 en 6 (30+6) o de 6 en 6 (6+6).",
   telephonyRMinute: "Minuto completo",
   telephonyRSecond: "Por segundo",
   telephonyR30: "30+6",
   telephonyR66: "6+6",
-  telephonyFee: "Mensualidad del troncal y de los números (R$)",
-  telephonyFeeHint: "Costo fijo mensual de la línea. Entra en el costo del mes, no en el de la llamada.",
+  telephonyFee: "Mensualidad predeterminada por número (BRL)",
+  telephonyFeeHint: "Se aplica a cada número de la línea. Se puede cambiar en Editar número. Vacío = no informada. No multiplique por canales.",
   username: "Usuario",
   password: "Contraseña",
   passwordKept: "Contraseña configurada. Deja en blanco para mantener la actual.",

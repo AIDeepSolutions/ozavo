@@ -18,7 +18,7 @@ const costs: CostsDictionary = {
   byComponent: "By component",
   telephonyTitle: "Telephony (in reais, for the calls of the period)",
   telephonyMissing: "Not provided: no call in the period has a telephony rate.",
-  telephonyUnrated: "{n} calls without a rate were left out.",
+  telephonyUnrated: "{n} calls without a recorded variable cost were excluded.",
   stt: "Transcription",
   llm: "AI",
   tts: "Voice",

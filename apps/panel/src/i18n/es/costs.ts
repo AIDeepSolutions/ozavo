@@ -18,7 +18,7 @@ const costs: CostsDictionary = {
   byComponent: "Por componente",
   telephonyTitle: "Telefonía (en reales, de las llamadas del período)",
   telephonyMissing: "No informada: ninguna llamada del período tiene tarifa de telefonía.",
-  telephonyUnrated: "{n} llamadas sin tarifa informada quedaron fuera.",
+  telephonyUnrated: "{n} llamadas sin costo variable registrado quedaron fuera.",
   stt: "Transcripción",
   llm: "IA",
   tts: "Voz",

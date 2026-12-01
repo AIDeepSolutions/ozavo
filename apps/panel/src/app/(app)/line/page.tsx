@@ -41,6 +41,7 @@ function NumberRow({ entry, trunkName, t, cancel, agentOptions, onChanged }: { e
   const action = useAction();
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [number, setNumber] = useState("");
+  const [monthlyFee, setMonthlyFee] = useState("");
   const pretty = formatPhone(entry.e164);
   const run = (task: () => Promise<unknown>): void =>
     void action.run(task).then((ok) => {
@@ -64,6 +65,7 @@ function NumberRow({ entry, trunkName, t, cancel, agentOptions, onChanged }: { e
               className={`${ICON_BUTTON} hover:text-ink`}
               onClick={() => {
                 setNumber(pretty);
+                setMonthlyFee(entry.monthlyFeeBrl == null ? "" : String(entry.monthlyFeeBrl));
                 setMode(mode === "edit" ? "view" : "edit");
               }}
             >
@@ -80,11 +82,14 @@ function NumberRow({ entry, trunkName, t, cancel, agentOptions, onChanged }: { e
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            run(() => api(`/phone-numbers/${entry.id}`, { method: "PATCH", body: { number } }));
+            run(() => api(`/phone-numbers/${entry.id}`, { method: "PATCH", body: { number, monthlyFeeBrl: monthlyFee.trim() === "" ? null : Number(monthlyFee.replace(",", ".")) } }));
           }}
         >
           <Field label={t.number} hint={t.numberHint}>
             <TextInput mono type="tel" value={number} onChange={(event) => setNumber(event.target.value)} required autoFocus />
+          </Field>
+          <Field label={t.numberMonthlyFee} hint={t.numberMonthlyFeeHint}>
+            <TextInput mono type="number" min={0} max={100000} step="0.01" value={monthlyFee} onChange={(event) => setMonthlyFee(event.target.value)} />
           </Field>
           <Button type="submit" busy={action.busy} className="mb-[1.6rem]">
             {t.saveNumber}
@@ -130,7 +135,7 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
     sipTls: trunk?.sipTls ?? false,
     matchExtra: (trunk?.matchExtra ?? []).join("\n"),
     outboundHost: trunk?.outboundHost ?? "",
-    telephonyBrlPerMinute: trunk?.telephonyBrlPerMinute == null ? "" : String(trunk.telephonyBrlPerMinute),
+    telephonyBrlPerMinute: String(trunk?.telephonyBrlPerMinute ?? 0),
     telephonyRounding: trunk?.telephonyRounding ?? "minute",
     monthlyFeeBrl: trunk?.monthlyFeeBrl == null ? "" : String(trunk.monthlyFeeBrl),
   });

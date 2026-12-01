@@ -1,4 +1,6 @@
 const finops = {
+  notInformed: "Não informado",
+  transitionNote: "Tarifa variável padrão: R$ 0/min, configurável em Linha. No ciclo da empresa, chamadas antigas sem custo gravado usam a tarifa da organização (padrão zero). A mensalidade é por número, rateada no detalhe pelas chamadas atendidas e encerradas do mês UTC. No total da instalação entra uma vez por número, sem somar as parcelas de novo.",
   title: "FinOps",
   lead: "O consumo do plano, o custo da operação e a margem do ciclo em curso.",
   period: "Ciclo de {start} a {end}",
@@ -39,7 +41,7 @@ const finops = {
   post_call: "IA depois da chamada",
   unsplit: "Não separado (antes da separação)",
   telephonyRecorded: "Telefonia gravada nas chamadas ({n})",
-  telephonyUnrated: "{n} chamadas sem tarifa informada ficaram fora da telefonia.",
+  telephonyUnrated: "{n} chamadas sem custo variável gravado ficaram fora da telefonia.",
   monthlyFees: "Mensalidade das linhas (custo fixo)",
   telephonyCost: "Telefonia",
   variableCost: "Custo variável",

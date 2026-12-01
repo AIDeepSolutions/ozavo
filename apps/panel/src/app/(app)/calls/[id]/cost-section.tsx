@@ -12,10 +12,11 @@ import type { CallDetail } from "../../../../ui/types";
 /** O custo da chamada por componente, em reais com o dólar ao lado. É o custo operacional, não o preço ao cliente. */
 export function CostSection({ call, locale }: { call: CallDetail; locale: Locale }) {
   const t = useDict(ptBRCost, enCost, esCost);
-  const { lines, totalBrl, totalUsd } = costLines(call);
+  const { lines, totalBrl } = costLines(call);
   const rules: Record<string, string> = { minute: t.ruleMinute, second: t.ruleSecond, "30_6": t.rule30, "6_6": t.rule66 };
   const label = (line: (typeof lines)[number]): string => {
     if (line.kind === "tts") return fill(t.tts, { n: String(line.characters ?? 0) });
+    if (line.kind === "telephony_fixed") return call.telephonyMonthlyShareProvisional ? t.fixedProvisional : t.fixedFinal;
     if (line.kind === "telephony") {
       return line.brl === null
         ? t.telephonyMissing
@@ -32,14 +33,14 @@ export function CostSection({ call, locale }: { call: CallDetail; locale: Locale
           <div key={line.kind} className="flex flex-wrap items-baseline justify-between gap-x-4">
             <dt className={line.kind === "telephony" && line.brl === null ? "text-muted italic" : ""}>{label(line)}</dt>
             <dd className="data">
-              {line.brl !== null ? brl(line.brl) : line.usd !== null ? formatMoney(Math.round(line.usd * 100), locale) : ""}
+              {line.brl !== null ? brl(line.brl) : line.usd !== null ? formatMoney(Math.round(line.usd * 100), locale) : t.notInformed}
               {line.brl !== null && line.usd !== null ? <span className="ml-2 text-[0.8rem] text-muted">{fill(t.usd, { value: line.usd.toFixed(4) })}</span> : null}
             </dd>
           </div>
         ))}
         <div className="flex justify-between gap-x-4 border-t border-line pt-1 font-bold">
           <dt>{t.total}</dt>
-          <dd className="data">{totalBrl !== null ? brl(totalBrl) : fill(t.usd, { value: totalUsd.toFixed(4) })}</dd>
+          <dd className="data">{totalBrl !== null ? brl(totalBrl) : t.totalUnknown}</dd>
         </div>
       </dl>
       <p className="text-[0.8rem] text-muted">{call.usdBrlRate ? fill(t.rate, { rate: call.usdBrlRate.toFixed(2) }) : t.noRate}</p>

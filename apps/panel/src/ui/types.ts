@@ -60,8 +60,10 @@ export interface Call {
   costCents: number;
   /** O extrato por componente, em micro-centavos de dólar; `component: null` é a parte anterior à separação. */
   costBreakdown?: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; usdMicrocents: number; characters: number }>;
-  /** Telefonia da chamada, em centavos de real; `null` = tarifa não informada. */
+  /** Telefonia da chamada, em centavos de real; `null` = custo variável ainda não calculado. */
   telephonyCostCents?: number | null;
+  telephonyMonthlyShareCents?: number | null;
+  telephonyMonthlyShareProvisional?: boolean;
   telephonyBilledSeconds?: number | null;
   telephonyBrlPerMinute?: number | null;
   telephonyRounding?: string | null;
@@ -163,6 +165,7 @@ export interface Trunk {
 }
 
 export interface PhoneNumber {
+  monthlyFeeBrl?: number | null;
   id: string;
   e164: string;
   trunkId: string;
@@ -337,7 +340,7 @@ export interface Finops {
     withinTarget: boolean | null;
   };
   byComponent?: Array<{ component: "stt" | "llm" | "tts" | "realtime" | "post_call" | null; usdCents: number }>;
-  telephony?: { recordedBrlCents: number | null; ratedCalls: number; unratedCalls: number; monthlyFeesBrlCents: number };
+  telephony?: { recordedBrlCents: number | null; ratedCalls: number; unratedCalls: number; monthlyFeesBrlCents: number | null };
   costTargetCentsPerMinute: number;
   settings: OperationSettings;
   alerts: Array<{ threshold: number; at: string }>;

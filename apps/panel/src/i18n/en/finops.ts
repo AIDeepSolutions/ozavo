@@ -1,6 +1,8 @@
 import type { FinopsDictionary } from "../pt-BR/finops";
 
 const finops: FinopsDictionary = {
+  notInformed: "Not informed",
+  transitionNote: "Default variable rate: BRL 0/min, configurable in Phone line. In tenant cycles, old calls without a recorded cost use the organization rate (default zero). Monthly fees are per number, allocated in call details among answered, ended calls in the UTC month. Installation totals include the fee once per number, without adding the allocated shares again.",
   title: "FinOps",
   lead: "Plan usage, the cost of the operation and the margin of the current cycle.",
   period: "Cycle from {start} to {end}",
@@ -41,7 +43,7 @@ const finops: FinopsDictionary = {
   post_call: "AI after the call",
   unsplit: "Not split (before the split)",
   telephonyRecorded: "Telephony recorded on the calls ({n})",
-  telephonyUnrated: "{n} calls without a rate were left out of telephony.",
+  telephonyUnrated: "{n} calls without a recorded variable cost were excluded from telephony.",
   monthlyFees: "Monthly fees of the lines (fixed cost)",
   telephonyCost: "Telephony",
   variableCost: "Variable cost",
