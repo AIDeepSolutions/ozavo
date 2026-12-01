@@ -30,17 +30,22 @@ export function canAdvance(answers: InstructionAnswers, step: number): boolean {
   }
 }
 
+/** O modelo fornece a pontuação que encerra cada resposta. */
+function normalizeAnswer(answer: string): string {
+  return answer.trim().replace(/[.!?;:…]+$/u, "").trimEnd();
+}
+
 /** Só texto e dicionário: a ordem das escolhas nunca depende da ordem dos cliques. */
 export function buildInstructions(answers: InstructionAnswers, t: AgentsDictionary["wizard"]): string {
   const purposes = PURPOSES.filter((purpose) => answers.purposes.includes(purpose))
-    .map((purpose) => purpose === "other" ? answers.other.trim() : t.purposeOptions[purpose]);
+    .map((purpose) => purpose === "other" ? normalizeAnswer(answers.other) : t.purposeOptions[purpose]);
   return [
-    fill(t.companyTemplate, { answer: answers.company.trim() }),
+    fill(t.companyTemplate, { answer: normalizeAnswer(answers.company) }),
     fill(t.purposesTemplate, { answer: purposes.join("; ") }),
     t.flowTemplate,
-    fill(t.autonomyTemplate, { answer: answers.autonomy.trim() }),
-    fill(t.handoffTemplate, { answer: answers.handoff.trim() }),
-    fill(t.neverTemplate, { answer: answers.never.trim() }),
+    fill(t.autonomyTemplate, { answer: normalizeAnswer(answers.autonomy) }),
+    fill(t.handoffTemplate, { answer: normalizeAnswer(answers.handoff) }),
+    fill(t.neverTemplate, { answer: normalizeAnswer(answers.never) }),
     t.toneTemplates[answers.tone],
   ].join("\n\n");
 }

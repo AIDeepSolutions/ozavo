@@ -41,4 +41,13 @@ describe("instruções por perguntas", () => {
   it("preserva o texto informado sem interpretar marcadores como modelo", () => {
     expect(buildInstructions({ ...answers, company: "{answer} & <Aurora>" }, pt.wizard)).toContain("{answer} & <Aurora>");
   });
+
+  it.each([["pt-BR", pt], ["en", en], ["es", es]] as const)("não duplica pontuação final nas respostas em %s", (_locale, dictionary) => {
+    const baseline = buildInstructions(answers, dictionary.wizard);
+    for (const punctuation of [".", "!", "?", ";", ":", "…", "...", "?!"]) {
+      for (const key of ["company", "other", "autonomy", "handoff", "never"] as const) {
+        expect(buildInstructions({ ...answers, [key]: `${answers[key].trim()}${punctuation}  ` }, dictionary.wizard)).toBe(baseline);
+      }
+    }
+  });
 });
