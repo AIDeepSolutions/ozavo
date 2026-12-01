@@ -1,0 +1,256 @@
+import { encryptSecret, withOrg } from "@ozavo/core";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import pt from "../../../i18n/pt-BR/agents";
+import { SECRET_KEY, call, createOrganization, createUser, insert, startPanel } from "../../../../test/kit";
+import { POST as assist } from "./agents/assist/route";
+
+const panel = startPanel();
+
+let orgWithKey: string;
+let ownerWithKey: string;
+let operatorWithKey: string;
+let agentOfOrgWithKey: string;
+
+let orgWithoutKey: string;
+let ownerWithoutKey: string;
+
+const NORTH_HEALTH = { sector: "health", purpose: "schedule", direction: "inbound", tone: "warm" } as const;
+const NORTH_REAL_ESTATE = { sector: "real_estate", purpose: "sales", direction: "outbound", tone: "energetic" } as const;
+
+const FULL_ANSWERS = {
+  company: "Clínica Aurora, clínica odontológica no Centro de Campinas.",
+  callers: "1) Pacientes novos.\n2) Remarcações.\n3) Urgências com dor.",
+  autonomy: "Agendar, remarcar e cancelar consultas oferecendo 2 horários livres.",
+  facts: "Avaliação gratuita. Limpeza a partir de R$ 180. Cancelamento até 24h antes.",
+  handoff: "Transferir em reclamação, pedido de desconto ou dor forte.",
+  never: "Nunca dar diagnóstico nem prometer desconto.",
+};
+
+beforeAll(async () => {
+  orgWithKey = await createOrganization(panel.app, "agent assist com chave");
+  ownerWithKey = (await createUser(panel.app, orgWithKey, "owner")).cookie;
+  operatorWithKey = (await createUser(panel.app, orgWithKey, "operator")).cookie;
+  agentOfOrgWithKey = await insert(
+    panel.app,
+    orgWithKey,
+    "insert into agents (organization_id, name, engine) values ($1, $2, 'simulated') returning id",
+    [orgWithKey, "Recepção Aurora"],
+  );
+  await insert(
+    panel.app,
+    orgWithKey,
+    "insert into settings (organization_id, key, value) values ($1, 'engine.deepgram-openrouter-cartesia.api_key', to_jsonb($2::text)) returning key as id",
+    [orgWithKey, encryptSecret(JSON.stringify({ deepgram: "dg-fake", cartesia: "ct-fake", openrouter: "or-empresa-b" }), SECRET_KEY)],
+  );
+
+  orgWithoutKey = await createOrganization(panel.app, "agent assist sem chave");
+  ownerWithoutKey = (await createUser(panel.app, orgWithoutKey, "owner")).cookie;
+});
+
+beforeEach(() => {
+  panel.deps.fetch = async () => {
+    throw new Error("fetch should be stubbed by the test");
+  };
+});
+
+afterAll(() => panel.close());
+
+describe("POST /api/v1/agents/assist", () => {
+  it("gera sugestão pela IA, muda com o norte e traz texto diferente em Sugerir outra", async () => {
+    const sentBodies: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+    panel.deps.fetch = async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as { messages: Array<{ role: string; content: string }> };
+      sentBodies.push(parsed);
+      const userText = parsed.messages[1]?.content ?? "";
+      let reply = "Clínica Aurora: atendimento odontológico no Centro de Campinas, das 8h às 19h.";
+      if (userText.includes("Imobiliária")) {
+        reply = "Imobiliária Horizonte: venda e locação de apartamentos no bairro Cambuí.";
+      } else if (userText.includes("Clínica Aurora: atendimento odontológico")) {
+        reply = "Instituto Vida Plena: consultas médicas e exames rápidos com hora marcada.";
+      }
+      return Response.json({
+        choices: [{ message: { content: reply } }],
+        usage: { prompt_tokens: 180, completion_tokens: 45, cost: 0.0008 },
+      });
+    };
+
+    const first = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_HEALTH, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect(first.status).toBe(200);
+    expect(first.data).toMatchObject({
+      source: "ai",
+      provider: "openrouter",
+      text: "Clínica Aurora: atendimento odontológico no Centro de Campinas, das 8h às 19h.",
+      usage: { inputTokens: 180, outputTokens: 45, costMicrocents: 80_000 },
+    });
+
+    const otherNorth = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_REAL_ESTATE, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect(otherNorth.status).toBe(200);
+    expect(otherNorth.data).toMatchObject({
+      source: "ai",
+      text: "Imobiliária Horizonte: venda e locação de apartamentos no bairro Cambuí.",
+    });
+
+    const another = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: {
+        mode: "suggest",
+        locale: "pt-BR",
+        north: NORTH_HEALTH,
+        questionIndex: 0,
+        answers: {},
+        avoid: ["Clínica Aurora: atendimento odontológico no Centro de Campinas, das 8h às 19h."],
+      },
+    });
+    expect(another.status).toBe(200);
+    expect(another.data).toMatchObject({
+      source: "ai",
+      text: "Instituto Vida Plena: consultas médicas e exames rápidos com hora marcada.",
+    });
+    expect((another.data as { text: string }).text).not.toBe((first.data as { text: string }).text);
+    expect(sentBodies).toHaveLength(3);
+  });
+
+  it("monta o prompt final com as 8 seções pela IA e registra custo em organization_events", async () => {
+    const aiPrompt = [
+      "# Quem você é\nRecepção telefônica da Clínica Aurora.",
+      "# Seu objetivo nesta ligação\nAgendar e remarcar consultas.",
+      "# Quem liga e por quê\nPacientes novos, remarcações e urgências.",
+      "# Como conduzir (o que você resolve sozinho)\nOferecer 2 horários livres e repetir o combinado.",
+      "# O que você sabe de cor\nAvaliação gratuita. Se não souber, diga que vai verificar com a equipe.",
+      "# Quando chamar uma pessoa\nReclamação, desconto ou dor forte.",
+      "# Limites\nNunca dar diagnóstico nem prometer desconto.",
+      "# Jeito de falar\nAcolhedor, frases curtas e claras.",
+    ].join("\n\n");
+
+    panel.deps.fetch = async () =>
+      Response.json({
+        choices: [{ message: { content: aiPrompt } }],
+        usage: { prompt_tokens: 520, completion_tokens: 240, cost: 0.0019 },
+      });
+
+    const beforeEvents = await withOrg(panel.app, orgWithKey, (q) =>
+      q.many<{ id: string }>("select id::text from organization_events where kind = 'agent_prompt_assisted'"),
+    );
+
+    const response = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: { mode: "compose", locale: "pt-BR", north: NORTH_HEALTH, answers: FULL_ANSWERS, refinement: "default" },
+    });
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      source: "ai",
+      provider: "openrouter",
+      text: aiPrompt,
+      usage: { inputTokens: 520, outputTokens: 240, costMicrocents: 190_000 },
+    });
+    for (const heading of Object.values(pt.wizard.sections)) {
+      expect((response.data as { text: string }).text).toContain(heading);
+    }
+
+    const afterEvents = await withOrg(panel.app, orgWithKey, (q) =>
+      q.many<{ payload: { mode?: string; provider?: string; costMicrocents?: number; fallback?: boolean } }>(
+        "select payload from organization_events where kind = 'agent_prompt_assisted' order by id desc",
+      ),
+    );
+    expect(afterEvents.length).toBe(beforeEvents.length + 1);
+    expect(afterEvents[0]?.payload).toMatchObject({
+      mode: "compose",
+      provider: "openrouter",
+      costMicrocents: 190_000,
+      fallback: false,
+    });
+  });
+
+  it("cai no template sem travar quando o provedor de IA falha", async () => {
+    panel.deps.fetch = async () => new Response("upstream down", { status: 502 });
+
+    const suggestFallback = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_HEALTH, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect(suggestFallback.status).toBe(200);
+    expect(suggestFallback.data).toMatchObject({
+      source: "template",
+      fallbackReason: "provider_failed",
+    });
+    expect((suggestFallback.data as { text: string }).text.length).toBeGreaterThan(20);
+
+    const composeFallback = await call(assist, {
+      method: "POST",
+      cookie: ownerWithKey,
+      body: { mode: "compose", locale: "pt-BR", north: NORTH_HEALTH, answers: FULL_ANSWERS, refinement: "default" },
+    });
+    expect(composeFallback.status).toBe(200);
+    expect(composeFallback.data).toMatchObject({
+      source: "template",
+      fallbackReason: "provider_failed",
+    });
+    for (const heading of Object.values(pt.wizard.sections)) {
+      expect((composeFallback.data as { text: string }).text).toContain(heading);
+    }
+    expect((composeFallback.data as { text: string }).text).toContain("Clínica Aurora");
+  });
+
+  it("respeita permissões e isolamento entre empresas (401, 403, 404 e isolamento de chaves/eventos)", async () => {
+    let providerCalls = 0;
+    panel.deps.fetch = async () => {
+      providerCalls++;
+      return Response.json({ choices: [{ message: { content: "não deveria chamar" } }] });
+    };
+
+    const unauth = await call(assist, {
+      method: "POST",
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_HEALTH, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect([unauth.status, unauth.code]).toEqual([401, "unauthenticated"]);
+
+    const forbidden = await call(assist, {
+      method: "POST",
+      cookie: operatorWithKey,
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_HEALTH, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect([forbidden.status, forbidden.code]).toEqual([403, "forbidden"]);
+
+    const crossOrgAgent = await call(assist, {
+      method: "POST",
+      cookie: ownerWithoutKey,
+      body: {
+        mode: "suggest",
+        locale: "pt-BR",
+        north: NORTH_HEALTH,
+        questionIndex: 0,
+        answers: {},
+        avoid: [],
+        agentId: agentOfOrgWithKey,
+      },
+    });
+    expect([crossOrgAgent.status, crossOrgAgent.code]).toEqual([404, "not_found"]);
+
+    // Empresa sem chave não enxerga nem usa a chave salva em outra empresa.
+    const isolatedKey = await call(assist, {
+      method: "POST",
+      cookie: ownerWithoutKey,
+      body: { mode: "suggest", locale: "pt-BR", north: NORTH_HEALTH, questionIndex: 0, answers: {}, avoid: [] },
+    });
+    expect(isolatedKey.status).toBe(200);
+    expect(isolatedKey.data).toMatchObject({ source: "template", fallbackReason: "no_key" });
+    expect(providerCalls).toBe(0);
+
+    // Eventos de uso gravados na outra empresa não vazam para esta.
+    const leakedEvents = await withOrg(panel.app, orgWithoutKey, (q) =>
+      q.many<{ id: string }>("select id::text from organization_events where kind = 'agent_prompt_assisted'"),
+    );
+    expect(leakedEvents).toEqual([]);
+  });
+});
