@@ -1,6 +1,52 @@
 import type { AgentsDictionary } from "../pt-BR/agents";
 
 const agents: AgentsDictionary = {
+  wizard: {
+    title: "Crear con preguntas",
+    lead: "Responde seis preguntas para crear las instrucciones. Al final puedes editar todo antes de guardar.",
+    progress: "{n} de 6",
+    back: "Volver",
+    next: "Seguir",
+    finish: "Ver instrucciones creadas",
+    scratch: "Escribir desde cero",
+    review: "Revisa las instrucciones creadas",
+    reviewHint: "Revisa y edita las instrucciones de abajo. Completa los otros campos y guarda para crear el agente.",
+    company: "¿Cómo se llama la empresa y a qué se dedica?",
+    companyHint: "Ejemplo: Clínica Aurora, clínica dental.",
+    purposes: "¿Para qué atiende este agente?",
+    other: "Otro",
+    otherHint: "Describe el otro objetivo.",
+    autonomy: "¿Qué puede resolver por su cuenta?",
+    autonomyHint: "Enumera lo que tiene permiso para hacer. Ejemplo: informar horarios y reservar citas disponibles.",
+    handoff: "¿Cuándo debe pedir ayuda a una persona?",
+    handoffHint: "Ejemplo: quejas, solicitudes de descuento o urgencias.",
+    never: "¿Qué no debe decir ni prometer nunca?",
+    neverHint: "Ejemplo: dar un diagnóstico o prometer descuentos.",
+    tone: "¿Cómo debe hablar?",
+    setupHint: "Después de revisar, comprueba las herramientas y el número de transferencia. Las preguntas no activan herramientas automáticamente.",
+    companyTemplate: "Atiendes el teléfono de: {answer}.",
+    purposesTemplate: "Objetivos de la atención: {answer}.",
+    autonomyTemplate: "Puedes resolver por tu cuenta: {answer}.",
+    handoffTemplate: "Pide ayuda al equipo cuando: {answer}. Transfiere la llamada o avisa al equipo solo si la herramienta correspondiente está disponible. Si no lo está, explica que no pudiste hacerlo e indica a la persona que contacte al equipo.",
+    neverTemplate: "Nunca digas ni prometas: {answer}.",
+    flowTemplate: "Empieza por entender la solicitud, sigue los objetivos anteriores y confirma lo acordado. No digas que una acción está completada sin confirmación.",
+    purposeOptions: {
+      schedule: "Reservar citas",
+      questions: "Resolver dudas",
+      qualify: "Calificar contactos",
+      collect: "Cobrar o avisar"
+    },
+    toneOptions: {
+      formal: "Formal",
+      friendly: "Cercano",
+      casual: "Muy informal"
+    },
+    toneTemplates: {
+      formal: "Habla de forma formal, con respeto y frases cortas.",
+      friendly: "Habla de forma cercana y acogedora, con palabras sencillas y frases cortas.",
+      casual: "Habla de forma muy informal y natural, con frases cortas y sin perder el respeto."
+    }
+  },
   title: "Agentes",
   lead: "Cada agente es una voz con un rol: qué dice, qué puede hacer y cuándo llama a una persona.",
   create: "Nuevo agente",
