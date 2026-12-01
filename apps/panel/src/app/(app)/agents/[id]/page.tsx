@@ -21,6 +21,7 @@ import { formatPhone } from "../../../../ui/format";
 import { Button, Field, Notice, Panel, Select, Skeleton, Switch, TextArea, TextInput } from "../../../../ui/kit";
 import { useCanConfigure } from "../../../../ui/me";
 import type { Agent, Engine, ListeningEnvironment, LlmProfile, Person, Setting, ToolInfo } from "../../../../ui/types";
+import { InstructionWizard } from "../instruction-wizard";
 import { AgentKnowledgePanel } from "./knowledge-panel";
 
 interface Draft {
@@ -89,6 +90,8 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
   const save = useAction();
   const remove = useAction();
   const [draft, setDraft] = useState<Draft | null>(isNew ? BLANK : null);
+  const [showWizard, setShowWizard] = useState(isNew);
+  const [generated, setGenerated] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // O que está gravado no servidor. `agent.data` não se atualiza sozinho depois de salvar, então o
   // aviso de rascunho precisa da cópia que o próprio salvar devolve.
@@ -156,6 +159,21 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
       else setDraft(toDraft(saved));
     });
 
+  if (isNew && showWizard) return (
+    <div className="grid gap-6">
+      {back}
+      <h1 className="text-[1.75rem] font-bold">{t.newTitle}</h1>
+      <ReadOnlyNotice />
+      <fieldset disabled={!canConfigure}>
+        <InstructionWizard t={t.wizard} onScratch={() => setShowWizard(false)} onComplete={(instructions) => {
+          set("instructions", instructions);
+          setGenerated(true);
+          setShowWizard(false);
+        }} />
+      </fieldset>
+    </div>
+  );
+
   return (
     <form
       className="grid gap-6"
@@ -169,6 +187,7 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-[-0.01em]">{isNew ? t.newTitle : draft.name || t.newTitle}</h1>
       </header>
       <ReadOnlyNotice />
+      {isNew && generated ? <Notice><p className="font-bold">{t.wizard.review}</p><p>{t.wizard.reviewHint}</p><p>{t.wizard.setupHint}</p></Notice> : null}
 
       <fieldset disabled={!canConfigure} className="grid gap-6">
         <Panel title={t.identity}>

@@ -1,4 +1,50 @@
 const agents = {
+  wizard: {
+    title: "Montar com perguntas",
+    lead: "Responda seis perguntas para montar as instruções. No fim, você pode editar tudo antes de salvar.",
+    progress: "{n} de 6",
+    back: "Voltar",
+    next: "Seguir",
+    finish: "Ver instruções montadas",
+    scratch: "Escrever do zero",
+    review: "Veja as instruções montadas",
+    reviewHint: "Revise e edite as instruções abaixo. Complete os outros campos e salve para criar o agente.",
+    company: "Qual é o nome da empresa e o que ela faz?",
+    companyHint: "Exemplo: Clínica Aurora, clínica de odontologia.",
+    purposes: "Para que este agente atende?",
+    other: "Outro",
+    otherHint: "Descreva o outro objetivo.",
+    autonomy: "O que ele pode resolver sozinho?",
+    autonomyHint: "Liste o que ele tem autorização para fazer. Exemplo: informar horários e marcar consultas disponíveis.",
+    handoff: "Quando ele deve passar para uma pessoa?",
+    handoffHint: "Exemplo: reclamação, pedido de desconto ou urgência.",
+    never: "O que ele nunca deve dizer ou prometer?",
+    neverHint: "Exemplo: dar diagnóstico ou prometer desconto.",
+    tone: "Como ele deve falar?",
+    setupHint: "Depois de revisar, confira as ferramentas e o número de transferência. As perguntas não ligam ferramentas automaticamente.",
+    companyTemplate: "Você atende o telefone de: {answer}.",
+    purposesTemplate: "Objetivos do atendimento: {answer}.",
+    autonomyTemplate: "Você pode resolver sozinho: {answer}.",
+    handoffTemplate: "Peça ajuda à equipe quando: {answer}. Transfira a ligação ou avise a equipe somente se a ferramenta correspondente estiver disponível. Se não estiver, explique que não conseguiu e oriente a pessoa a procurar a equipe.",
+    neverTemplate: "Nunca diga ou prometa: {answer}.",
+    flowTemplate: "Comece entendendo o pedido, siga os objetivos acima e confirme o que foi combinado. Não diga que concluiu uma ação sem confirmação.",
+    purposeOptions: {
+      schedule: "Agendar",
+      questions: "Tirar dúvidas",
+      qualify: "Qualificar contato",
+      collect: "Cobrar ou avisar"
+    },
+    toneOptions: {
+      formal: "Formal",
+      friendly: "Próximo",
+      casual: "Bem informal"
+    },
+    toneTemplates: {
+      formal: "Fale de forma formal, com respeito e frases curtas.",
+      friendly: "Fale de forma próxima e acolhedora, com palavras simples e frases curtas.",
+      casual: "Fale de forma bem informal, com naturalidade e frases curtas, sem perder o respeito."
+    }
+  },
   title: "Agentes",
   lead: "Cada agente é uma voz com um papel: o que diz, o que pode fazer e quando chama uma pessoa.",
   create: "Novo agente",
