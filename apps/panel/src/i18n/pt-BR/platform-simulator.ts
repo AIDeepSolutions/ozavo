@@ -50,11 +50,15 @@ const platformSimulator = {
     roi: "Retorno do 1º ano = (12 × gasto de hoje − total do 1º ano) ÷ total do 1º ano.",
   },
   internalTitle: "Visão interna: não mostrar ao cliente",
-  internalLead: "Só dono ou administrador da plataforma recebe estes números.",
+  internalLead: "Só dono ou administrador da plataforma recebe estes números. O servidor nunca os envia ao operador nem a uma empresa cliente.",
   internalCost: "Nosso custo estimado no mês",
   internalMargin: "Margem",
   internalCostPerMinute: "Custo por minuto usado",
-  internalProvisional: "O custo real por minuto ainda não está ligado ao simulador. Custo e margem aparecem como não informados.",
+  internalDerivation: "Custo por minuto = custo total da instalação no mês {month} (IA, voz e transcrição, telefonia por minuto, mensalidade dos números, VPS e taxas do Asaas) ÷ {minutes} minutos falados no mês. É custo médio, com o custo fixo dividido pelos minutos de hoje; com mais clientes, o custo fixo por minuto cai.",
+  internalOpenMonth: "O mês ainda está em andamento: o rateio é provisório e muda a cada ligação que termina.",
+  internalMissing: "Sem número porque falta informar: {parts}.",
+  gaps: { providers: "cotação do dólar", telephony: "tarifa de telefonia de chamadas antigas", number_fees: "mensalidade de algum número", vps: "custo da VPS do mês", asaas: "taxas do Asaas do mês", minutes: "minutos falados no mês" },
+  internalProvisional: "Ainda não há medição de custo da instalação. Custo e margem aparecem como não informados.",
   forbidden: "Só a organização que administra esta instalação usa o simulador.",
 };
 export default platformSimulator;

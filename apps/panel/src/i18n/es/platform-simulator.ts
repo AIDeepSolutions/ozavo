@@ -52,11 +52,15 @@ const platformSimulator: typeof ptBR = {
     roi: "Retorno del 1.er año = (12 × gasto actual − total del 1.er año) ÷ total del 1.er año.",
   },
   internalTitle: "Vista interna: no mostrar al cliente",
-  internalLead: "Solo el dueño o administrador de la plataforma recibe estos números.",
+  internalLead: "Solo el dueño o administrador de la plataforma recibe estos números. El servidor nunca los envía al operador ni a una empresa cliente.",
   internalCost: "Nuestro costo estimado del mes",
   internalMargin: "Margen",
   internalCostPerMinute: "Costo por minuto usado",
-  internalProvisional: "El costo real por minuto aún no está conectado al simulador. Costo y margen aparecen como no informados.",
+  internalDerivation: "Costo por minuto = costo total de la instalación en {month} (IA, voz y transcripción, telefonía por minuto, mensualidad de los números, VPS y tarifas de Asaas) ÷ {minutes} minutos hablados en el mes. Es costo medio, con el costo fijo repartido entre los minutos de hoy; con más clientes, el costo fijo por minuto baja.",
+  internalOpenMonth: "El mes aún está en curso: el prorrateo es provisional y cambia con cada llamada que termina.",
+  internalMissing: "Sin número porque falta informar: {parts}.",
+  gaps: { providers: "cotización del dólar", telephony: "tarifa de telefonía de llamadas antiguas", number_fees: "mensualidad de algún número", vps: "costo de la VPS del mes", asaas: "tarifas de Asaas del mes", minutes: "minutos hablados en el mes" },
+  internalProvisional: "Aún no hay medición de costo de la instalación. Costo y margen aparecen como no informados.",
   forbidden: "Solo la organización que administra esta instalación usa el simulador.",
 };
 export default platformSimulator;

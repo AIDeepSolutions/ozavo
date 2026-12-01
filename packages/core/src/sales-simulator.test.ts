@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PROVISIONAL_COST_PER_MINUTE, estimateInternalView, saleSimulationInput, simulateSale } from "./sales-simulator";
+import { completeInstallationCosts } from "./platform-fixed-costs";
+import { PROVISIONAL_COST_PER_MINUTE, costPerMinuteFromInstallation, estimateInternalView, saleSimulationInput, simulateSale } from "./sales-simulator";
 
 const run = (input: Record<string, unknown>) => simulateSale(saleSimulationInput.parse(input));
 
@@ -76,12 +77,29 @@ describe("simulador de venda: vista interna", () => {
 
   it("custo provisório não informado: custo e margem ficam null", () => {
     const view = estimateInternalView(run({ callsPerMonth: 100, averageMinutes: 2 }), PROVISIONAL_COST_PER_MINUTE);
-    expect(view).toEqual({ cost: { centsPerMinute: null, basis: "not_informed" }, costCents: null, marginCents: null, marginPercent: null });
+    expect(view).toEqual({ cost: PROVISIONAL_COST_PER_MINUTE, costCents: null, marginCents: null, marginPercent: null });
   });
 
   it("com custo por minuto, calcula custo do mês e margem", () => {
-    const view = estimateInternalView(run({ callsPerMonth: 100, averageMinutes: 2 }), { centsPerMinute: 28, basis: "measured" });
+    const view = estimateInternalView(run({ callsPerMonth: 100, averageMinutes: 2 }), { ...PROVISIONAL_COST_PER_MINUTE, centsPerMinute: 28, basis: "installation_month" });
     expect(view).toMatchObject({ costCents: 5_600, marginCents: 44_100, marginPercent: 88.7 });
+  });
+
+  it("custo por minuto real = custo total do mês da instalação ÷ minutos falados, provisório", () => {
+    // 1.000 min no mês; provedores R$ 120, telefonia R$ 0, números R$ 21,98, VPS R$ 150, Asaas R$ 8 → R$ 299,98.
+    const costs = completeInstallationCosts({ month: "2026-12-01", vpsCents: 15_000, asaasCents: 800, providerCents: 12_000, telephonyCents: 0, trunkFeesCents: 2_198, consumedSeconds: 60_000 });
+    const cost = costPerMinuteFromInstallation(costs);
+    expect(cost).toEqual({ centsPerMinute: 30, basis: "installation_month", month: "2026-12-01", consumedMinutes: 1000, provisional: true, missing: [] });
+    // 200 min × R$ 0,30 = R$ 60; Starter R$ 497 → margem R$ 437 (87,9%).
+    expect(estimateInternalView(run({ callsPerMonth: 100, averageMinutes: 2 }), cost)).toMatchObject({ costCents: 6_000, marginCents: 43_700, marginPercent: 87.9 });
+  });
+
+  it("parcela não informada deixa o custo por minuto sem número e diz qual falta", () => {
+    const costs = completeInstallationCosts({ month: "2026-12-01", vpsCents: null, asaasCents: 0, providerCents: 100, telephonyCents: 0, trunkFeesCents: null, consumedSeconds: 0 });
+    const cost = costPerMinuteFromInstallation(costs);
+    expect(cost.centsPerMinute).toBeNull();
+    expect(cost.missing).toEqual(["number_fees", "vps", "minutes"]);
+    expect(estimateInternalView(run({ callsPerMonth: 100, averageMinutes: 2 }), cost)).toMatchObject({ costCents: null, marginCents: null });
   });
 
   it("recusa entrada inválida", () => {

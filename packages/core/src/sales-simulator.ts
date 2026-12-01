@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { InstallationCosts } from "./platform-fixed-costs";
 import { PLAN_CATALOG, type CatalogPlanId, type PlanDefinition } from "./plans";
 
 /**
@@ -161,17 +162,50 @@ export function simulateSale(input: SaleSimulationInput): SaleSimulation {
   };
 }
 
+/** Parcela do custo do mês que ainda não foi informada (o custo por minuto fica sem número). */
+export type CostGap = "vps" | "asaas" | "providers" | "telephony" | "number_fees" | "minutes";
+
 /**
- * De onde vem nosso custo por minuto. Fase A: provisório e sem valor ("não informado"). A fase B
- * liga no custo real por componente e telefonia (PR #53, feat/custo-por-chamada).
+ * Nosso custo por minuto usado na vista interna. O simulador estima uma venda futura, então usa a
+ * média do mês da instalação: custo total do mês (provedores, telefonia por minuto, mensalidade
+ * dos números, VPS e taxas do Asaas) ÷ minutos falados no mês. Inclui custo fixo: é custo médio,
+ * não marginal. No mês em andamento é provisório (o rateio muda a cada chamada que termina).
  */
 export interface CostPerMinute {
-  /** Centavos de real por minuto; `null` quando ainda não há número confiável. */
+  /** Centavos de real por minuto; `null` quando falta parcela ou não há minuto no mês. */
   centsPerMinute: number | null;
-  basis: "not_informed" | "measured";
+  basis: "not_informed" | "installation_month";
+  /** Primeiro dia do mês UTC medido, `AAAA-MM-01`; `null` sem medição. */
+  month: string | null;
+  /** Minutos falados no mês, a base do rateio. */
+  consumedMinutes: number;
+  /** O mês ainda está em andamento: o número muda até o mês fechar. */
+  provisional: boolean;
+  missing: CostGap[];
 }
 
-export const PROVISIONAL_COST_PER_MINUTE: CostPerMinute = { centsPerMinute: null, basis: "not_informed" };
+/** Sem medição: custo e margem "não informados". */
+export const PROVISIONAL_COST_PER_MINUTE: CostPerMinute = { centsPerMinute: null, basis: "not_informed", month: null, consumedMinutes: 0, provisional: true, missing: [] };
+
+/** O custo por minuto da instalação no mês (`getInstallationCosts`), como premissa do simulador. Lido sempre no mês corrente: provisório. */
+export function costPerMinuteFromInstallation(costs: InstallationCosts): CostPerMinute {
+  const gaps: Array<[CostGap, boolean]> = [
+    ["providers", costs.providerCents === null],
+    ["telephony", costs.telephonyCents === null],
+    ["number_fees", costs.trunkFeesCents === null],
+    ["vps", costs.vpsCents === null],
+    ["asaas", costs.asaasCents === null],
+    ["minutes", costs.consumedSeconds <= 0],
+  ];
+  return {
+    centsPerMinute: costs.costPerMinuteCents,
+    basis: "installation_month",
+    month: costs.month,
+    consumedMinutes: Math.round((costs.consumedSeconds / 60) * 10) / 10,
+    provisional: true,
+    missing: gaps.filter(([, gap]) => gap).map(([key]) => key),
+  };
+}
 
 export interface InternalView {
   cost: CostPerMinute;

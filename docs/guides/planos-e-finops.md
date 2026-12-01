@@ -159,9 +159,24 @@ Os preços são os do catálogo (especificação de 2026-11-16); a taxa de impla
 da proposta comercial, como item à parte, e não tem valor padrão.
 
 Nosso custo e a margem (`internal`) só vão na resposta para dono ou administrador da plataforma,
-decidido na rota; a tela os mostra num bloco fechado, "não mostrar ao cliente". Por enquanto o
-custo por minuto é provisório e sem valor (`PROVISIONAL_COST_PER_MINUTE`); ele passa a vir do
-custo medido por componente quando esse custo existir.
+decidido na rota: operador da plataforma recebe `internal: null` e empresa cliente é recusada.
+Nunca vão ao cliente; a tela os mostra num bloco fechado, "não mostrar ao cliente".
+
+Como o custo por minuto é derivado (`costPerMinuteFromInstallation`): o simulador estima uma
+venda futura, então usa a média do mês UTC em andamento da instalação inteira
+(`getInstallationCosts`, a mesma conta do FinOps da plataforma):
+
+- custo do mês = provedores (extrato em dólar × cotação) + telefonia por minuto gravada na chamada
+  + mensalidade de todos os números + VPS + taxas do Asaas do mês;
+- custo por minuto = custo do mês ÷ minutos falados no mês;
+- custo estimado da proposta = minutos por mês da proposta × custo por minuto; margem = mensalidade
+  estimada − esse custo.
+
+É custo médio, com custo fixo: com mais clientes, o custo fixo por minuto cai. O mês em andamento
+é provisório: o rateio da mensalidade dos números muda a cada ligação que termina. A tarifa de
+telefonia por minuto tem padrão zero e é configurável na Linha; mensalidade de número não
+informada, VPS ou Asaas do mês sem valor, cotação ausente ou mês sem minuto deixam o custo por
+minuto sem número, e a tela diz qual parcela falta.
 
 ## O que ficou de fora
 

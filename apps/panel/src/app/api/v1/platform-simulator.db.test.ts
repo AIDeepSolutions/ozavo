@@ -1,6 +1,8 @@
-import { withSystem } from "@ozavo/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { call, createOrganization, createUser, startPanel } from "../../../../test/kit";
+import { costPerMinuteFromInstallation, getInstallationCosts, withOrg, withSystem } from "@ozavo/core";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { SESSION_COOKIE, createSession } from "../../../server/context";
+import { NOW, call, createOrganization, createUser, startPanel } from "../../../../test/kit";
+import { PUT as saveFixedCosts } from "./platform/finops/fixed-costs/route";
 import { POST as simulate } from "./platform/simulator/route";
 
 /**
@@ -11,12 +13,16 @@ const panel = startPanel();
 let platformAdmin: string;
 let platformOperator: string;
 let clientOwner: string;
+let platform: string;
+let platformAdminId: string;
 const body = { callsPerMonth: 100, averageMinutes: 2, currentMonthlySpendCents: 400_000, setupFeeCents: 300_000 };
 
 beforeAll(async () => {
-  const platform = await createOrganization(panel.app, "plataforma do simulador");
+  platform = await createOrganization(panel.app, "plataforma do simulador");
   await withSystem(panel.app, (q) => q.exec("update organizations set platform = true where id = $1", [platform]));
-  platformAdmin = (await createUser(panel.app, platform, "admin")).cookie;
+  const admin = await createUser(panel.app, platform, "admin");
+  platformAdmin = admin.cookie;
+  platformAdminId = admin.id;
   platformOperator = (await createUser(panel.app, platform, "operator")).cookie;
   const client = await createOrganization(panel.app, "cliente do simulador");
   clientOwner = (await createUser(panel.app, client, "owner")).cookie;
@@ -29,8 +35,40 @@ describe("simulador de venda", () => {
     expect(result.status).toBe(200);
     expect(result.data).toMatchObject({
       simulation: { minutesPerMonth: 200, recommended: "starter", customer: { monthlyCents: 49_700 } },
-      internal: { cost: { centsPerMinute: null, basis: "not_informed" }, costCents: null, marginCents: null },
+      internal: { cost: { basis: "installation_month" } },
     });
+  });
+
+  it("integração com o custo real: custo por minuto = custo do mês da instalação ÷ minutos falados", async () => {
+    // Mês só deste teste: chamadas, extrato e custos fixos de outros arquivos não entram no rateio.
+    const at = new Date("2031-05-15T12:00:00.000Z");
+    panel.clock.at = at;
+    onTestFinished(() => {
+      panel.clock.at = NOW;
+    });
+    // A sessão criada no relógio da suíte venceu no mês do teste: abre outra.
+    const cookie = `${SESSION_COOKIE}=${await withOrg(panel.app, platform, (q) => createSession(q, { id: platformAdminId, organizationId: platform }, at))}`;
+    expect((await call(saveFixedCosts, { method: "PUT", cookie, body: { month: "2031-05-01", vpsCents: 15_000, asaasCents: 800 } })).status).toBe(200);
+    const before = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, at)).consumedMinutes;
+    await withOrg(panel.app, platform, async (q) => {
+      await q.exec("insert into operation_settings (organization_id, usd_brl_rate, updated_at) values ($1, 5.5, $2) on conflict (organization_id) do update set usd_brl_rate = 5.5", [platform, at]);
+      await q.exec(
+        "insert into calls (organization_id, direction, channel, status, started_at, answered_at, ended_at) values ($1, 'inbound', 'web', 'completed', $2, $2, $3)",
+        [platform, new Date("2031-05-10T10:00:00.000Z"), new Date("2031-05-10T10:10:00.000Z")],
+      );
+    });
+
+    const result = await call(simulate, { method: "POST", cookie, body });
+    expect(result.status).toBe(200);
+    const internal = (result.data as { internal: { cost: { centsPerMinute: number | null; month: string; missing: string[]; consumedMinutes: number }; costCents: number | null } }).internal;
+    const expected = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, at));
+    expect(internal.cost).toEqual(expected);
+    expect(internal.cost).toMatchObject({ month: "2031-05-01", provisional: true });
+    // A chamada de 10 min entra na base do rateio (diferença: o banco de teste pode ser reaproveitado).
+    expect(internal.cost.consumedMinutes - before).toBe(10);
+    // VPS, Asaas, provedores (com cotação) e minutos foram informados: não faltam.
+    expect(internal.cost.missing.filter((gap) => ["vps", "asaas", "providers", "minutes"].includes(gap))).toEqual([]);
+    expect(internal.costCents).toBe(expected.centsPerMinute === null ? null : Math.round(200 * expected.centsPerMinute));
   });
 
   it("operador da plataforma recebe só a vista do cliente: sem custo nem margem na resposta", async () => {

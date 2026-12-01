@@ -1,4 +1,4 @@
-import { PROVISIONAL_COST_PER_MINUTE, estimateInternalView, isPlatformOrganization, saleSimulationInput, simulateSale } from "@ozavo/core";
+import { costPerMinuteFromInstallation, estimateInternalView, getInstallationCosts, isPlatformOrganization, saleSimulationInput, simulateSale } from "@ozavo/core";
 import { ApiError, CONFIG_ROLES, handle } from "../../../../../server/context";
 
 /**
@@ -7,11 +7,14 @@ import { ApiError, CONFIG_ROLES, handle } from "../../../../../server/context";
  * operador) recebe a vista do cliente. Nosso custo e a margem (`internal`) só vão para dono ou
  * administrador da plataforma, decidido aqui no servidor e não na tela.
  *
- * Fase A: o custo por minuto é provisório e sem valor ("não informado").
+ * O custo por minuto é o da instalação no mês UTC em andamento (`getInstallationCosts`): total do
+ * mês ÷ minutos falados. É média com custo fixo e provisória até o mês fechar.
  */
-export const POST = handle({ body: saleSimulationInput }, async ({ body, q, session }) => {
+export const POST = handle({ body: saleSimulationInput }, async ({ body, q, session, deps }) => {
   if (!(await isPlatformOrganization(q))) throw new ApiError(403, "platform_only", "Only the organization that runs this installation can use the sales simulator.");
   const simulation = simulateSale(body);
-  const internal = CONFIG_ROLES.includes(session.role) ? estimateInternalView(simulation, PROVISIONAL_COST_PER_MINUTE) : null;
+  if (!CONFIG_ROLES.includes(session.role)) return { simulation, internal: null };
+  const costs = await getInstallationCosts(deps.db, session.organizationId, deps.clock.now());
+  const internal = estimateInternalView(simulation, costPerMinuteFromInstallation(costs));
   return { simulation, internal };
 });

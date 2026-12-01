@@ -195,9 +195,15 @@ export default function PlatformSimulatorPage() {
             <details className="rounded-md border border-line bg-sunken p-4">
               <summary className="cursor-pointer font-bold">{t.internalTitle}</summary>
               <p className="mt-2 text-[0.87rem] text-muted">{t.internalLead}</p>
-              {result.internal.cost.basis === "not_informed" ? (
+              <p className="mt-2 text-[0.87rem]">
+                {result.internal.cost.month === null
+                  ? t.internalProvisional
+                  : fill(t.internalDerivation, { month: result.internal.cost.month.slice(0, 7), minutes: number(result.internal.cost.consumedMinutes) })}
+              </p>
+              {result.internal.cost.provisional && result.internal.cost.month !== null ? <p className="mt-1 text-[0.87rem] text-muted">{t.internalOpenMonth}</p> : null}
+              {result.internal.cost.missing.length > 0 ? (
                 <div className="mt-2">
-                  <Notice tone="warn">{t.internalProvisional}</Notice>
+                  <Notice tone="warn">{fill(t.internalMissing, { parts: result.internal.cost.missing.map((gap) => t.gaps[gap]).join(", ") })}</Notice>
                 </div>
               ) : null}
               <dl className="mt-3 grid gap-3 sm:grid-cols-3">
