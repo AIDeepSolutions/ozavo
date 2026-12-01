@@ -13,6 +13,7 @@ import { GET as getPlan } from "./finops/plan/route";
 import { GET as audit } from "./platform/audit/route";
 import { PUT as setRcdName } from "./platform/tenants/[id]/rcd/route";
 import { GET as getTenant } from "./platform/tenants/[id]/route";
+import { PATCH as patchMember } from "./team/users/[id]/route";
 import {
   GET as listTenants,
   POST as createTenant,
@@ -222,5 +223,56 @@ describe("matriz de papéis de plataforma", () => {
     expect(
       (await call(createKey, { method: "POST", cookie: admin, body })).status,
     ).toBe(200);
+  });
+});
+
+/**
+ * Revisão do PR #52 (A1): rebaixar a operador ou desativar pela tela de equipe tira o papel de
+ * plataforma, e reativar não o devolve. Na `main` anterior, rebaixar a operador já cortava a área.
+ */
+describe("rebaixar ou desativar tira o papel de plataforma", () => {
+  const platformRoleOf = async (id: string): Promise<string | null> =>
+    (
+      await withSystem(panel.app, (q) =>
+        q.one<{ platform_role: string | null }>(
+          "select platform_role from users where id = $1",
+          [id],
+        ),
+      )
+    )?.platform_role ?? null;
+  const patch = (cookie: string | undefined, id: string, body: unknown) =>
+    call(patchMember, { method: "PATCH", cookie, params: { id }, body });
+
+  it("dono da plataforma rebaixado a operador: 403 platform_role", async () => {
+    const actor = cookies.get("dono da plataforma, admin de plataforma");
+    const target = await createUser(panel.app, platform, "owner", "admin");
+    expect((await call(listTenants, { cookie: target.cookie })).status).toBe(200);
+    expect((await patch(actor, target.id, { role: "operator" })).status).toBe(200);
+    expect(await platformRoleOf(target.id)).toBeNull();
+    expect(await call(listTenants, { cookie: target.cookie })).toMatchObject({ status: 403, code: "platform_role" });
+    const write = await call(setRcdName, {
+      method: "PUT",
+      cookie: target.cookie,
+      params: { id: tenant },
+      body: { displayName: "Rebaixado" },
+    });
+    expect(write).toMatchObject({ status: 403, code: "platform_role" });
+  });
+
+  it("desativado e reativado: volta sem papel de plataforma", async () => {
+    const actor = cookies.get("dono da plataforma, admin de plataforma");
+    const target = await createUser(panel.app, platform, "admin", "admin");
+    expect((await patch(actor, target.id, { disabled: true })).status).toBe(200);
+    expect(await platformRoleOf(target.id)).toBeNull();
+    expect((await patch(actor, target.id, { disabled: false })).status).toBe(200);
+    expect(await platformRoleOf(target.id)).toBeNull();
+  });
+
+  it("promover de volta pela tela não devolve o papel: só o sistema concede", async () => {
+    const actor = cookies.get("dono da plataforma, admin de plataforma");
+    const target = await createUser(panel.app, platform, "admin", "admin");
+    expect((await patch(actor, target.id, { role: "operator" })).status).toBe(200);
+    expect((await patch(actor, target.id, { role: "admin" })).status).toBe(200);
+    expect(await platformRoleOf(target.id)).toBeNull();
   });
 });
