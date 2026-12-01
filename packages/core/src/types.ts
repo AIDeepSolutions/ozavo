@@ -103,7 +103,7 @@ export const KNOWLEDGE_EVENT_KINDS = ["knowledge_source_created", "knowledge_sou
  */
 export const PLATFORM_EVENT_KINDS = ["operation_settings_changed", "asaas_events_retried"] as const;
 
-export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "asaas_subscription_changed", "asaas_config_changed"] as const;
+export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "asaas_subscription_changed", "asaas_config_changed", "agent_prompt_assisted"] as const;
 
 export type OrgEventKind = (typeof ORG_EVENT_KINDS)[number];
 
