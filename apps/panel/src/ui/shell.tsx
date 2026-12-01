@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Books, Buildings, ChartBar, ChartLineUp, CircleHalf, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { Bell, Books, Buildings, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,11 +41,12 @@ const NAV = [
   { href: "/team", key: "team", icon: UsersThree },
   { href: "/platform/tenants", key: "tenants", icon: Buildings },
   { href: "/platform/finops", key: "platformFinops", icon: ChartLineUp },
+  { href: "/platform/audit", key: "platformAudit", icon: ClockCounterClockwise },
   { href: "/settings", key: "settings", icon: GearSix },
 ] as const;
 
 /** Itens da área de plataforma: só para dono ou administrador da organização que administra a instalação. */
-const PLATFORM_ONLY: ReadonlySet<string> = new Set(["tenants", "platformFinops"]);
+const PLATFORM_ONLY: ReadonlySet<string> = new Set(["tenants", "platformFinops", "platformAudit"]);
 
 const DOT: Record<HealthStatus, string> = { ok: "bg-ok", warn: "bg-warn", fail: "bg-fail" };
 

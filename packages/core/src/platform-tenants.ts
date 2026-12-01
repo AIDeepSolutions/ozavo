@@ -311,6 +311,7 @@ export function createPlatformTenant(db: Db, platformId: string, actorUserId: st
         agent: input.agent,
         secrets: [],
         requestedBy: platformId,
+        requestedByUserId: actorUserId,
         rcd: input.rcd,
       },
       now,
@@ -454,5 +455,63 @@ export function getPlatformTenantRcdLogo(db: Db, platformId: string, tenantId: s
       [tenantId],
     );
     return row?.png && row.bmp ? { png: row.png, bmp: row.bmp } : null;
+  });
+}
+
+/**
+ * O que a trilha de ações da plataforma mostra: o lado da plataforma de cada ação de administrador.
+ * As ações sobre uma empresa (criar, suspender ou reativar, renovar o convite de dono, trocar o plano,
+ * mudar a identidade RCD) gravam também na empresa (`logBothSides`); as que valem para a instalação
+ * (o plano e os limites da própria plataforma, a configuração do Asaas e o reenvio dos eventos dele)
+ * gravam só aqui, porque a organização afetada é a própria plataforma.
+ */
+export const PLATFORM_AUDIT_KINDS = [
+  "tenant_provisioned",
+  "tenant_status_changed",
+  "tenant_owner_invite_renewed",
+  "tenant_plan_changed",
+  "tenant_rcd_changed",
+  "plan_changed",
+  "operation_settings_changed",
+  "asaas_config_changed",
+  "asaas_events_retried",
+] as const satisfies readonly OrgEventKind[];
+
+export interface PlatformAuditEntry {
+  id: string;
+  at: Date;
+  kind: string;
+  /** Quem fez; `null` se a pessoa saiu da equipe da plataforma. */
+  actor: { userId: string; name: string } | null;
+  /** A empresa afetada; `null` quando a ação vale para a própria plataforma. */
+  tenant: { organizationId: string; name: string } | null;
+  payload: Record<string, unknown>;
+}
+
+const AUDIT_LIMIT = 200;
+
+/**
+ * A trilha de ações da plataforma, da mais nova para a mais antiga. Com `tenantId`, só as ações sobre
+ * essa empresa. Lê só a organização da plataforma: o registro de uma empresa cliente não sai daqui.
+ */
+export function listPlatformAudit(db: Db, platformId: string, filter: { tenantId?: string | null; limit?: number } = {}): Promise<PlatformAuditEntry[]> {
+  return asPlatform(db, platformId, async (q) => {
+    const rows = await q.many<{ id: string; at: Date; kind: string; payload: Record<string, unknown>; actorId: string | null; actorName: string | null; tenantId: string | null; tenantName: string | null }>(
+      `select e.id::text, e.at, e.kind, e.payload, u.id as "actorId", u.name as "actorName", o.id as "tenantId", o.name as "tenantName"
+         from organization_events e
+         left join users u on u.organization_id = e.organization_id and u.id = e.actor_user_id
+         left join organizations o on o.id::text = e.payload->>'tenantId' and not o.platform
+        where e.organization_id = $1 and e.kind = any($2::text[]) and ($3::text is null or e.payload->>'tenantId' = $3::text)
+        order by e.at desc, e.id desc limit $4`,
+      [platformId, PLATFORM_AUDIT_KINDS, filter.tenantId ?? null, Math.min(filter.limit ?? AUDIT_LIMIT, AUDIT_LIMIT)],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      at: row.at,
+      kind: row.kind,
+      actor: row.actorId !== null ? { userId: row.actorId, name: row.actorName ?? "" } : null,
+      tenant: row.tenantId !== null ? { organizationId: row.tenantId, name: row.tenantName ?? "" } : null,
+      payload: row.payload,
+    }));
   });
 }

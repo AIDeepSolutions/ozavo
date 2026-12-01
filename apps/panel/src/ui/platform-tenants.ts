@@ -114,3 +114,13 @@ export function centsToReais(cents: number): string {
 export function wholeNumber(text: string): number | null {
   return /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
 }
+
+/** Uma ação da trilha da plataforma (`GET /platform/audit`). */
+export interface PlatformAuditEntry {
+  id: string;
+  at: string;
+  kind: string;
+  actor: { userId: string; name: string } | null;
+  tenant: { organizationId: string; name: string } | null;
+  payload: Record<string, unknown>;
+}
