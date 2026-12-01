@@ -35,7 +35,7 @@ async function pipelineCall(label: string, brlPerMinute: number | null) {
   manual.engine.pricing = { centsPerMinute: 0.77, centsPerMillionCharacters: 6500, centsPerMillionInputTokens: 20, centsPerMillionOutputTokens: 60, checkedOn: "2030-05-10", source: "teste" };
   const organizationId = await createOrganization(app, label);
   const agentId = await createAgent(app, organizationId, { engine: "manual", maxCallSeconds: 45 });
-  await withOrg(app, organizationId, (q) => saveOperationSettings(q, { ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: brlPerMinute, usdBrlRate: 5.5 }, new Date()));
+  await withOrg(app, organizationId, (q) => saveOperationSettings(q, { ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: brlPerMinute, usdBrlRate: 5.5 }, new Date("2030-05-10T12:00:00Z")));
   harness = await sessionHarness(app, [manual.engine]);
   const callId = await createCall(app, organizationId, agentId, harness.clock.now());
   const session = startCallSession(harness.deps, { organizationId, callId, agentId, transport: manualTransport() });
