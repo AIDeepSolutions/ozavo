@@ -1,6 +1,52 @@
 import type { AgentsDictionary } from "../pt-BR/agents";
 
 const agents: AgentsDictionary = {
+  wizard: {
+    title: "Build with questions",
+    lead: "Answer six questions to build the instructions. You can edit everything before saving.",
+    progress: "{n} of 6",
+    back: "Back",
+    next: "Next",
+    finish: "View generated instructions",
+    scratch: "Write from scratch",
+    review: "Review the generated instructions",
+    reviewHint: "Review and edit the instructions below. Complete the other fields and save to create the agent.",
+    company: "What is the company name and what does it do?",
+    companyHint: "Example: Aurora Clinic, a dental clinic.",
+    purposes: "What does this agent handle?",
+    other: "Other",
+    otherHint: "Describe the other goal.",
+    autonomy: "What can it handle on its own?",
+    autonomyHint: "List what it is allowed to do. Example: share opening hours and book available appointments.",
+    handoff: "When should it ask a person for help?",
+    handoffHint: "Example: complaints, discount requests or emergencies.",
+    never: "What must it never say or promise?",
+    neverHint: "Example: give a diagnosis or promise discounts.",
+    tone: "How should it speak?",
+    setupHint: "After reviewing, check the tools and transfer number. The questions do not enable tools automatically.",
+    companyTemplate: "You answer the phone for: {answer}.",
+    purposesTemplate: "Goals for the call: {answer}.",
+    autonomyTemplate: "You may handle on your own: {answer}.",
+    handoffTemplate: "Ask the team for help when: {answer}. Transfer the call or notify the team only if the corresponding tool is available. Otherwise, explain that you could not do so and direct the caller to the team.",
+    neverTemplate: "Never say or promise: {answer}.",
+    flowTemplate: "Start by understanding the request, follow the goals above and confirm what was agreed. Do not say an action is complete without confirmation.",
+    purposeOptions: {
+      schedule: "Book appointments",
+      questions: "Answer questions",
+      qualify: "Qualify leads",
+      collect: "Collect payments or send reminders"
+    },
+    toneOptions: {
+      formal: "Formal",
+      friendly: "Friendly",
+      casual: "Very informal"
+    },
+    toneTemplates: {
+      formal: "Use a formal, respectful tone and short sentences.",
+      friendly: "Use a friendly, welcoming tone, simple words and short sentences.",
+      casual: "Use a very informal, natural tone and short sentences while remaining respectful."
+    }
+  },
   title: "Agents",
   lead: "Each agent is a voice with a role: what it says, what it can do and when it calls a person.",
   create: "New agent",
