@@ -37,9 +37,11 @@ export * from "./finops-consolidated";
 export * from "./metering";
 export * from "./notices";
 export * from "./operation-settings";
+export * from "./telephony-cost";
 export * from "./pacing";
 export * from "./provider-slots";
 export * from "./plans";
+export * from "./sales-simulator";
 export * from "./short-calls";
 export * from "./talk-share";
 
@@ -52,3 +54,5 @@ export * from "./webhook-url";
 export * from "./embeddings";
 export * from "./knowledge";
 export * from "./knowledge-chunking";
+export * from "./platform-fixed-costs";
+export * from "./telephony-allocation";

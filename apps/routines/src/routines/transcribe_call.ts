@@ -209,7 +209,7 @@ async function transcribe(task: ClaimedTask, deps: RoutineDeps): Promise<void> {
       const cents = results.reduce((sum, { result }) => sum + result.costCents, 0);
       if (input > 0 || output > 0 || cents > 0) {
         await q.exec(
-          "insert into usage_ledger (organization_id, call_id, engine, input_tokens, output_tokens, cost_cents, cost_microcents, at) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+          "insert into usage_ledger (organization_id, call_id, engine, input_tokens, output_tokens, cost_cents, cost_microcents, at, component) values ($1, $2, $3, $4, $5, $6, $7, $8, 'post_call')",
           [q.organizationId, callId, pending.engineId, input, output, cents, Math.round(cents * MICROCENTS_PER_CENT), now],
         );
         await q.exec("update calls set cost_cents = cost_cents + $2 where id = $1", [callId, cents]);

@@ -15,6 +15,7 @@ const common: CommonDictionary = {
     tenants: "Companies",
     platformFinops: "Companies FinOps",
     platformAudit: "Platform audit trail",
+    platformSimulator: "Sales simulator",
     settings: "Settings",
   },
   actions: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateCostCents, estimateCostMicrocents } from "./pricing";
+import { estimateCostBreakdown, estimateCostCents, estimateCostMicrocents } from "./pricing";
 
 const base = { checkedOn: "2026-11-10", source: "teste" };
 
@@ -43,5 +43,33 @@ describe("estimateCostCents", () => {
     expect(estimateCostMicrocents(nano, { inputTokens: 1 })).toBe(5);
     expect(estimateCostMicrocents(nano, {})).toBe(0);
     expect(estimateCostMicrocents({ ...base, centsPerMinute: 6 }, { seconds: 60 })).toBe(6_000_000);
+  });
+});
+
+describe("estimateCostBreakdown", () => {
+  const pipeline = { ...base, centsPerMinute: 0.77, centsPerMillionCharacters: 6500, centsPerMillionInputTokens: 20, centsPerMillionOutputTokens: 60 };
+
+  it("separa transcrição, IA e voz, e a soma é o custo de antes", () => {
+    const usage = { seconds: 130, characters: 1240, inputTokens: 5000, outputTokens: 800, providerCostCents: 0.9 };
+    const parts = estimateCostBreakdown(pipeline, usage);
+    expect(parts.stt).toBe(Math.round((130 / 60) * 0.77 * 1e6));
+    expect(parts.tts).toBe(Math.round((1240 / 1e6) * 6500 * 1e6));
+    expect(parts.llm).toBeGreaterThan(900_000);
+    expect(parts.realtime).toBe(0);
+    expect(parts.stt + parts.llm + parts.tts + parts.realtime).toBe(estimateCostMicrocents(pipeline, usage));
+  });
+
+  it("motor de voz direta é tudo `realtime`", () => {
+    const pricing = { ...base, centsPerMillionInputTokens: 300, centsPerMillionOutputTokens: 1200 };
+    const usage = { seconds: 61, inputTokens: 1000, outputTokens: 500 };
+    expect(estimateCostBreakdown(pricing, usage)).toEqual({ stt: 0, llm: 0, tts: 0, realtime: estimateCostMicrocents(pricing, usage) });
+  });
+
+  it("a soma das partes não deriva em medições seguidas", () => {
+    for (let seconds = 1; seconds < 400; seconds += 7) {
+      const usage = { seconds, characters: seconds * 13, inputTokens: seconds * 31, providerCostCents: seconds / 7000 };
+      const parts = estimateCostBreakdown(pipeline, usage);
+      expect(parts.stt + parts.llm + parts.tts).toBe(estimateCostMicrocents(pipeline, usage));
+    }
   });
 });

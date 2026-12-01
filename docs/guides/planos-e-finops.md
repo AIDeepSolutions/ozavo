@@ -135,8 +135,50 @@ ligações atendidas, caracteres de síntese, custo dos provedores, custo de tel
 (mensalidade mais excedente), margem bruta e custo por minuto contra a meta de R$ 0,28.
 
 O custo dos provedores vem do extrato, que é medido em dólar. Para virar real, quem opera informa a
-cotação; o custo de telefonia por minuto também é informado. Sem um dos dois, a tela mostra
+cotação; a tarifa variável por minuto é configurável, com padrão zero. Sem cotação, a tela mostra
 "Sem dado" na margem em vez de um número errado.
+
+## Simulador de venda
+
+Tela **Plataforma › Simulador de venda** (`/platform/simulator`), para o comercial usar na frente
+do cliente. Entra quem é da organização da plataforma, em qualquer papel, e a empresa de
+demonstração configurada (somente a visão do cliente). Outras empresas são recusadas
+(`platform_only`).
+
+`POST /api/v1/platform/simulator` recebe ligações por mês, duração média, % atendidas e,
+opcionais, pico ao mesmo tempo, gasto mensal de hoje do cliente, taxa de implantação e preço do
+minuto excedente. A conta (`simulateSale`, em `packages/core/src/sales-simulator.ts`):
+
+- minutos por mês = ligações × % atendidas × duração, arredondado para cima;
+- para cada plano do catálogo: mensalidade + minutos além da franquia × preço do excedente;
+- recomenda o menor total entre os planos que aguentam o pico; acima de todos, Personalizado;
+- gasto do 1º ano = implantação + 12 × mensalidade; economia, retorno do 1º ano e prazo para a
+  economia pagar a implantação.
+
+Nada é inventado: valor que o comercial não informou fica "Não informado" (`null`), nunca zero.
+Os preços são os do catálogo (especificação de 2026-11-16); a taxa de implantação é a da opção C
+da proposta comercial, como item à parte, e não tem valor padrão.
+
+Nosso custo e a margem (`internal`) só vão na resposta para dono ou administrador da plataforma,
+decidido na rota: operador da plataforma e qualquer papel da demo recebem `internal: null`,
+sem consultar custo. Outras empresas clientes são recusadas.
+Nunca vão ao cliente; a tela os mostra num bloco fechado, "não mostrar ao cliente".
+
+Como o custo por minuto é derivado (`costPerMinuteFromInstallation`): o simulador estima uma
+venda futura, então usa a média do mês UTC em andamento da instalação inteira
+(`getInstallationCosts`, a mesma conta do FinOps da plataforma):
+
+- custo do mês = provedores (extrato em dólar × cotação) + telefonia por minuto gravada na chamada
+  + mensalidade de todos os números + VPS + taxas do Asaas do mês;
+- custo por minuto = custo do mês ÷ minutos falados no mês;
+- custo estimado da proposta = minutos por mês da proposta × custo por minuto; margem = mensalidade
+  estimada − esse custo.
+
+É custo médio, com custo fixo: com mais clientes, o custo fixo por minuto cai. O mês em andamento
+é provisório: o rateio da mensalidade dos números muda a cada ligação que termina. A tarifa de
+telefonia por minuto tem padrão zero e é configurável na Linha; mensalidade de número não
+informada, VPS ou Asaas do mês sem valor, cotação ausente ou mês sem minuto deixam o custo por
+minuto sem número, e a tela diz qual parcela falta.
 
 ## O que ficou de fora
 
@@ -200,3 +242,62 @@ responde, vale o padrão indicado.
 **Resolvida em 16/11/2026:** B. O papel de plataforma passou a existir (só a plataforma grava os
 limites), e o valor dela virou o teto da instalação. A auditoria de 16/11 mostrou o custo de A: uma
 empresa sem o número informado ficava sem limite, e a ligação recebida não contava.
+
+### Custo completo da instalação (só Plataforma › FinOps)
+
+Informe **VPS / infraestrutura no mês** e **Taxas totais do Asaas no mês**, em reais. No Asaas,
+use a soma efetiva das taxas cobradas naquele mês no extrato, não o faturamento nem um percentual.
+O formulário grava o mês UTC indicado no título e mantém os meses anteriores. Vazio significa
+**não informado**; escreva zero somente quando tiver confirmado que não houve custo.
+
+O bloco soma provedores (pela cotação da plataforma), telefonia gravada nas chamadas do mês,
+mensalidades dos troncos, VPS e taxas do Asaas. Divide pelos minutos falados da instalação inteira,
+incluindo uso da própria plataforma. Mensalidades são integrais, sem proporção pelos dias decorridos.
+Sem minutos, sem cotação ou com qualquer parcela ausente, não calcula o custo real por minuto.
+Número sem mensalidade informada deixa a parcela não informada. Chamada antiga sem custo
+gravado só impede o total quando existe tarifa variável não zero configurada. Um mês sem chamadas telefônicas tem custo de telefonia zero por
+não haver consumo; isso não preenche nem supõe uma tarifa. Provedores continuam usando os preços
+de tabela, não uma conferência automática com faturas. Compare com a meta de R$ 0,28/min.
+
+Esse bloco usa o mês do calendário UTC. A tabela por empresa logo abaixo mantém o ciclo de
+assinatura de cada uma e a margem variável, por isso seus totais podem ter cortes diferentes.
+VPS e Asaas só aparecem na plataforma, sem campos novos nas respostas de FinOps do cliente.
+
+**Transição do custo de telefonia por chamada:** no FinOps do ciclo da empresa, basta uma chamada
+telefônica sem custo gravado para a estimativa do ciclo inteiro usar minutos × tarifa da organização
+(ou da plataforma, na visão administrativa). As tarifas individuais dos troncos voltam a valer
+quando todas tiverem custo gravado. O bloco de instalação preserva os custos gravados e deixa o
+total desconhecido se faltarem chamadas, em vez de substituir o mês pela tarifa única.
+
+#### Telefonia por número e rateio no detalhe (decisão de 01/12/2026)
+
+A tarifa **variável** por minuto tem padrão zero e continua configurável em Linha. A mensalidade
+não tem valor padrão: informe a mensalidade por número na linha, ou um valor específico em
+**Corrigir número**. Vazio no número herda o da linha; ambos vazios permanecem não informados.
+O número de canais não multiplica a mensalidade. O custo do mês soma cada número uma vez,
+incluindo números sem uso; o padrão da linha não é uma segunda mensalidade a somar.
+
+O detalhe mostra o rateio fixo = mensalidade do número ÷ chamadas telefônicas atendidas e encerradas
+do número no mês UTC do atendimento. Outras mídias, recusadas e chamadas em andamento não entram
+no divisor. Durante o mês, o rateio é provisório e muda com novas chamadas. Depois do mês, deixa de ser marcado como provisório, mas encerramentos tardios
+ainda podem alterar o divisor. O valor continua usando a configuração atual da mensalidade, sem congelamento de fatura.
+Números removidos não têm mais mensalidade consultável no detalhe histórico. A parcela não é gravada
+como custo variável e não é somada outra vez no total mensal. Sem chamadas, mantém a mensalidade no
+mês, com rateio por chamada e custo por minuto indisponíveis.
+
+A regra anterior "tarifa não informada" foi substituída pelo padrão zero somente para a tarifa
+variável. A mensalidade continua desconhecida quando não preenchida. Chamadas antigas sem custo
+variável gravado contam zero se não há tarifa não zero configurada na organização/troncos; se há,
+o custo mensal da instalação permanece desconhecido até haver medição suficiente.
+
+O rateio distribui os centavos restantes na ordem de atendimento e id da chamada, de modo que
+a soma dos valores exibidos feche exatamente com a mensalidade do número.
+
+### Empresa de demonstração
+
+A exceção comercial usa `SALES_SIMULATOR_DEMO_ORGANIZATION_ID` no ambiente do
+**processo do painel**. Padrão vazio ou UUID inválido não libera ninguém. Informe
+somente o UUID da empresa de demonstração já existente e reinicie o painel.
+Nenhuma migration, login novo ou papel de plataforma é necessário. Para desligar,
+remova a variável e reinicie. Somente o simulador é liberado; a demo nunca consulta
+custos da instalação e sempre recebe `internal: null`, em todos os papéis.

@@ -55,6 +55,7 @@ const factories: Record<string, Factory> = {
   usage_ledger: (organization_id, p) => ({ organization_id, call_id: p.calls?.id, engine: "simulated", at }),
   plan_subscriptions: (organization_id) => ({ organization_id, plan: "starter", monthly_price_cents: 49700, included_minutes: 300, max_concurrent_calls: 2, cycle_started_on: "2026-01-15", updated_at: at }),
   usage_alerts: (organization_id) => ({ organization_id, period_start: "2026-01-15", threshold: 80, consumed_seconds: 14400, included_seconds: 18000, at }),
+  platform_fixed_costs: (organization_id) => ({ organization_id, month: "2026-01-01", vps_cents: 1000, updated_at: at }),
   operation_settings: (organization_id) => ({ organization_id, updated_at: at }),
   cadence_breakers: (organization_id) => ({ organization_id, line_e164: "+553133330000", day: "2026-01-15", total_calls: 1200, short_calls: 950, tripped_at: at }),
   // Encerrado de propósito: só cabe um pedido ABERTO na instalação inteira, e aqui há duas organizações.

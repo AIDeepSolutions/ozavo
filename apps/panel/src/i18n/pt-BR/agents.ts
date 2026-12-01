@@ -1,4 +1,158 @@
 const agents = {
+  wizard: {
+    title: "Criar agente com a ajuda da IA",
+    lead: "Primeiro, o norte: 4 escolhas rápidas. A IA usa isso para sugerir cada resposta. Você confere e ajusta.",
+    stepNorth: "Passo 1 de 7 · O norte",
+    stepQuestion: "Passo {step} de 7 · Pergunta {question} de 6",
+    stepReview: "Passo 7 de 7 · Instruções montadas pela IA",
+    northToneBadge: "Tom: {tone}",
+    sectorLabel: "Ramo da empresa",
+    purposeLabel: "Para que serve este agente?",
+    directionLabel: "Ele recebe ou faz ligações?",
+    toneLabel: "Jeito de falar",
+    sectors: {
+      health: "Clínica / saúde",
+      real_estate: "Imobiliária",
+      retail: "Loja / varejo",
+      services: "Serviços (oficina, salão, pet)",
+      office: "Escritório (advocacia, contabilidade)",
+      education: "Escola / cursos",
+      other: "Outro"
+    },
+    purposes: {
+      schedule: "Agendar e remarcar horários",
+      inform: "Tirar dúvidas e informar",
+      sales: "Qualificar e vender",
+      billing: "Cobrar e lembrar pagamentos",
+      support: "Suporte e pós-venda"
+    },
+    directions: {
+      inbound: "Recebe ligações",
+      outbound: "Faz ligações",
+      both: "Recebe e faz"
+    },
+    tones: {
+      warm: "Acolhedor",
+      professional: "Profissional e direto",
+      energetic: "Animado e vendedor"
+    },
+    startQuestions: "Começar as perguntas",
+    back: "Voltar",
+    next: "Seguir",
+    compose: "Montar as instruções com IA",
+    useInstructions: "Usar estas instruções",
+    scratch: "Escrever do zero",
+    aiSuggestionTitle: "Sugestão da IA",
+    aiSuggestionContext: "para {sector} que quer {purpose}:",
+    aiLoadingSuggestion: "Gerando sugestão com IA...",
+    useSuggestion: "Usar sugestão",
+    suggestAnother: "Sugerir outra",
+    answerPlaceholder: "Escreva com suas palavras ou use a sugestão da IA acima.",
+    concreteTip: "Dica: quanto mais concreto (nomes, horários, valores), melhor o agente atende.",
+    audioRecord: "Responder por áudio",
+    audioStop: "Parar gravação",
+    audioTitle: "Prefere falar? Responda por áudio",
+    audioLead: "Toque, fale do seu jeito e a gente transforma em texto.",
+    audioRecording: "Gravando...",
+    audioRecordingTime: "Gravando... {time}",
+    audioStopHint: "Toque para parar",
+    audioTranscribing: "Transcrevendo áudio...",
+    audioDoneTitle: "Áudio virou texto ({time})",
+    audioDoneLead: "Confira abaixo, ajuste se quiser ou grave de novo.",
+    audioUnsupported: "Gravação de áudio não está disponível neste navegador. Siga digitando normalmente.",
+    audioPermissionDenied: "Sem permissão para o microfone. Libere no navegador ou siga digitando.",
+    audioNoKey: "Nenhum motor com transcrição configurada agora. Siga digitando normalmente.",
+    audioNoSpeech: "Não foi possível identificar fala nesse áudio. Tente de novo ou siga digitando.",
+    audioTranscribeFailed: "Não foi possível transcrever o áudio agora. Tente de novo ou siga digitando.",
+    aiComposedTitle: "A IA juntou o norte e as 6 respostas",
+    aiComposedLead: "num roteiro organizado. Revise, edite se quiser e salve.",
+    aiLoadingCompose: "Montando as instruções com IA...",
+    refineShorter: "Deixar mais curto",
+    refineFormal: "Mais formal",
+    refineRedo: "Refazer",
+    composedLabel: "Instruções montadas pela IA",
+    fallbackNoKey: "Sem chave de IA configurada: usando o modelo padrão. Você pode editar tudo normalmente.",
+    fallbackProviderFailed: "A IA não respondeu agora: usando o modelo padrão. Você pode tentar de novo ou editar livremente.",
+    review: "Veja as instruções montadas",
+    reviewHint: "Revise e edite as instruções abaixo. Complete os outros campos e salve para criar o agente.",
+    setupHint: "Depois de revisar, confira as ferramentas e o número de transferência. As perguntas não ligam ferramentas automaticamente.",
+    questions: {
+      company: {
+        title: "Quem é a empresa e o que ela oferece?",
+        hint: "Nome, o que faz, o que a diferencia e onde fica. Escreva como você explicaria a um cliente novo.",
+        chips: ["Endereço e bairro", "Horário de funcionamento", "Diferenciais", "Convênios aceitos"]
+      },
+      callers: {
+        title: "Quem costuma ligar e o que essas pessoas mais querem?",
+        hint: "Os 3 motivos de ligação mais comuns, do mais frequente ao menos.",
+        chips: ["Marcar consulta", "Remarcar ou cancelar", "Saber preço", "Urgência / dor"]
+      },
+      autonomy: {
+        title: "O que o agente resolve sozinho, do começo ao fim?",
+        hint: "Descreva o passo a passo de uma ligação que termina bem, sem precisar de ninguém da equipe.",
+        chips: ["Pedir nome completo", "Confirmar telefone", "Oferecer 2 horários", "Repetir o combinado"]
+      },
+      facts: {
+        title: "O que ele precisa saber de cor?",
+        hint: "Preços, regras e respostas que ele deve dar sempre do mesmo jeito. O que for longo vai para a Base de conhecimento.",
+        chips: ["Preços de referência", "Política de cancelamento", "Estacionamento", "Formas de pagamento"]
+      },
+      handoff: {
+        title: "Quando passar para uma pessoa, e o que dizer nessa hora?",
+        hint: "As situações em que ele deve parar e chamar a equipe, e a frase que usa para isso.",
+        chips: ["Reclamação", "Pedido de desconto", "Urgência com dor forte", "Pergunta sobre tratamento"]
+      },
+      never: {
+        title: "O que ele nunca pode dizer ou prometer?",
+        hint: "Os limites. Pense no que daria problema se ele falasse.",
+        chips: ["Diagnóstico", "Desconto", "Prazo de resultado", "Dados de outro paciente"]
+      }
+    },
+    fallbackSuggestions: {
+      company: [
+        "Clínica Aurora, clínica odontológica no Centro de Campinas, aberta de segunda a sexta das 8h às 19h e sábado até 12h. Faz limpeza, clareamento, implantes e ortodontia. Aceita Amil Dental e OdontoPrev. Diferencial: avaliação gratuita e atendimento de urgência no mesmo dia.",
+        "Clínica Horizonte, atendimento em odontologia e estética facial no bairro Cambuí, de segunda a sexta das 9h às 18h. Trabalha com consultas particulares e convênios principais. Diferencial: horários flexíveis no fim do dia e acompanhamento pós-consulta."
+      ],
+      callers: [
+        "1) Pacientes novos querendo marcar a avaliação gratuita.\n2) Pacientes da casa remarcando ou cancelando horário.\n3) Pessoas com dor de dente pedindo encaixe no mesmo dia.",
+        "1) Pessoas perguntando sobre horários disponíveis na semana.\n2) Clientes confirmando endereço, convênios aceitos ou valores de referência.\n3) Clientes precisando remarcar um compromisso já combinado."
+      ],
+      autonomy: [
+        "Agendar, remarcar e cancelar consultas. Para marcar: perguntar o nome completo, se já é paciente, o motivo (avaliação, limpeza, dor), se tem convênio; oferecer os 2 próximos horários livres; repetir dia, hora e endereço no fim e avisar que chega uma confirmação por WhatsApp.",
+        "Confirmar o pedido da pessoa, coletar nome completo e telefone de retorno, verificar os próximos horários disponíveis, oferecer duas opções claras e repetir o dia, o horário e o próximo passo antes de encerrar."
+      ],
+      facts: [
+        "Avaliação é gratuita. Limpeza a partir de R$ 180. Cancelamento sem custo até 24h antes. Pagamento em Pix, cartão em até 10x ou convênio. Tem estacionamento conveniado na rua de trás. Preço de implante e ortodontia só depois da avaliação.",
+        "Atendimento de segunda a sexta em horário comercial. Cancelamentos e remarcações devem ser avisados com 24h de antecedência. Pagamento por Pix ou cartão. Valores de procedimentos personalizados são informados somente após avaliação."
+      ],
+      handoff: [
+        "Transferir para a recepção quando: houver reclamação, pedido de desconto, dor forte ou sangramento, ou dúvida clínica sobre tratamento. Frase: \"Vou passar você para a nossa equipe agora, que vai te ajudar melhor com isso. Só um instante.\"",
+        "Chamar a equipe quando o cliente relatar insatisfação, pedir negociação de preço ou fizer uma pergunta técnica específica. Frase: \"Vou encaminhar você para um especialista da nossa equipe agora. Um momento, por favor.\""
+      ],
+      never: [
+        "Nunca dar diagnóstico nem dizer qual tratamento a pessoa precisa. Nunca prometer desconto, prazo de resultado ou preço de implante e ortodontia. Nunca confirmar dados de outro paciente. Se não souber, dizer que vai verificar com a equipe.",
+        "Nunca inventar valores, prazos ou disponibilidade fora do que está confirmado. Nunca compartilhar dados de terceiros nem assumir compromissos comerciais sem aprovação da equipe."
+      ]
+    },
+    sections: {
+      who: "# Quem você é",
+      goal: "# Seu objetivo nesta ligação",
+      callers: "# Quem liga e por quê",
+      flow: "# Como conduzir (o que você resolve sozinho)",
+      facts: "# O que você sabe de cor",
+      handoff: "# Quando chamar uma pessoa",
+      limits: "# Limites",
+      style: "# Jeito de falar"
+    },
+    templates: {
+      whoBody: "Você é a recepção por telefone desta empresa ({sector}): {answer}.",
+      goalBody: "{purpose}. Você {direction}. Termine cada ligação com o próximo passo combinado e repetido para a pessoa.",
+      goalBodyShort: "{purpose}. Você {direction}. Confirme o próximo passo ao encerrar.",
+      factsFallback: "Se a pergunta não estiver aqui nem na Base de conhecimento, diga que vai verificar com a equipe. Não invente.",
+      styleBody: "{tone}: frases curtas, palavras simples, uma pergunta por vez. Confirme nomes, datas e números repetindo em voz alta.",
+      styleFormal: "Tom formal e respeitoso: frases objetivas, tratamento cordial, uma pergunta por vez. Confirme nomes, datas e números em voz alta."
+    }
+  },
   title: "Agentes",
   lead: "Cada agente é uma voz com um papel: o que diz, o que pode fazer e quando chama uma pessoa.",
   create: "Novo agente",

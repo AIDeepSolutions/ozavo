@@ -42,7 +42,7 @@ describe("FinOps pela API", () => {
   it("operador lê, mas não troca o plano nem os limites", async () => {
     expect(await call(putPlan, { cookie: operator, method: "PUT", body: { plan: "pro", overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 } })).toMatchObject({ status: 403, code: "platform_role" });
     expect(await call(putLimits, { cookie: operator, method: "PUT", body: limits })).toMatchObject({ status: 403, code: "platform_role" });
-    expect((await call(getLimits, { cookie: operator })).data).toEqual({ ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: null, usdBrlRate: null, ...SPEC_RULE });
+    expect((await call(getLimits, { cookie: operator })).data).toEqual({ ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: 0, usdBrlRate: null, ...SPEC_RULE });
   });
 
   it("dono ou admin de uma empresa comum não troca o próprio plano nem afrouxa os limites", async () => {
@@ -54,7 +54,7 @@ describe("FinOps pela API", () => {
     }
     // A leitura continua: a tela da empresa mostra o plano e os limites, sem poder gravar.
     expect((await call(getPlan, { cookie: tenantOwner })).data).toMatchObject({ subscription: null, platform: false });
-    expect((await call(getLimits, { cookie: tenantOwner })).data).toEqual({ ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: null, usdBrlRate: null, ...SPEC_RULE });
+    expect((await call(getLimits, { cookie: tenantOwner })).data).toEqual({ ttsConcurrencyLimit: null, reducedCallsPerHour: 60, telephonyBrlPerMinute: 0, usdBrlRate: null, ...SPEC_RULE });
     expect((await call(getPlan, { cookie: owner })).data).toMatchObject({ platform: true });
   });
 

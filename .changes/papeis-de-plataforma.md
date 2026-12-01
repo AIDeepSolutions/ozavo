@@ -9,3 +9,5 @@ Ser dono ou administrador da organização que administra a instalação não ba
 ## Requer atenção
 
 Esta versão traz a migration 20261201T180000_papel_de_plataforma.sql (coluna users.platform_role e o preenchimento dos donos e administradores atuais da plataforma). Aplique-a com o comando de migrations da instalação, como nas versões anteriores, antes de subir o painel novo: sem ela, ninguém consegue entrar no painel.
+
+O simulador comercial continua disponível para qualquer papel da organização de plataforma e para a demo configurada. Custos e margens internos exigem o papel de plataforma admin; suporte e usuários sem papel recebem só a visão do cliente. Reativar ou promover novamente uma pessoa não restaura o acesso revogado. A demo nunca consulta custos internos.

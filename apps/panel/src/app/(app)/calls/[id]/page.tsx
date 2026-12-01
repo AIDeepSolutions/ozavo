@@ -20,6 +20,7 @@ import { useCanConfigure } from "../../../../ui/me";
 import { Timeline } from "../../../../ui/timeline";
 import { transcribeAlsoClassifies } from "../../../../ui/transcription";
 import { AnalysisSection } from "./analysis-section";
+import { CostSection } from "./cost-section";
 import { CallerHistorySection } from "./caller-history-section";
 import { ShareSection } from "./share-section";
 import type { CallDetail, CallerHistory, CallEvent, CallStatus, Engine, FollowUpList, Setting } from "../../../../ui/types";
@@ -106,6 +107,8 @@ export default function CallPage({ params }: { params: Promise<{ id: string }> }
           ))}
         </dl>
       </header>
+
+      {data.costBreakdown ? <CostSection call={data} locale={locale} /> : null}
 
       <CallerHistorySection history={callerHistory.data} t={t} common={common} locale={locale} />
 

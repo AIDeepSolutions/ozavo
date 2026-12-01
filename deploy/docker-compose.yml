@@ -81,6 +81,7 @@ services:
     # A chave do WAHA também vem do `.env`: chega a painel, voz e rotinas, que são os três que
     # falam com ele, e não ao `migrate`, que só usa o `app.env`.
     environment:
+      SALES_SIMULATOR_DEMO_ORGANIZATION_ID: "${SALES_SIMULATOR_DEMO_ORGANIZATION_ID:-}"
       UPDATE_AGENT_TOKEN: "${UPDATE_AGENT_TOKEN:-}"
       WAHA_API_KEY: "${WAHA_API_KEY:-}"
     depends_on:

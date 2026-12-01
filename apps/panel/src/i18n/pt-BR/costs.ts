@@ -13,6 +13,16 @@ const costs = {
   minutes: "{n} min",
   priceChecked: "Preço conferido em {date}",
   priceSource: "Fonte do preço",
+  byComponent: "Por componente",
+  telephonyTitle: "Telefonia (em reais, das chamadas do período)",
+  telephonyMissing: "Não informada: nenhuma chamada do período tem tarifa de telefonia.",
+  telephonyUnrated: "{n} chamadas sem custo variável gravado ficaram de fora.",
+  stt: "Transcrição",
+  llm: "IA",
+  tts: "Voz",
+  realtime: "Voz direta",
+  post_call: "IA depois da chamada",
+  unsplit: "Não separado (antes da separação)",
   deletedAgent: "Agente apagado",
 };
 
