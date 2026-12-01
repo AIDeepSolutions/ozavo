@@ -141,8 +141,9 @@ cotação; a tarifa variável por minuto é configurável, com padrão zero. Sem
 ## Simulador de venda
 
 Tela **Plataforma › Simulador de venda** (`/platform/simulator`), para o comercial usar na frente
-do cliente. Entra quem é da organização da plataforma, em qualquer papel; uma empresa cliente é
-recusada (`platform_only`).
+do cliente. Entra quem é da organização da plataforma, em qualquer papel, e a empresa de
+demonstração configurada (somente a visão do cliente). Outras empresas são recusadas
+(`platform_only`).
 
 `POST /api/v1/platform/simulator` recebe ligações por mês, duração média, % atendidas e,
 opcionais, pico ao mesmo tempo, gasto mensal de hoje do cliente, taxa de implantação e preço do
@@ -159,7 +160,8 @@ Os preços são os do catálogo (especificação de 2026-11-16); a taxa de impla
 da proposta comercial, como item à parte, e não tem valor padrão.
 
 Nosso custo e a margem (`internal`) só vão na resposta para dono ou administrador da plataforma,
-decidido na rota: operador da plataforma recebe `internal: null` e empresa cliente é recusada.
+decidido na rota: operador da plataforma e qualquer papel da demo recebem `internal: null`,
+sem consultar custo. Outras empresas clientes são recusadas.
 Nunca vão ao cliente; a tela os mostra num bloco fechado, "não mostrar ao cliente".
 
 Como o custo por minuto é derivado (`costPerMinuteFromInstallation`): o simulador estima uma
@@ -290,3 +292,12 @@ o custo mensal da instalação permanece desconhecido até haver medição sufic
 
 O rateio distribui os centavos restantes na ordem de atendimento e id da chamada, de modo que
 a soma dos valores exibidos feche exatamente com a mensalidade do número.
+
+### Empresa de demonstração
+
+A exceção comercial usa `SALES_SIMULATOR_DEMO_ORGANIZATION_ID` no ambiente do
+**processo do painel**. Padrão vazio ou UUID inválido não libera ninguém. Informe
+somente o UUID da empresa de demonstração já existente e reinicie o painel.
+Nenhuma migration, login novo ou papel de plataforma é necessário. Para desligar,
+remova a variável e reinicie. Somente o simulador é liberado; a demo nunca consulta
+custos da instalação e sempre recebe `internal: null`, em todos os papéis.

@@ -1,5 +1,6 @@
 import { costPerMinuteFromInstallation, getInstallationCosts, withOrg, withSystem } from "@ozavo/core";
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import * as core from "@ozavo/core";
 import { SESSION_COOKIE, createSession } from "../../../server/context";
 import { NOW, call, createOrganization, createUser, startPanel } from "../../../../test/kit";
 import { PUT as saveFixedCosts } from "./platform/finops/fixed-costs/route";
@@ -14,6 +15,8 @@ let platformAdmin: string;
 let platformOperator: string;
 let clientOwner: string;
 let platform: string;
+let demo: string;
+const demoCookies: Record<string, string> = {};
 let platformAdminId: string;
 const body = { callsPerMonth: 100, averageMinutes: 2, currentMonthlySpendCents: 400_000, setupFeeCents: 300_000 };
 
@@ -24,12 +27,40 @@ beforeAll(async () => {
   platformAdmin = admin.cookie;
   platformAdminId = admin.id;
   platformOperator = (await createUser(panel.app, platform, "operator")).cookie;
+  demo = await createOrganization(panel.app, "demo sintética do simulador");
+  for (const role of ["owner", "admin", "operator"] as const) demoCookies[role] = (await createUser(panel.app, demo, role)).cookie;
   const client = await createOrganization(panel.app, "cliente do simulador");
   clientOwner = (await createUser(panel.app, client, "owner")).cookie;
 });
 afterAll(() => panel.close());
 
 describe("simulador de venda", () => {
+  it.each(["owner", "admin", "operator"])("demo %s recebe só cliente e não consulta custo", async (role) => {
+    vi.stubEnv("SALES_SIMULATOR_DEMO_ORGANIZATION_ID", demo);
+    const costs = vi.spyOn(core, "getInstallationCosts");
+    onTestFinished(() => { vi.unstubAllEnvs(); costs.mockRestore(); });
+    const result = await call(simulate, { method: "POST", cookie: demoCookies[role], body });
+    expect(result).toMatchObject({ status: 200, data: { simulation: { minutesPerMonth: 200 }, internal: null } });
+    expect(JSON.stringify(result.data)).not.toMatch(/cost|margin/i);
+    expect(costs).not.toHaveBeenCalled();
+    expect(await call(saveFixedCosts, { method: "PUT", cookie: demoCookies[role], body: { month: "2031-05-01", vpsCents: 100, asaasCents: 0 } })).toMatchObject({ status: 403 });
+    expect(await call(simulate, { method: "POST", cookie: clientOwner, body })).toMatchObject({ status: 403, code: "platform_only" });
+  });
+
+  it.each([undefined, "", "inválido"])("configuração %s não libera demo", async (value) => {
+    vi.stubEnv("SALES_SIMULATOR_DEMO_ORGANIZATION_ID", value);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    expect(await call(simulate, { method: "POST", cookie: demoCookies.owner, body })).toMatchObject({ status: 403, code: "platform_only" });
+  });
+
+  it("ID da plataforma configurado como demo nunca consulta custo", async () => {
+    vi.stubEnv("SALES_SIMULATOR_DEMO_ORGANIZATION_ID", platform);
+    const costs = vi.spyOn(core, "getInstallationCosts");
+    onTestFinished(() => { vi.unstubAllEnvs(); costs.mockRestore(); });
+    expect(await call(simulate, { method: "POST", cookie: platformAdmin, body })).toMatchObject({ status: 200, data: { internal: null } });
+    expect(costs).not.toHaveBeenCalled();
+  });
+
   it("administrador da plataforma recebe a vista do cliente e a interna", async () => {
     const result = await call(simulate, { method: "POST", cookie: platformAdmin, body });
     expect(result.status).toBe(200);

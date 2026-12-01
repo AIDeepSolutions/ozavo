@@ -59,6 +59,6 @@ const platformSimulator = {
   internalMissing: "Sem número porque falta informar: {parts}.",
   gaps: { providers: "cotação do dólar", telephony: "tarifa de telefonia de chamadas antigas", number_fees: "mensalidade de algum número", vps: "custo da VPS do mês", asaas: "taxas do Asaas do mês", minutes: "minutos falados no mês" },
   internalProvisional: "Ainda não há medição de custo da instalação. Custo e margem aparecem como não informados.",
-  forbidden: "Só a organização que administra esta instalação usa o simulador.",
+  forbidden: "Esta empresa não tem acesso ao simulador.",
 };
 export default platformSimulator;
