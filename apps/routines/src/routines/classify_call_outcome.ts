@@ -237,7 +237,7 @@ const routine: Routine = {
       // centavo por leitura daria trinta vezes o valor de tabela.
       if (inputTokens > 0 || outputTokens > 0 || costMicrocents > 0) {
         await q.exec(
-          "insert into usage_ledger (organization_id, call_id, engine, input_tokens, output_tokens, cost_cents, cost_microcents, at) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+          "insert into usage_ledger (organization_id, call_id, engine, input_tokens, output_tokens, cost_cents, cost_microcents, at, component) values ($1, $2, $3, $4, $5, $6, $7, $8, 'post_call')",
           [q.organizationId, callId, pendente.engineId, inputTokens, outputTokens, Math.round(costCents), costMicrocents, now],
         );
         await q.exec(

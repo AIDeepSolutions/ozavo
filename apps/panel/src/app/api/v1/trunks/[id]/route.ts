@@ -21,9 +21,13 @@ export const PATCH = handle(
       sipTls: boolean;
       matchExtra: string[];
       outboundHost: string | null;
+      telephonyBrlPerMinute: number | null;
+      telephonyRounding: string;
+      monthlyFeeBrl: number | null;
     }>(
       `select name, host, username, secret_enc as "secretEnc", auth_mode as "authMode", caller_id_e164 as "callerId", caller_display_name as "callerDisplayName", sip_tls as "sipTls",
-              match_extra as "matchExtra", outbound_host as "outboundHost" from trunks where id = $1`,
+              match_extra as "matchExtra", outbound_host as "outboundHost",
+              telephony_brl_per_minute::float8 as "telephonyBrlPerMinute", telephony_rounding as "telephonyRounding", monthly_fee_brl::float8 as "monthlyFeeBrl" from trunks where id = $1`,
       [params.id],
     );
     if (!current) throw notFound();
@@ -43,9 +47,10 @@ export const PATCH = handle(
     const next = { ...merged, secretEnc };
     // Linha alterada volta a "não verificada": o teste anterior valia para a configuração antiga.
     return q.one(
-      `update trunks set name = $2, host = $3, username = $4, secret_enc = $5, auth_mode = $6, caller_id_e164 = $7, match_extra = $8, outbound_host = $9, caller_display_name = $10, sip_tls = $11, status = 'unverified'
+      `update trunks set name = $2, host = $3, username = $4, secret_enc = $5, auth_mode = $6, caller_id_e164 = $7, match_extra = $8, outbound_host = $9, caller_display_name = $10, sip_tls = $11,
+              telephony_brl_per_minute = $12, telephony_rounding = $13, monthly_fee_brl = $14, status = 'unverified'
         where id = $1 returning ${TRUNK_COLUMNS}`,
-      [params.id, next.name, next.host, next.username, next.secretEnc, next.authMode, next.callerId, next.matchExtra ?? [], next.outboundHost ?? null, next.callerDisplayName ?? null, next.sipTls],
+      [params.id, next.name, next.host, next.username, next.secretEnc, next.authMode, next.callerId, next.matchExtra ?? [], next.outboundHost ?? null, next.callerDisplayName ?? null, next.sipTls, next.telephonyBrlPerMinute ?? null, next.telephonyRounding, next.monthlyFeeBrl ?? null],
     );
   },
 );
