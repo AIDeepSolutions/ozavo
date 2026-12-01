@@ -243,4 +243,31 @@ describe("runMigrations", () => {
     ]);
     await expect(db.pool.query("insert into agents (organization_id, name, engine, llm_profile) values ($1, 'Z', 'simulated', 'f')", [org])).rejects.toThrow(/llm_profile/);
   });
+  it("MT-15: dono e admin ativos da plataforma viram admin de plataforma; operador, desativado e empresa cliente ficam sem papel", async () => {
+    const ROLE = "20261201T180000_papel_de_plataforma.sql";
+    for (const name of await readdir(REAL_MIGRATIONS)) if (name < ROLE) await copyFile(path.join(REAL_MIGRATIONS, name), path.join(dir, name));
+    await runMigrations(db, dir);
+    const [platform, client] = (await db.pool.query<{ id: string }>("insert into organizations (name, platform) values ('Plataforma', true), ('Cliente', false) returning id")).rows.map((row) => row.id);
+    const user = (org: string | undefined, email: string, role: string, disabled = false) =>
+      db.pool.query(`insert into users (organization_id, email, name, password_hash, role, disabled_at) values ($1, $2, 'X', 'x', $3, ${disabled ? "now()" : "null"})`, [org, email, role]);
+    await user(platform, "dono@p.test", "owner");
+    await user(platform, "admin@p.test", "admin");
+    await user(platform, "operador@p.test", "operator");
+    await user(platform, "saiu@p.test", "admin", true);
+    await user(client, "dono@c.test", "owner");
+    await user(client, "admin@c.test", "admin");
+    await copyFile(path.join(REAL_MIGRATIONS, ROLE), path.join(dir, ROLE));
+    expect(await runMigrations(db, dir)).toEqual([ROLE]);
+    const rows = (await db.pool.query<{ email: string; platform_role: string | null }>("select email, platform_role from users order by email")).rows;
+    expect(rows).toEqual([
+      { email: "admin@c.test", platform_role: null },
+      { email: "admin@p.test", platform_role: "admin" },
+      { email: "dono@c.test", platform_role: null },
+      { email: "dono@p.test", platform_role: "admin" },
+      { email: "operador@p.test", platform_role: null },
+      { email: "saiu@p.test", platform_role: null },
+    ]);
+    await expect(db.pool.query("update users set platform_role = 'root' where email = 'operador@p.test'")).rejects.toThrow(/platform_role/);
+    await db.pool.query("update users set platform_role = 'support' where email = 'operador@p.test'");
+  });
 });

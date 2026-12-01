@@ -106,7 +106,7 @@ export function useTenantsError(): (error: unknown) => string {
   const t = useTenantsDict();
   const common = useErrorText();
   return (error) => {
-    if (error instanceof ApiFailure && (error.code === "platform_only" || error.code === "forbidden")) return t.forbidden;
+    if (error instanceof ApiFailure && (error.code === "platform_only" || error.code === "platform_role" || error.code === "forbidden")) return t.forbidden;
     if (error instanceof ApiFailure && Object.hasOwn(t.errors, error.code)) return t.errors[error.code as keyof typeof t.errors];
     return common(error);
   };

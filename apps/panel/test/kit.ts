@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { hashPassword, verifyPassword, withOrg, type Db } from "@ozavo/core";
+import { hashPassword, verifyPassword, withOrg, withSystem, type Db } from "@ozavo/core";
 import { vi } from "vitest";
 import { openTestDbs } from "../../../packages/core/test/helpers";
-import { SESSION_COOKIE, createSession, setServerDeps, type Role, type RouteContext, type ServerDeps } from "../src/server/context";
+import { SESSION_COOKIE, createSession, setServerDeps, type PlatformRole, type Role, type RouteContext, type ServerDeps } from "../src/server/context";
 
 export { createOrganization, createCall } from "../../../packages/core/test/helpers";
 
@@ -68,11 +68,21 @@ export function startPanel(): { app: Db; deps: ServerDeps; clock: { at: Date }; 
 export const PASSWORD = "correct horse battery";
 let passwordHash: Promise<string> | undefined;
 
-export async function createUser(app: Db, organizationId: string, role: Role): Promise<{ id: string; email: string; cookie: string }> {
+/**
+ * Cria a pessoa e abre uma sessão. Papel de plataforma (MT-15): sem `platformRole`, segue a regra
+ * de transição da migration — dono ou administrador de uma organização que já é a plataforma ganha
+ * `admin`, e os demais ficam sem papel. Passe `null` ou `"support"` para testar o resto da matriz.
+ */
+export async function createUser(
+  app: Db,
+  organizationId: string,
+  role: Role,
+  platformRole?: PlatformRole | null,
+): Promise<{ id: string; email: string; cookie: string }> {
   passwordHash ??= hashPassword(PASSWORD);
   const hash = await passwordHash;
   const email = `${role}-${randomUUID()}@example.test`;
-  return withOrg(app, organizationId, async (q) => {
+  const created = await withOrg(app, organizationId, async (q) => {
     const row = await q.one<{ id: string }>("insert into users (organization_id, email, name, password_hash, role) values ($1, $2, $3, $4, $5) returning id", [
       organizationId,
       email,
@@ -84,6 +94,13 @@ export async function createUser(app: Db, organizationId: string, role: Role): P
     const token = await createSession(q, { id, organizationId }, NOW);
     return { id, email, cookie: `${SESSION_COOKIE}=${token}` };
   });
+  // Só o papel de sistema concede papel de plataforma (gatilho do banco).
+  await withSystem(app, (q) =>
+    platformRole === undefined
+      ? q.exec("update users u set platform_role = 'admin' from organizations o where u.id = $1 and o.id = u.organization_id and o.platform and u.role in ('owner', 'admin')", [created.id])
+      : q.exec("update users set platform_role = $2 where id = $1", [created.id, platformRole]),
+  );
+  return created;
 }
 
 /** Mais uma sessão para a mesma pessoa (outro aparelho). */

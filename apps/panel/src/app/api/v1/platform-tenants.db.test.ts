@@ -136,7 +136,7 @@ describe("plano por empresa", () => {
     const body = { plan: "scale", overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 };
     expect(await call(setPlan, { method: "PUT", cookie: clientOwner, params: { id: neighbour }, body })).toMatchObject({ status: 403, code: "platform_only" });
     expect(await call(setPlan, { method: "PUT", cookie: clientOwner, params: { id: client }, body })).toMatchObject({ status: 403, code: "platform_only" });
-    expect(await call(setPlan, { method: "PUT", cookie: platformOperator, params: { id: neighbour }, body })).toMatchObject({ status: 403, code: "forbidden" });
+    expect(await call(setPlan, { method: "PUT", cookie: platformOperator, params: { id: neighbour }, body })).toMatchObject({ status: 403, code: "platform_role" });
     expect(await withSystem(panel.app, (q) => q.one("select plan from plan_subscriptions where organization_id = $1", [neighbour]))).toBeNull();
   });
 });
@@ -162,7 +162,7 @@ describe("acesso cruzado negado", () => {
   });
 
   it("operador da plataforma também não entra", async () => {
-    expect(await call(listTenants, { cookie: platformOperator })).toMatchObject({ status: 403, code: "forbidden" });
+    expect(await call(listTenants, { cookie: platformOperator })).toMatchObject({ status: 403, code: "platform_role" });
   });
 });
 
@@ -174,7 +174,7 @@ describe("FinOps da plataforma", () => {
     expect(data.tenants.some((tenant) => tenant.organizationId === neighbour)).toBe(true);
     expect(data.totals.tenants).toBe(data.tenants.length);
     expect(await call(platformFinops, { cookie: clientOwner })).toMatchObject({ status: 403, code: "platform_only" });
-    expect(await call(platformFinops, { cookie: platformOperator })).toMatchObject({ status: 403, code: "forbidden" });
+    expect(await call(platformFinops, { cookie: platformOperator })).toMatchObject({ status: 403, code: "platform_role" });
   });
 });
 
@@ -196,7 +196,7 @@ describe("prontidão da empresa pela API", () => {
 
     expect(await call(getTenant, { cookie: clientOwner, params: { id: neighbour } })).toMatchObject({ status: 403, code: "platform_only" });
     expect(await call(listTenants, { cookie: clientOwner })).toMatchObject({ status: 403, code: "platform_only" });
-    expect(await call(getTenant, { cookie: platformOperator, params: { id: neighbour } })).toMatchObject({ status: 403, code: "forbidden" });
+    expect(await call(getTenant, { cookie: platformOperator, params: { id: neighbour } })).toMatchObject({ status: 403, code: "platform_role" });
   });
 });
 

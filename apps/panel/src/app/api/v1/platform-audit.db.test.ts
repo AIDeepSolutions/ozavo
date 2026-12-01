@@ -162,7 +162,7 @@ describe("GET /platform/audit", () => {
   });
 
   it("operador da plataforma e dono de empresa cliente recebem 403, sem dados; filtro malformado é 400", async () => {
-    expect(await call(audit, { cookie: operator })).toMatchObject({ status: 403, code: "forbidden", data: undefined });
+    expect(await call(audit, { cookie: operator })).toMatchObject({ status: 403, code: "platform_role", data: undefined });
     const refused = await call(audit, { cookie: clientOwner, query: `?tenantId=${client}` });
     expect(refused).toMatchObject({ status: 403, code: "platform_only", data: undefined });
     expect(refused.text).not.toContain("tenant_");

@@ -219,9 +219,9 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
 
   const nav = (
     <nav aria-label={t.shell.mainNav} className="flex gap-1 overflow-x-auto lg:grid lg:overflow-visible">
-      {/* Equipe só aparece para quem pode gerir: operador não vê a porta. Empresas, só para dono ou
-          administrador da organização que administra a instalação. */}
-      {NAV.filter((item) => (item.key !== "team" || me.role !== "operator") && (!PLATFORM_ONLY.has(item.key) || (me.platform === true && me.role !== "operator")) && (!PLATFORM_ANY_ROLE.has(item.key) || (me.salesSimulator === true || me.platform === true))).map(({ href, key, icon: Icon }) => {
+      {/* Equipe só aparece para quem pode gerir. Empresas exige papel de plataforma (MT-15);
+          o simulador comercial também atende a demo e operadores da plataforma. */}
+      {NAV.filter((item) => (item.key !== "team" || me.role !== "operator") && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || (me.salesSimulator === true || me.platform === true))).map(({ href, key, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link

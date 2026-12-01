@@ -10,7 +10,7 @@ export interface Me {
   role: Role;
   phone?: string | null;
   whatsapp?: string | null;
-  /** A organização desta pessoa administra a instalação: a área de empresas aparece na lateral. */
+  /** A organização desta pessoa administra a instalação e ela tem papel de plataforma: a área de empresas aparece na lateral. */
   platform?: boolean;
   /** Permissão específica, calculada no servidor, sem abrir a área de plataforma. */
   salesSimulator?: boolean;

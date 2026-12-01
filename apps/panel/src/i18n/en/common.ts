@@ -87,6 +87,7 @@ const common: CommonDictionary = {
     fallback: "We could not complete this action. Try again in a moment.",
     platform_scope: "Only the organization that runs this installation can create a key that provisions companies.",
     platform_only: "Only the organization that runs this installation can change plans and operation limits.",
+    platform_role: "Your platform role does not allow this. Ask a platform admin.",
     agenda_not_google: "Save the Google calendar before authorizing.",
     network: "The panel did not answer. Check your connection and try again.",
     internal_error: "We had a problem on the server. Nothing was changed. Try again in a moment.",

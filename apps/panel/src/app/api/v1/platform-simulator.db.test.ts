@@ -2,13 +2,13 @@ import { costPerMinuteFromInstallation, getInstallationCosts, withOrg, withSyste
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as core from "@ozavo/core";
 import { SESSION_COOKIE, createSession } from "../../../server/context";
-import { NOW, call, createOrganization, createUser, startPanel } from "../../../../test/kit";
+import { NOW, call, createOrganization, createUser, openSession, startPanel } from "../../../../test/kit";
 import { PUT as saveFixedCosts } from "./platform/finops/fixed-costs/route";
+import { PATCH as patchUser } from "./team/users/[id]/route";
 import { POST as simulate } from "./platform/simulator/route";
 
 /**
- * O simulador de venda é da plataforma. Nosso custo e a margem só chegam a dono ou administrador
- * dela; o operador (o comercial na frente do cliente) e qualquer empresa cliente nunca os recebem.
+ * O simulador de venda é da plataforma. Nosso custo e a margem só chegam ao papel de plataforma admin; o operador (o comercial na frente do cliente) e qualquer empresa cliente nunca os recebem.
  */
 const panel = startPanel();
 let platformAdmin: string;
@@ -107,6 +107,38 @@ describe("simulador de venda", () => {
     expect(result.status).toBe(200);
     expect((result.data as { internal: unknown }).internal).toBeNull();
     expect(JSON.stringify(result.data)).not.toMatch(/cost|margin/i);
+  });
+
+  it.each([
+    ["owner", null], ["admin", null], ["owner", "support"], ["admin", "support"],
+  ] as const)("%s com papel de plataforma %s recebe só cliente e não consulta custo", async (role, platformRole) => {
+    const person = await createUser(panel.app, platform, role, platformRole);
+    const costs = vi.spyOn(core, "getInstallationCosts");
+    onTestFinished(() => { costs.mockRestore(); });
+    expect(await call(simulate, { method: "POST", cookie: person.cookie, body })).toMatchObject({ status: 200, data: { internal: null } });
+    expect(costs).not.toHaveBeenCalled();
+  });
+
+  it("rebaixar, promover, desativar e reativar não devolve custo nem margem em nova sessão", async () => {
+    const person = await createUser(panel.app, platform, "admin", "admin");
+    const change = (body: object) => call(patchUser, { method: "PATCH", cookie: platformAdmin, params: { id: person.id }, body });
+    expect(await call(simulate, { method: "POST", cookie: person.cookie, body })).toMatchObject({ status: 200, data: { internal: { cost: { basis: "installation_month" } } } });
+    expect((await change({ role: "operator" })).status).toBe(200);
+    expect(await call(simulate, { method: "POST", cookie: person.cookie, body })).toMatchObject({ status: 200, data: { internal: null } });
+    expect((await change({ role: "admin" })).status).toBe(200);
+    expect(await call(simulate, { method: "POST", cookie: person.cookie, body })).toMatchObject({ status: 200, data: { internal: null } });
+    // Reconstitui uma concessão pelo sistema para testar a revogação por desativação também.
+    await withSystem(panel.app, (q) => q.exec("update users set platform_role = 'admin' where id = $1", [person.id]));
+    expect((await change({ disabled: true })).status).toBe(200);
+    expect((await call(simulate, { method: "POST", cookie: person.cookie, body })).status).toBe(401);
+    expect((await change({ disabled: false })).status).toBe(200);
+    const cookie = await openSession(panel.app, platform, person.id);
+    const costs = vi.spyOn(core, "getInstallationCosts");
+    onTestFinished(() => { costs.mockRestore(); });
+    const result = await call(simulate, { method: "POST", cookie, body });
+    expect(result).toMatchObject({ status: 200, data: { internal: null } });
+    expect(JSON.stringify(result.data)).not.toMatch(/cost|margin/i);
+    expect(costs).not.toHaveBeenCalled();
   });
 
   it("empresa cliente é recusada, mesmo sendo dona", async () => {
