@@ -63,5 +63,7 @@ export const ENV_ALLOWLIST: Record<string, "generated" | "default"> = {
   MIGRATION_DATABASE_URL: "default",
   // Definidas pela imagem (Dockerfile) e pelo Node; fora de contêiner valem os padrões.
   APP_VERSION: "default",
+  // Exceção t509 autorizada no brief; vazio não libera nenhuma empresa. Só o simulador.
+  SALES_SIMULATOR_DEMO_ORGANIZATION_ID: "default",
   NODE_ENV: "default",
 };

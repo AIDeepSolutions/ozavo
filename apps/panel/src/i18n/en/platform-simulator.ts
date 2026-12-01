@@ -61,6 +61,6 @@ const platformSimulator: typeof ptBR = {
   internalMissing: "No number because this is missing: {parts}.",
   gaps: { providers: "dollar exchange rate", telephony: "telephony rate for older calls", number_fees: "monthly fee of some number", vps: "VPS cost for the month", asaas: "Asaas fees for the month", minutes: "minutes spoken in the month" },
   internalProvisional: "There is no installation cost measurement yet. Cost and margin show as not provided.",
-  forbidden: "Only the organization that runs this installation uses the simulator.",
+  forbidden: "This company does not have access to the simulator.",
 };
 export default platformSimulator;

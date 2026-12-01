@@ -12,6 +12,8 @@ export interface Me {
   whatsapp?: string | null;
   /** A organização desta pessoa administra a instalação: a área de empresas aparece na lateral. */
   platform?: boolean;
+  /** Permissão específica, calculada no servidor, sem abrir a área de plataforma. */
+  salesSimulator?: boolean;
 }
 
 export interface Agent {
