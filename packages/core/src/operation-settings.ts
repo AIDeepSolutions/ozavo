@@ -4,7 +4,7 @@ import type { OrgQuery } from "./types";
 /**
  * Limites de operação que quem opera escolhe pela tela (`operation_settings`). Nulo é "não
  * informado": sem teto do provedor de síntese não há limite por ele, e sem cotação ou custo de
- * telefonia o painel de FinOps diz que falta o dado.
+ * telefonia variável vale zero por padrão.
  */
 export interface OperationSettings {
   /** Chamadas simultâneas que a conta do provedor de síntese (Cartesia) aceita. */
@@ -31,7 +31,7 @@ export const OPERATION_DEFAULTS_SHORT = { shortCallSeconds: 6, shortCallInclusiv
 export const OPERATION_DEFAULTS: OperationSettings = {
   ttsConcurrencyLimit: null,
   reducedCallsPerHour: DEFAULT_REDUCED_CALLS_PER_HOUR,
-  telephonyBrlPerMinute: null,
+  telephonyBrlPerMinute: 0,
   usdBrlRate: null,
   ...OPERATION_DEFAULTS_SHORT,
 };
@@ -63,7 +63,7 @@ const numberOrNull = (value: string | null): number | null => (value === null ? 
 const shape = (row: Row): OperationSettings => ({
   ttsConcurrencyLimit: row.tts_concurrency_limit,
   reducedCallsPerHour: row.reduced_calls_per_hour,
-  telephonyBrlPerMinute: numberOrNull(row.telephony_brl_per_minute),
+  telephonyBrlPerMinute: numberOrNull(row.telephony_brl_per_minute) ?? 0,
   usdBrlRate: numberOrNull(row.usd_brl_rate),
   shortCallSeconds: row.short_call_seconds,
   shortCallInclusive: row.short_call_inclusive,

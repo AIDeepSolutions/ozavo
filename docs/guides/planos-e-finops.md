@@ -135,7 +135,7 @@ ligações atendidas, caracteres de síntese, custo dos provedores, custo de tel
 (mensalidade mais excedente), margem bruta e custo por minuto contra a meta de R$ 0,28.
 
 O custo dos provedores vem do extrato, que é medido em dólar. Para virar real, quem opera informa a
-cotação; o custo de telefonia por minuto também é informado. Sem um dos dois, a tela mostra
+cotação; a tarifa variável por minuto é configurável, com padrão zero. Sem cotação, a tela mostra
 "Sem dado" na margem em vez de um número errado.
 
 ## O que ficou de fora
@@ -200,3 +200,53 @@ responde, vale o padrão indicado.
 **Resolvida em 16/11/2026:** B. O papel de plataforma passou a existir (só a plataforma grava os
 limites), e o valor dela virou o teto da instalação. A auditoria de 16/11 mostrou o custo de A: uma
 empresa sem o número informado ficava sem limite, e a ligação recebida não contava.
+
+### Custo completo da instalação (só Plataforma › FinOps)
+
+Informe **VPS / infraestrutura no mês** e **Taxas totais do Asaas no mês**, em reais. No Asaas,
+use a soma efetiva das taxas cobradas naquele mês no extrato, não o faturamento nem um percentual.
+O formulário grava o mês UTC indicado no título e mantém os meses anteriores. Vazio significa
+**não informado**; escreva zero somente quando tiver confirmado que não houve custo.
+
+O bloco soma provedores (pela cotação da plataforma), telefonia gravada nas chamadas do mês,
+mensalidades dos troncos, VPS e taxas do Asaas. Divide pelos minutos falados da instalação inteira,
+incluindo uso da própria plataforma. Mensalidades são integrais, sem proporção pelos dias decorridos.
+Sem minutos, sem cotação ou com qualquer parcela ausente, não calcula o custo real por minuto.
+Número sem mensalidade informada deixa a parcela não informada. Chamada antiga sem custo
+gravado só impede o total quando existe tarifa variável não zero configurada. Um mês sem chamadas telefônicas tem custo de telefonia zero por
+não haver consumo; isso não preenche nem supõe uma tarifa. Provedores continuam usando os preços
+de tabela, não uma conferência automática com faturas. Compare com a meta de R$ 0,28/min.
+
+Esse bloco usa o mês do calendário UTC. A tabela por empresa logo abaixo mantém o ciclo de
+assinatura de cada uma e a margem variável, por isso seus totais podem ter cortes diferentes.
+VPS e Asaas só aparecem na plataforma, sem campos novos nas respostas de FinOps do cliente.
+
+**Transição do custo de telefonia por chamada:** no FinOps do ciclo da empresa, basta uma chamada
+telefônica sem custo gravado para a estimativa do ciclo inteiro usar minutos × tarifa da organização
+(ou da plataforma, na visão administrativa). As tarifas individuais dos troncos voltam a valer
+quando todas tiverem custo gravado. O bloco de instalação preserva os custos gravados e deixa o
+total desconhecido se faltarem chamadas, em vez de substituir o mês pela tarifa única.
+
+#### Telefonia por número e rateio no detalhe (decisão de 01/12/2026)
+
+A tarifa **variável** por minuto tem padrão zero e continua configurável em Linha. A mensalidade
+não tem valor padrão: informe a mensalidade por número na linha, ou um valor específico em
+**Corrigir número**. Vazio no número herda o da linha; ambos vazios permanecem não informados.
+O número de canais não multiplica a mensalidade. O custo do mês soma cada número uma vez,
+incluindo números sem uso; o padrão da linha não é uma segunda mensalidade a somar.
+
+O detalhe mostra o rateio fixo = mensalidade do número ÷ chamadas telefônicas atendidas e encerradas
+do número no mês UTC do atendimento. Outras mídias, recusadas e chamadas em andamento não entram
+no divisor. Durante o mês, o rateio é provisório e muda com novas chamadas. Depois do mês, deixa de ser marcado como provisório, mas encerramentos tardios
+ainda podem alterar o divisor. O valor continua usando a configuração atual da mensalidade, sem congelamento de fatura.
+Números removidos não têm mais mensalidade consultável no detalhe histórico. A parcela não é gravada
+como custo variável e não é somada outra vez no total mensal. Sem chamadas, mantém a mensalidade no
+mês, com rateio por chamada e custo por minuto indisponíveis.
+
+A regra anterior "tarifa não informada" foi substituída pelo padrão zero somente para a tarifa
+variável. A mensalidade continua desconhecida quando não preenchida. Chamadas antigas sem custo
+variável gravado contam zero se não há tarifa não zero configurada na organização/troncos; se há,
+o custo mensal da instalação permanece desconhecido até haver medição suficiente.
+
+O rateio distribui os centavos restantes na ordem de atendimento e id da chamada, de modo que
+a soma dos valores exibidos feche exatamente com a mensalidade do número.

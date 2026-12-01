@@ -45,6 +45,17 @@ export interface TenantDetail extends TenantRow {
 }
 
 export interface PlatformFinopsView {
+  installation: {
+    month: string;
+    vpsCents: number | null;
+    asaasCents: number | null;
+    providerCents: number | null;
+    telephonyCents: number | null;
+    trunkFeesCents: number | null;
+    totalCents: number | null;
+    consumedSeconds: number;
+    costPerMinuteCents: number | null;
+  };
   tenants: Array<{
     organizationId: string;
     name: string;

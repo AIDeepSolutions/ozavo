@@ -87,6 +87,7 @@ export const AGENT_DEFAULTS: Omit<AgentValues, "name" | "engine"> = {
 
 export const TRUNK_COLUMNS = `id, name, host, username, auth_mode as "authMode", caller_id_e164 as "callerId", caller_display_name as "callerDisplayName", sip_tls as "sipTls",
   match_extra as "matchExtra", outbound_host as "outboundHost", status,
+  telephony_brl_per_minute::float8 as "telephonyBrlPerMinute", telephony_rounding as "telephonyRounding", monthly_fee_brl::float8 as "monthlyFeeBrl",
   last_check_at as "lastCheckAt", last_error as "lastError", json_build_object('configured', secret_enc is not null) as secret`;
 
 // Host, usuário e senha acabam dentro da configuração gerada do Asterisk: nada de quebra de linha
@@ -106,6 +107,10 @@ const trunkFields = z.object({
   matchExtra: z.array(trunkHost).max(16, "at most 16 extra addresses").optional(),
   // Nome ou IP do destino das ligações de saída; vazio vale o `host`.
   outboundHost: z.union([z.null(), z.literal("").transform(() => null), trunkHost]).optional(),
+  // Custo da operadora, informado pela tela: tarifa por minuto, regra de arredondamento e mensalidade, em reais. Nulo é "não informada".
+  telephonyBrlPerMinute: z.number().min(0).max(100).nullable().optional(),
+  telephonyRounding: z.enum(["minute", "second", "30_6", "6_6"]).optional(),
+  monthlyFeeBrl: z.number().min(0).max(1_000_000).nullable().optional(),
 });
 export const trunkPatch = trunkFields.partial();
 export const trunkCreate = trunkPatch.required({ name: true, host: true, authMode: true });

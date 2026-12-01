@@ -172,6 +172,7 @@ export default function FinopsPage() {
   return (
     <>
       <PageHeader title={t.title} lead={t.lead} actions={<span className="data text-[0.87rem] text-muted">{fill(t.period, { start: formatDay(data.period.start, locale), end: formatDay(data.period.end, locale) })}</span>} />
+      <Notice>{t.transitionNote}</Notice>
       <ReadOnlyNotice />
       {canConfigure && !plan.data.platform ? <Notice>{t.platformOnly}</Notice> : null}
 
@@ -235,7 +236,12 @@ export default function FinopsPage() {
             {data.knowledgeCostUsdCents > 0 || data.knowledgeTokens.index > 0 ? (
               <Line label={t.knowledgeCost} value={formatMoney(data.knowledgeCostUsdCents, locale)} hint={fill(t.knowledgeCostDetail, { index: data.knowledgeTokens.index.toLocaleString(locale), search: data.knowledgeTokens.search.toLocaleString(locale) })} />
             ) : null}
-            <Line label={t.telephonyCost} value={money(margin.telephonyCostCents)} />
+            <Line
+              label={data.telephony && data.telephony.ratedCalls > 0 && data.telephony.unratedCalls === 0 ? fill(t.telephonyRecorded, { n: data.telephony.ratedCalls }) : t.telephonyCost}
+              value={money(margin.telephonyCostCents)}
+              hint={data.telephony && data.telephony.unratedCalls > 0 ? fill(t.telephonyUnrated, { n: data.telephony.unratedCalls }) : undefined}
+            />
+            {data.telephony && data.telephony.monthlyFeesBrlCents !== 0 ? <Line label={t.monthlyFees} value={data.telephony.monthlyFeesBrlCents === null ? t.notInformed : formatBrl(data.telephony.monthlyFeesBrlCents, locale)} /> : null}
             <Line label={t.variableCost} value={money(margin.variableCostCents)} strong />
             <Line
               label={t.grossMargin}
@@ -246,9 +252,19 @@ export default function FinopsPage() {
           </ul>
           <div className="mt-4 grid gap-2">
             {data.settings.usdBrlRate === null ? <Notice tone="warn">{t.missingRate}</Notice> : null}
-            {data.settings.telephonyBrlPerMinute === null ? <Notice tone="warn">{t.missingTelephony}</Notice> : null}
+            {data.settings.telephonyBrlPerMinute === null && margin.telephonyCostCents === null ? <Notice tone="warn">{t.missingTelephony}</Notice> : null}
           </div>
         </Panel>
+
+        {data.byComponent && data.byComponent.length > 0 ? (
+          <Panel title={t.componentsTitle} description={t.componentsLead}>
+            <ul className="divide-y divide-line">
+              {data.byComponent.map((row) => (
+                <Line key={row.component ?? "unsplit"} label={t[row.component ?? "unsplit"]} value={formatMoney(row.usdCents, locale)} />
+              ))}
+            </ul>
+          </Panel>
+        ) : null}
 
         <Panel title={t.byDay}>
           {data.byDay.length === 0 ? (

@@ -13,6 +13,8 @@ import { Badge, EmptyState, Notice, PageHeader, Panel, Skeleton } from "../../..
 import type { PlatformFinopsView } from "../../../../ui/platform-tenants";
 import { LoadFailure, StatusBadge, UsageMeter, planText, useTenantsDict } from "../tenants/shared";
 
+import { FixedCostPanel } from "./fixed-cost-panel";
+
 const RATES_TONE = { tenant: "neutral", platform: "neutral", missing: "warn" } as const;
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -39,6 +41,8 @@ export default function PlatformFinopsPage() {
   return (
     <>
       <PageHeader title={t.title} lead={t.lead} />
+      {data ? <FixedCostPanel key={data.installation.month} data={data.installation} reload={state.reload} /> : null}
+      <Notice>{t.transitionNote}</Notice>
       {!data ? <Skeleton lines={5} /> : null}
       {data && data.tenants.length === 0 ? (
         <EmptyState icon={<ChartLineUp size={32} weight="duotone" aria-hidden />} title={t.empty} />

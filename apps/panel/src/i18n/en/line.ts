@@ -1,6 +1,8 @@
 import type { LineDictionary } from "../pt-BR/line";
 
 const line: LineDictionary = {
+  numberMonthlyFeeHint: "Empty uses the line default per-number fee. If both are empty, it remains unknown.",
+  numberMonthlyFee: "Monthly fee for this number (BRL)",
   title: "Phone line",
   lead: "Connect the line from your telephony provider and say which agent answers each number. Everything is done on this screen, with no file to edit on the server.",
   trunkLead: "The details the telephony provider gives you when you get a line. In telephony jargon, this connection is called a SIP trunk.",
@@ -19,6 +21,16 @@ const line: LineDictionary = {
     "One per line: IP or block (54.172.60.0/30), never a name. A carrier that delivers calls from several regions publishes several blocks and asks you to allow all of them; without them, the call is lost when the main region goes down.",
   outboundHost: "Address for outbound calls (optional)",
   outboundHostHint: "Name or IP of the provider for calls that leave through this line, such as account.pstn.twilio.com. It is the only field of a line by IP that accepts a name. Blank, the server address above is used; with a block, the line only receives.",
+  telephonyRate: "Rate per minute (BRL)",
+  telephonyRateHint: "Default: BRL 0 per minute. Change if the contract charges a variable rate; empty uses the organization rate or zero.",
+  telephonyRounding: "Billed-time rounding",
+  telephonyRoundingHint: "How the carrier rounds: full minute, per second, 30 s then 6 by 6 (30+6) or 6 by 6 (6+6).",
+  telephonyRMinute: "Full minute",
+  telephonyRSecond: "Per second",
+  telephonyR30: "30+6",
+  telephonyR66: "6+6",
+  telephonyFee: "Default monthly fee per number (BRL)",
+  telephonyFeeHint: "Applied to each number on the line. Override in Edit number. Empty = not informed. Do not multiply by channels.",
   username: "User",
   password: "Password",
   passwordKept: "Password configured. Leave blank to keep the current one.",
