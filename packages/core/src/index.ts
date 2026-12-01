@@ -41,6 +41,7 @@ export * from "./telephony-cost";
 export * from "./pacing";
 export * from "./provider-slots";
 export * from "./plans";
+export * from "./sales-simulator";
 export * from "./short-calls";
 export * from "./talk-share";
 

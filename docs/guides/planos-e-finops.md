@@ -138,6 +138,46 @@ O custo dos provedores vem do extrato, que é medido em dólar. Para virar real,
 cotação; a tarifa variável por minuto é configurável, com padrão zero. Sem cotação, a tela mostra
 "Sem dado" na margem em vez de um número errado.
 
+## Simulador de venda
+
+Tela **Plataforma › Simulador de venda** (`/platform/simulator`), para o comercial usar na frente
+do cliente. Entra quem é da organização da plataforma, em qualquer papel; uma empresa cliente é
+recusada (`platform_only`).
+
+`POST /api/v1/platform/simulator` recebe ligações por mês, duração média, % atendidas e,
+opcionais, pico ao mesmo tempo, gasto mensal de hoje do cliente, taxa de implantação e preço do
+minuto excedente. A conta (`simulateSale`, em `packages/core/src/sales-simulator.ts`):
+
+- minutos por mês = ligações × % atendidas × duração, arredondado para cima;
+- para cada plano do catálogo: mensalidade + minutos além da franquia × preço do excedente;
+- recomenda o menor total entre os planos que aguentam o pico; acima de todos, Personalizado;
+- gasto do 1º ano = implantação + 12 × mensalidade; economia, retorno do 1º ano e prazo para a
+  economia pagar a implantação.
+
+Nada é inventado: valor que o comercial não informou fica "Não informado" (`null`), nunca zero.
+Os preços são os do catálogo (especificação de 2026-11-16); a taxa de implantação é a da opção C
+da proposta comercial, como item à parte, e não tem valor padrão.
+
+Nosso custo e a margem (`internal`) só vão na resposta para dono ou administrador da plataforma,
+decidido na rota: operador da plataforma recebe `internal: null` e empresa cliente é recusada.
+Nunca vão ao cliente; a tela os mostra num bloco fechado, "não mostrar ao cliente".
+
+Como o custo por minuto é derivado (`costPerMinuteFromInstallation`): o simulador estima uma
+venda futura, então usa a média do mês UTC em andamento da instalação inteira
+(`getInstallationCosts`, a mesma conta do FinOps da plataforma):
+
+- custo do mês = provedores (extrato em dólar × cotação) + telefonia por minuto gravada na chamada
+  + mensalidade de todos os números + VPS + taxas do Asaas do mês;
+- custo por minuto = custo do mês ÷ minutos falados no mês;
+- custo estimado da proposta = minutos por mês da proposta × custo por minuto; margem = mensalidade
+  estimada − esse custo.
+
+É custo médio, com custo fixo: com mais clientes, o custo fixo por minuto cai. O mês em andamento
+é provisório: o rateio da mensalidade dos números muda a cada ligação que termina. A tarifa de
+telefonia por minuto tem padrão zero e é configurável na Linha; mensalidade de número não
+informada, VPS ou Asaas do mês sem valor, cotação ausente ou mês sem minuto deixam o custo por
+minuto sem número, e a tela diz qual parcela falta.
+
 ## O que ficou de fora
 
 - **Painel consolidado de todas as organizações.** A tela é por organização. Uma visão que
