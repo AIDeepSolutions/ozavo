@@ -70,7 +70,7 @@ describe("simulador de venda", () => {
     });
   });
 
-  it("integração com o custo real: custo por minuto = custo do mês da instalação ÷ minutos falados", async () => {
+  it("integração com o custo real: custo por minuto = custo do último mês fechado ÷ minutos falados", async () => {
     // Mês só deste teste: chamadas, extrato e custos fixos de outros arquivos não entram no rateio.
     const at = new Date("2031-05-15T12:00:00.000Z");
     panel.clock.at = at;
@@ -79,22 +79,29 @@ describe("simulador de venda", () => {
     });
     // A sessão criada no relógio da suíte venceu no mês do teste: abre outra.
     const cookie = `${SESSION_COOKIE}=${await withOrg(panel.app, platform, (q) => createSession(q, { id: platformAdminId, organizationId: platform }, at))}`;
-    expect((await call(saveFixedCosts, { method: "PUT", cookie, body: { month: "2031-05-01", vpsCents: 15_000, asaasCents: 800 } })).status).toBe(200);
-    const before = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, at)).consumedMinutes;
+    expect((await call(saveFixedCosts, { method: "PUT", cookie, body: { month: "2031-04-01", vpsCents: 15_000, asaasCents: 800 } })).status).toBe(200);
+    const closed = new Date("2031-04-30T23:59:59.999Z");
+    const before = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, closed), at).consumedMinutes;
     await withOrg(panel.app, platform, async (q) => {
       await q.exec("insert into operation_settings (organization_id, usd_brl_rate, updated_at) values ($1, 5.5, $2) on conflict (organization_id) do update set usd_brl_rate = 5.5", [platform, at]);
       await q.exec(
         "insert into calls (organization_id, direction, channel, status, started_at, answered_at, ended_at) values ($1, 'inbound', 'web', 'completed', $2, $2, $3)",
-        [platform, new Date("2031-05-10T10:00:00.000Z"), new Date("2031-05-10T10:10:00.000Z")],
+        [platform, new Date("2031-04-10T10:00:00.000Z"), new Date("2031-04-10T10:10:00.000Z")],
       );
     });
 
+    // S9 no mês corrente: não deve contaminar o rateio fechado.
+    expect((await call(saveFixedCosts, { method: "PUT", cookie, body: { month: "2031-05-01", vpsCents: 22_248, asaasCents: 0 } })).status).toBe(200);
+    await withOrg(panel.app, platform, (q) => q.exec(
+      "insert into calls (organization_id, direction, channel, status, started_at, answered_at, ended_at) values ($1, 'inbound', 'web', 'completed', $2, $2, $3)",
+      [platform, new Date("2031-05-10T10:00:00Z"), new Date("2031-05-10T10:05:00Z")],
+    ));
     const result = await call(simulate, { method: "POST", cookie, body });
     expect(result.status).toBe(200);
     const internal = (result.data as { internal: { cost: { centsPerMinute: number | null; month: string; missing: string[]; consumedMinutes: number }; costCents: number | null } }).internal;
-    const expected = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, at));
+    const expected = costPerMinuteFromInstallation(await getInstallationCosts(panel.app, platform, closed), at);
     expect(internal.cost).toEqual(expected);
-    expect(internal.cost).toMatchObject({ month: "2031-05-01", provisional: true });
+    expect(internal.cost).toMatchObject({ month: "2031-04-01", provisional: false });
     // A chamada de 10 min entra na base do rateio (diferença: o banco de teste pode ser reaproveitado).
     expect(internal.cost.consumedMinutes - before).toBe(10);
     // VPS, Asaas, provedores (com cotação) e minutos foram informados: não faltam.

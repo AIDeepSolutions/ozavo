@@ -169,7 +169,7 @@ export type CostGap = "vps" | "asaas" | "providers" | "telephony" | "number_fees
  * Nosso custo por minuto usado na vista interna. O simulador estima uma venda futura, então usa a
  * média do mês da instalação: custo total do mês (provedores, telefonia por minuto, mensalidade
  * dos números, VPS e taxas do Asaas) ÷ minutos falados no mês. Inclui custo fixo: é custo médio,
- * não marginal. No mês em andamento é provisório (o rateio muda a cada chamada que termina).
+ * não marginal. Só usa mês fechado; no mês em andamento não apresenta número.
  */
 export interface CostPerMinute {
   /** Centavos de real por minuto; `null` quando falta parcela ou não há minuto no mês. */
@@ -187,8 +187,10 @@ export interface CostPerMinute {
 /** Sem medição: custo e margem "não informados". */
 export const PROVISIONAL_COST_PER_MINUTE: CostPerMinute = { centsPerMinute: null, basis: "not_informed", month: null, consumedMinutes: 0, provisional: true, missing: [] };
 
-/** O custo por minuto da instalação no mês (`getInstallationCosts`), como premissa do simulador. Lido sempre no mês corrente: provisório. */
-export function costPerMinuteFromInstallation(costs: InstallationCosts): CostPerMinute {
+/** Custo médio de um mês fechado. Recusa mês corrente ou futuro para não ratear fixos sobre uso parcial. */
+export function costPerMinuteFromInstallation(costs: InstallationCosts, now: Date): CostPerMinute {
+  const currentMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  const provisional = costs.month >= currentMonth;
   const gaps: Array<[CostGap, boolean]> = [
     ["providers", costs.providerCents === null],
     ["telephony", costs.telephonyCents === null],
@@ -198,11 +200,11 @@ export function costPerMinuteFromInstallation(costs: InstallationCosts): CostPer
     ["minutes", costs.consumedSeconds <= 0],
   ];
   return {
-    centsPerMinute: costs.costPerMinuteCents,
+    centsPerMinute: provisional ? null : costs.costPerMinuteCents,
     basis: "installation_month",
     month: costs.month,
     consumedMinutes: Math.round((costs.consumedSeconds / 60) * 10) / 10,
-    provisional: true,
+    provisional,
     missing: gaps.filter(([, gap]) => gap).map(([key]) => key),
   };
 }
