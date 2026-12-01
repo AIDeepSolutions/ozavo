@@ -99,6 +99,9 @@ export async function startVoiceCall(stream: MediaStream, url: string, handlers:
   let level = 0;
   let finished = false;
   let disposed = false;
+  // A pessoa apertou Desligar: o servidor pode fechar a conexão sem mandar "ended", e esse
+  // fechamento é o desligamento dela, não uma queda.
+  let hangingUp = false;
 
   capture.port.onmessage = (event: MessageEvent<Float32Array>) => {
     const block = event.data;
@@ -161,6 +164,7 @@ export async function startVoiceCall(stream: MediaStream, url: string, handlers:
 
   const hangup = (): void => {
     if (finished) return;
+    hangingUp = true;
     clear();
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "hangup" }));
     setTimeout(() => finish({ status: "completed", reason: "caller_hangup" }), HANGUP_GRACE_MS);
@@ -180,8 +184,11 @@ export async function startVoiceCall(stream: MediaStream, url: string, handlers:
     else if (message.type === "clear") clear();
     else if (message.type === "ended") finish({ status: String(message.status ?? "completed"), reason: String(message.reason ?? "") });
   };
-  // Fechou sem dizer por quê: ou o convite venceu (4401), ou a conexão caiu.
-  socket.onclose = (event) => finish({ problem: event.code === 4401 ? "session_expired" : "connection_lost" });
+  // Fechou sem dizer por quê: ou a pessoa desligou, ou o convite venceu (4401), ou a conexão caiu.
+  socket.onclose = (event) => {
+    if (hangingUp) return finish({ status: "completed", reason: "caller_hangup" });
+    finish({ problem: event.code === 4401 ? "session_expired" : "connection_lost" });
+  };
 
   return {
     setMuted(next) {
