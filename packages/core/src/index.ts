@@ -37,6 +37,7 @@ export * from "./finops-consolidated";
 export * from "./metering";
 export * from "./notices";
 export * from "./operation-settings";
+export * from "./telephony-cost";
 export * from "./pacing";
 export * from "./provider-slots";
 export * from "./plans";

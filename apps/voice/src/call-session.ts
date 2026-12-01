@@ -1,6 +1,6 @@
-import { CALL_RECORDING_SETTING, callRecordingOf, checkUsageAlerts, composeCallInstructions, decryptSecret, readTenantProfile, enqueueTask, recordEvent, recordingPath, scheduleRecordingMaintenance, withOrg, type CallEventKind, type CallStatus, type Clock, type Db, type OrgQuery } from "@ozavo/core";
+import { CALL_RECORDING_SETTING, callRecordingOf, checkUsageAlerts, composeCallInstructions, decryptSecret, readTenantProfile, enqueueTask, recordEvent, recordTelephonyCost, recordingPath, scheduleRecordingMaintenance, withOrg, type CallEventKind, type CallStatus, type Clock, type Db, type OrgQuery } from "@ozavo/core";
 import { ConversationLog, appointmentIdsFromRequestContext, autoCommitOrgQuery, readAgendaConnector, runTool, toSpec, toolCalledArgs, type CallerAppointmentsSource, type RecordingStop, type Tool, type ToolContext, type ToolResult } from "@ozavo/tools";
-import { AnsweringMachineDetector, EngineTimeoutError, MICROCENTS_PER_CENT, estimateCostCents, isLlmProfileId, llmProfileOf, type AnsweringMachineDetection, type Usage, type VoiceEngine, type VoiceSession } from "@ozavo/voice-engine";
+import { AnsweringMachineDetector, EngineTimeoutError, MICROCENTS_PER_CENT, estimateCostBreakdown, estimateCostCents, isLlmProfileId, llmProfileOf, type AnsweringMachineDetection, type MeteredComponent, type Usage, type VoiceEngine, type VoiceSession } from "@ozavo/voice-engine";
 import type { ApprovalWaiter } from "./approvals";
 import { messageOf, silentLogger, type Logger } from "./log";
 import { panelNotice } from "./panel-notice";
@@ -11,6 +11,8 @@ import { failureTone, realSchedule, type CallTransport, type Schedule } from "./
 
 /** O áudio do motor é PCM16 mono 8 kHz: 16 bytes por milissegundo de fala. */
 const PCM16_8K_BYTES_PER_MS = 16;
+
+const METERED: readonly MeteredComponent[] = ["stt", "llm", "tts", "realtime"];
 
 export interface CallSessionDeps {
   db: Db;
@@ -186,6 +188,8 @@ export function startCallSession(deps: CallSessionDeps, input: CallSessionInput)
   let requestedEnd: Ending | undefined;
   let requestedFarewell: string | undefined;
   let costCents = 0;
+  /** O custo acumulado de cada componente na última medição, para a próxima linha levar só a diferença. */
+  const lastParts: Record<MeteredComponent, number> = { stt: 0, llm: 0, tts: 0, realtime: 0 };
   // Áudio que o agente mandou para a linha, em ms: a fala da IA na chamada (meta da spec: abaixo de 50%).
   let agentAudioMs = 0;
   const usage = { seconds: 0, inputTokens: 0, outputTokens: 0, textInputTokens: 0, cachedInputTokens: 0, textOutputTokens: 0, characters: 0, providerCostCents: 0 };
@@ -212,6 +216,7 @@ export function startCallSession(deps: CallSessionDeps, input: CallSessionInput)
       for (const [kind, payload] of end.events ?? []) await event(kind, payload);
       if (end.notice) await panelNotice(q, clock, callId, end.notice);
       await q.exec("update calls set status = $2, end_reason = $3, ended_at = $4, cost_cents = $5 where id = $1", [callId, end.status, end.endReason, clock.now(), costCents]);
+      await recordTelephonyCost(q, callId).catch(logFailure("could not record the telephony cost"));
       await event("call_ended", { status: end.status, reason: end.endReason, costCents, seconds: Math.round(usage.seconds), agentSpeechSeconds: Math.round(agentAudioMs / 1000) });
       const taskId = await enqueueTask(q, { kind: "summarize_call", payload: {}, callId, runAt: clock.now() });
       await event("task_queued", { taskId, kind: "summarize_call" });
@@ -334,24 +339,39 @@ export function startCallSession(deps: CallSessionDeps, input: CallSessionInput)
         transferTo ? { status: "transferred", endReason: "cost_ceiling", transferTo } : { status: "completed", endReason: "cost_ceiling" },
       );
     }
-    await q.exec(
-      "insert into usage_ledger (organization_id, call_id, engine, seconds, input_tokens, output_tokens, cost_cents, cost_microcents, at, tts_characters) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-      [
-        organizationId,
-        callId,
-        engine.id,
-        Math.round(increment.seconds ?? 0),
-        (increment.inputTokens ?? 0) + (increment.textInputTokens ?? 0) + (increment.cachedInputTokens ?? 0),
-        (increment.outputTokens ?? 0) + (increment.textOutputTokens ?? 0),
-        delta,
-        // A linha do medidor já é a diferença de dois totais arredondados; o micro-centavo dela é o
-        // centavo inteiro, para o extrato somar na mesma unidade do resto (a classificação, que é
-        // menor que um centavo).
-        delta * MICROCENTS_PER_CENT,
-        clock.now(),
-        Math.round(increment.characters ?? 0),
-      ],
-    );
+    // O extrato é por componente (transcrição, IA, voz ou motor direto), e a soma das linhas é a mesma
+    // de antes: a diferença em micro-centavos desta medição é repartida na proporção do que cada parte
+    // acrescentou, e a sobra do arredondamento fica com a maior. O centavo inteiro da linha
+    // (`cost_cents`) fica na linha de maior parte, para quem soma `cost_cents` achar o mesmo total.
+    const parts = estimateCostBreakdown(engine.pricing, usage);
+    const grown = METERED.map((component) => ({ component, grew: Math.max(0, parts[component] - lastParts[component]) }));
+    const deltaMicro = delta * MICROCENTS_PER_CENT;
+    const weight = grown.reduce((sum, part) => sum + part.grew, 0);
+    const lines = grown.map((part) => ({ ...part, micro: weight > 0 ? Math.floor((deltaMicro * part.grew) / weight) : 0 }));
+    const biggest = lines.reduce((best, line) => (line.grew > best.grew ? line : best), lines[0] as (typeof lines)[number]);
+    biggest.micro += deltaMicro - lines.reduce((sum, line) => sum + line.micro, 0);
+    for (const component of METERED) lastParts[component] = parts[component];
+    const tokensIn = (increment.inputTokens ?? 0) + (increment.textInputTokens ?? 0) + (increment.cachedInputTokens ?? 0);
+    const tokensOut = (increment.outputTokens ?? 0) + (increment.textOutputTokens ?? 0);
+    const pipeline = engine.pricing.centsPerMillionCharacters !== undefined;
+    const metrics = (component: MeteredComponent): { seconds: number; input: number; output: number; characters: number } => {
+      const zero = { seconds: 0, input: 0, output: 0, characters: 0 };
+      if (!pipeline) return component === "realtime" ? { seconds: Math.round(increment.seconds ?? 0), input: tokensIn, output: tokensOut, characters: Math.round(increment.characters ?? 0) } : zero;
+      if (component === "stt") return { ...zero, seconds: Math.round(increment.seconds ?? 0) };
+      if (component === "llm") return { ...zero, input: tokensIn, output: tokensOut };
+      if (component === "tts") return { ...zero, characters: Math.round(increment.characters ?? 0) };
+      return zero;
+    };
+    // Só vira linha a parte que custou ou mediu algo; a medição que não mexeu em nada ainda grava uma linha.
+    let written = lines.filter((line) => line.micro !== 0 || Object.values(metrics(line.component)).some((value) => value !== 0));
+    if (written.length === 0) written = [pipeline ? (lines.find((line) => line.component === "stt") as (typeof lines)[number]) : (lines.find((line) => line.component === "realtime") as (typeof lines)[number])];
+    for (const line of written) {
+      const measured = metrics(line.component);
+      await q.exec(
+        "insert into usage_ledger (organization_id, call_id, engine, seconds, input_tokens, output_tokens, cost_cents, cost_microcents, at, tts_characters, component) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        [organizationId, callId, engine.id, measured.seconds, measured.input, measured.output, line === biggest ? delta : 0, line.micro, clock.now(), measured.characters, line.component],
+      );
+    }
     await q.exec("update calls set cost_cents = $2 where id = $1", [callId, total]);
     // A franquia do plano é conferida durante a chamada: o aviso de 80% e de 100% sai na chamada que
     // cruzou o limiar, e não no fechamento do mês. No máximo uma conferência a cada meio minuto: há
