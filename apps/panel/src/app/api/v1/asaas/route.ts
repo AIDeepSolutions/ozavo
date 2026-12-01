@@ -21,4 +21,9 @@ export const PUT = handle({ platform: true, body: asaasConfigInput }, async ({ q
   await recordOrgEvent(q, "asaas_config_changed", { environment: body.environment, mappingCount: body.mappings.length }, deps.clock.now(), session.userId);
   return { configured: true };
 });
-export const POST = handle({ platform: true }, async ({ q, deps }) => ({ queued: await retryAsaasEvents(q, deps.clock.now()) }));
+/** Reenvia à fila os eventos do Asaas ainda não processados. O reenvio fica na trilha da plataforma, com quem pediu. */
+export const POST = handle({ platform: true }, async ({ q, deps, session }) => {
+  const queued = await retryAsaasEvents(q, deps.clock.now());
+  await recordOrgEvent(q, "asaas_events_retried", { queued }, deps.clock.now(), session.userId);
+  return { queued };
+});

@@ -158,6 +158,8 @@ export interface ProvisionInput {
   secrets: Array<{ key: string; valueEnc: string }>;
   /** A organização da plataforma que pediu (para o registro). */
   requestedBy: string;
+  /** Quem da plataforma pediu, quando foi uma pessoa pela tela (vai no corpo do registro da empresa). */
+  requestedByUserId?: string;
   /** Identidade RCD da empresa, opcional: o nome já normalizado (`normalizeRcdName`) e o logo já convertido. */
   rcd?: { displayName: string | null; logo?: { png: Buffer; bmp: Buffer } | null };
 }
@@ -267,7 +269,7 @@ export async function provisionTenant(db: Db, input: ProvisionInput, now: Date, 
         { ...q, organizationId },
         "tenant_provisioned",
         // O código e os minutos pedidos ficam aqui: fora do catálogo, não viram plano contratado.
-        { source: input.source, externalRef: input.externalRef, planCode: input.plan.code, monthlyMinutes: input.plan.monthlyMinutes, requestedBy: input.requestedBy },
+        { source: input.source, externalRef: input.externalRef, planCode: input.plan.code, monthlyMinutes: input.plan.monthlyMinutes, requestedBy: input.requestedBy, ...(input.requestedByUserId && { byUserId: input.requestedByUserId }) },
         now,
       );
       // O plano do catálogo vira a franquia da empresa na mesma transação: ela já nasce medida e com

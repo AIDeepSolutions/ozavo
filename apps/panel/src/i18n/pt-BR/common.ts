@@ -12,6 +12,7 @@ const common = {
     team: "Equipe",
     tenants: "Empresas",
     platformFinops: "FinOps das empresas",
+    platformAudit: "Trilha da plataforma",
     settings: "Configurações",
   },
   actions: {
