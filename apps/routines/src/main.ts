@@ -1,4 +1,4 @@
-import { DEFAULT_RECORDINGS_DIR, bootstrapRecordingMaintenance, recordingArchiveFromEnv, createDb, loadConfig, systemClock } from "@ozavo/core";
+import { DEFAULT_RECORDINGS_DIR, bootstrapRecordingMaintenance, bootstrapPrivacyPurges, recordingArchiveFromEnv, createDb, loadConfig, systemClock } from "@ozavo/core";
 import { loadRoutines } from "./load";
 import { createLogger } from "./log";
 import { startRunner } from "./runner";
@@ -9,6 +9,7 @@ const db = createDb(config.databaseUrl, config.systemDatabaseUrl);
 const routines = await loadRoutines();
 
 await bootstrapRecordingMaintenance(db, systemClock.now());
+await bootstrapPrivacyPurges(db, systemClock.now());
 
 const runner = await startRunner({
   recordingArchive: recordingArchiveFromEnv(process.env),

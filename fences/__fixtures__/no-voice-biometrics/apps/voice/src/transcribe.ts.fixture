@@ -1,0 +1,2 @@
+export const transcribeAudio = () => "texto";
+export const synthesizeSpeech = () => new Uint8Array();

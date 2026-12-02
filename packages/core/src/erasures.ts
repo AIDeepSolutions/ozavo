@@ -1,5 +1,5 @@
 import { access, rm } from "node:fs/promises";
-import { PURGED_ANALYSIS_SQL, PURGED_TRANSCRIPT, recordOrgEvent } from "./events";
+import { PURGED_ANALYSIS_SQL, PURGED_SUMMARY_TEXT, PURGED_TRANSCRIPT, recordOrgEvent } from "./events";
 import { enqueueTask } from "./queue";
 import { recordingPath } from "./recordings";
 import type { Db, OrgQuery } from "./types";
@@ -54,7 +54,7 @@ const EVENT_RULES: ReadonlyArray<{ where: string; set: string }> = [
   { where: "payload->>'to' = $2", set: `jsonb_set(payload, '{to}', 'null'::jsonb) || ${ERASED}` },
 ];
 
-const paramsOf = (where: string, ids: string[], phoneE164: string): unknown[] => (where.includes("$2") ? [ids, phoneE164] : [ids]);
+const paramsOf = (where: string, ids: string[], phoneE164: string | null): unknown[] => (where.includes("$2") ? [ids, phoneE164] : [ids]);
 
 /**
  * O telefone `$1` como o outro lado da chamada: quem ligou na recebida (`from_e164`), quem recebeu
@@ -117,7 +117,7 @@ export async function countRecordings(dir: string, organizationId: string, callI
 }
 
 /**
- * Trava a linha da chamada até o fim da transação e diz se ela foi apagada a pedido do titular.
+ * Trava a linha da chamada até o fim da transação e diz se seu conteúdo foi apagado por privacidade (pedido ou prazo).
  * Quem grava texto numa chamada depois do fim chama isto na mesma transação da escrita: o
  * apagamento trava as chamadas antes de escrever, então um dos dois espera o outro confirmar, e o
  * texto nunca chega depois do apagamento sem ser alcançado por ele.
@@ -178,6 +178,28 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
   if (await hasLiveCall(q, phoneE164)) return "live_call";
 
   const ids = await callsOfCaller(q, phoneE164);
+  return eraseSelectedCalls(q, { dir, phoneE164, now, ids, wholeCaller: true });
+}
+
+/** Expurgo por idade: só chamadas encerradas vencidas, nunca as recentes do mesmo telefone. */
+export async function eraseRetainedCalls(q: OrgQuery, options: { dir: string; before: Date; now: Date }): Promise<number> {
+  if (q.organizationId === "") throw new Error("eraseRetainedCalls runs inside withOrg, never withSystem");
+  const rows = await q.many<{ id: string; phone: string | null }>(
+    `select id, ${CALLER_PHONE_SQL} as phone from calls
+      where ended_at < $1 and status not in ('ringing', 'in_progress') and erased_at is null
+      order by id for update`, [options.before]);
+  for (const row of rows) await eraseSelectedCalls(q, { ...options, ids: [row.id], phoneE164: row.phone, wholeCaller: false });
+  return rows.length;
+}
+
+async function eraseSelectedCalls(q: OrgQuery, options: { dir: string; phoneE164: string | null; now: Date; ids: string[]; wholeCaller: boolean }): Promise<ErasureCounts> {
+  const { dir, phoneE164, now, ids, wholeCaller } = options;
+  // O expurgo por idade alcança somente relações com estas chamadas. Um telefone igual numa nota
+  // ou pendência recente não é motivo para apagá-la. O pedido do titular mantém o alcance anterior.
+  const followUpsWhere = `((caller_e164 = $1 and ${wholeCaller}) or call_id = any($2::uuid[]))`;
+  const notesWhere = followUpsWhere;
+  const notificationsWhere = `(call_id = any($2::uuid[]) or follow_up_id in (select id from follow_ups where ${followUpsWhere}))`;
+  const marker = wholeCaller ? ERASED_TEXT : PURGED_SUMMARY_TEXT;
   // Trava as chamadas antes de qualquer escrita: quem grava texto depois do fim (resumo, desfecho,
   // aviso) trava a mesma linha (`lockCall`, ou um `update ... and erased_at is null`) e espera.
   await q.exec("select 1 from calls where id = any($1::uuid[]) for update", [ids]);
@@ -186,24 +208,24 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
   const events = new Set<string>();
   for (const rule of EVENT_RULES) {
     const rows = await q.many<{ id: string }>(
-      `update call_events set payload = ${rule.set} where call_id = any($1::uuid[]) and ${rule.where} returning id`,
+      `update call_events set payload = ${!wholeCaller && rule.where.startsWith("kind in ('transcript_") ? `'${JSON.stringify(PURGED_TRANSCRIPT)}'::jsonb` : rule.set} where call_id = any($1::uuid[]) and ${rule.where} returning id`,
       paramsOf(rule.where, ids, phoneE164),
     );
     for (const row of rows) events.add(String(row.id));
   }
 
   // Os avisos antes das pendências: o filtro dos avisos acha as pendências pelo telefone, que sai delas a seguir.
-  const notifications = await q.exec(`update notifications set body = $3 where ${NOTIFICATIONS_WHERE}`, [phoneE164, ids, ERASED_TEXT]);
-  const followUps = await q.exec(`update follow_ups set title = $3, details = '', closing_note = null, caller_e164 = null where ${FOLLOW_UPS_WHERE}`, [
+  const notifications = await q.exec(`update notifications set body = $3${wholeCaller ? "" : ", target = null, error = null"} where ${notificationsWhere}`, [phoneE164, ids, marker]);
+  const followUps = await q.exec(`update follow_ups set title = $3, details = '', closing_note = null, caller_e164 = null where ${followUpsWhere}`, [
     phoneE164,
     ids,
-    ERASED_TEXT,
+    marker,
   ]);
   // A tarefa de lembrete de antes da atualização leva o título e os detalhes da pendência no payload.
-  await q.exec(`update tasks set payload = payload || jsonb_build_object('title', $2::text, 'details', '') where call_id = any($1::uuid[]) and payload ? 'title'`, [ids, ERASED_TEXT]);
+  await q.exec(`update tasks set payload = payload || jsonb_build_object('title', $2::text, 'details', '') where call_id = any($1::uuid[]) and payload ? 'title'`, [ids, marker]);
   // A nota é o que a pessoa disse: sai inteira, e não trocada por marcador (como no prazo da memória).
-  const notes = await q.exec(`delete from caller_notes where ${NOTES_WHERE}`, [phoneE164, ids]);
-  const approvals = await q.exec(`update approvals set question = $2, context = ${ERASED} where call_id = any($1::uuid[])`, [ids, ERASED_TEXT]);
+  const notes = await q.exec(`delete from caller_notes where ${notesWhere}`, [phoneE164, ids]);
+  const approvals = await q.exec(`update approvals set question = $2, context = ${ERASED} where call_id = any($1::uuid[])`, [ids, marker]);
 
   const calls = await q.exec(
     `update calls set
@@ -218,7 +240,7 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
        to_e164 = case when to_e164 = $1 then null else to_e164 end,
        erased_at = $3
      where id = any($4::uuid[]) and erased_at is null`,
-    [phoneE164, ERASED_TEXT, now, ids],
+    [phoneE164, marker, now, ids],
   );
 
   const queued = await q.one("select 1 from tasks where kind = $1 and status = 'queued'", [ERASE_RECORDINGS_TASK]);
@@ -239,8 +261,7 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
  * `.wav` nunca aparece. Se a troca já aconteceu, o `.wav` está lá e sai em seguida. Nas duas ordens
  * possíveis o arquivo sai nesta passagem, sem mexer no fim da chamada.
  *
- * ponytail: passa por todas as chamadas com `erased_at` a cada execução; são só as apagadas a pedido,
- * poucas. Se crescerem, uma coluna `recording_erased_at` limita a varredura às pendentes.
+ * ponytail: passa por todas as chamadas com `erased_at` a cada execução; são as apagadas por privacidade. Se crescerem, uma coluna `recording_erased_at` limita a varredura às pendentes.
  */
 export async function removeErasedRecordings(db: Db, options: { dir: string; organizationId: string; now: Date; removeArchive?: (organizationId: string, callId: string) => Promise<void> }): Promise<{ removed: number; left: number; errors: string[] }> {
   const { dir, organizationId, now } = options;

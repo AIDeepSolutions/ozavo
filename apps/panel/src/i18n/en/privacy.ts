@@ -1,6 +1,20 @@
 import type { PrivacyDictionary } from "../pt-BR/privacy";
 
 const privacy: PrivacyDictionary = {
+  legalTitle: "Legal basis declared by the company",
+  legalLead: "Record the legal basis declared by the data controller for processing (article 7 of the LGPD). Ozavo stores the declaration and does not assess its suitability. The company is responsible for choosing the basis and informing people.",
+  legalField: "Legal basis declaration",
+  legalHint: "Up to 500 characters. Do not include names, documents or other personal data. Empty means the company has not declared a basis yet.",
+  legalSave: "Save declaration",
+  personalTitle: "Personal data retention for calls",
+  personalLead: "Additional control for ended calls: removes the caller phone, call request context, text, tool arguments and responses, and data in follow-ups, notifications, approvals and notes linked to those calls. Audio is also removed, even if its own retention is longer. Time, duration, cost and service indicators remain. Recent calls from the same phone remain.",
+  personalDisabled: "Default: this additional purge is off. Audio, transcript and memory retention periods still apply.",
+  personalCurrent: "This company purges data from calls that ended more than {days} days ago.",
+  personalHint: "From 30 to 3650 days after the call ends. Empty turns this additional purge off.",
+  personalConfirm: "Erase data and audio from calls that ended more than {days} days ago?",
+  personalConfirmBody: "The purge starts shortly and repeats daily. Text in follow-ups linked to expired calls is also erased, even if open. It does not reach the do-not-call list, audit records, external systems or existing backups. Removed data cannot be recovered.",
+  personalConfirmYes: "Erase and keep for {days} days",
+  personalCancel: "Cancel",
   recordingTitle: "Call recording",
   recordingLead:
     "Records the audio of each call in this organization to a file you can play on the call page: the caller on one channel, the agent on the other. It comes turned off. It applies from the next call on.",
@@ -16,7 +30,7 @@ const privacy: PrivacyDictionary = {
   retentionLead:
     "The transcript of each call, what the caller and the agent said, stays in the database until it falls outside the retention period. After that, the text is replaced by a marker and audio follows its own retention period; the call, its time and the rest of the timeline remain. The call summary is written from the speech and goes with it, and the screen says it went. Follow-ups closed longer ago than the period, counted from when they were closed, are deleted too; an open follow-up stays until someone closes it. Agent notes of the same age are deleted too.",
   retentionDays: "Keep for (days)",
-  retentionHint: "Empty keeps it forever. The shortest period is {min} days.",
+  retentionHint: "Default: no automatic transcript purge. Empty keeps this default. The shortest period is {min} days.",
   currentForever: "This organization currently keeps transcripts forever.",
   currentDays: "This organization currently keeps transcripts for {days} days.",
   irreversible:
@@ -72,6 +86,9 @@ const privacy: PrivacyDictionary = {
   historyLead: "Who changed the period or the recording, what was removed by it, who exported the data of which phone, who erased data at a caller's request, and what happened to the recording links for callers. The 50 most recent.",
   historyEmpty: "Nothing recorded yet.",
   history: {
+    legal_basis_declared: "{who} updated the legal basis declaration.",
+    personal_data_purged: "Personal data purged from {count} calls that ended more than {days} days ago.",
+    personal_data_retention_changed: "{who} changed personal data retention from {from} to {to}.",
     recording_retention_changed: "{who} changed audio retention from {from} to {to}.",
     recordings_purged: "Recordings older than {days} days deleted: {count}.",
     remote_recordings_orphans_purged: "Remote recording copies with no call in force deleted (expired, of a call erased on request, or with no record and older than {days} days): {count}.",
@@ -80,7 +97,7 @@ const privacy: PrivacyDictionary = {
     caller_data_exported: "{who} exported the data of {phone}. Calls: {calls}. Events: {events}.",
     call_recording_changed: "{who} turned call recording {state}.",
     caller_data_erased: "{who} erased, at the caller's request, the data of the phone ending in {suffix}. Calls: {calls}. Recordings: {recordings}.",
-    caller_recordings_erased: "Call recordings erased at the caller's request: {removed}.",
+    caller_recordings_erased: "Call recordings removed for privacy: {removed}.",
     share_created: "{who} created a link for the caller to download the recording of a call. Valid until {until}, with {uses} downloads.",
     share_downloaded: "The recording of a call was downloaded through the caller's link. Download {use} of {uses}.",
     share_revoked: "{who} revoked the recording links of a call. Links revoked: {count}.",

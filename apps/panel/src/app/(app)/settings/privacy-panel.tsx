@@ -1,4 +1,5 @@
 "use client";
+import { LgpdPolicyPanel } from "./lgpd-policy-panel";
 import { RecordingRetentionPanel } from "./recording-retention-panel";
 
 import { useEffect, useState } from "react";
@@ -25,6 +26,8 @@ interface Entry {
   payload: Record<string, unknown>;
 }
 interface Privacy {
+  legalBasis: string;
+  personalDataRetentionDays: number | null;
   retentionDays: number | null;
   recording: boolean;
   minDays: number;
@@ -85,6 +88,12 @@ function describe(entry: Entry, t: PrivacyDictionary, locale: Locale): string {
   const span = (value: unknown): string => (typeof value === "number" ? fill(t.days, { n: value }) : t.forever);
   const who = entry.actorName ?? t.removedPerson;
   switch (entry.kind) {
+    case "legal_basis_declared":
+      return fill(t.history.legal_basis_declared, { who });
+    case "personal_data_retention_changed":
+      return fill(t.history.personal_data_retention_changed, { who, from: span(p.from), to: span(p.to) });
+    case "personal_data_purged":
+      return fill(t.history.personal_data_purged, { count: numberOf(p.calls), days: numberOf(p.retentionDays) });
     case "recording_retention_changed":
       return fill(t.history.recording_retention_changed, { who, from: span(p.from), to: span(p.to) });
     case "recordings_purged":
@@ -211,6 +220,7 @@ export function PrivacyPanel() {
       </Panel>
 
       <RecordingRetentionPanel onChanged={state.reload} />
+      <LgpdPolicyPanel declaration={state.data.legalBasis} days={state.data.personalDataRetentionDays} onChanged={state.reload} />
       <Panel title={t.retentionTitle} description={t.retentionLead}>
         <form
           className="grid max-w-xl gap-4"

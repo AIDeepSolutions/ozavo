@@ -198,53 +198,58 @@ O que reduz esse padrão, além dos controles do sistema:
 A transcrição da conversa é dado pessoal. Quanto tempo ela fica é decisão de quem responde pelos
 dados, e a LGPD não fixa um número. O Ozavo dá o controle; o prazo é seu.
 
-**O prazo de guarda** fica em Configurações, em "Prazo de guarda das conversas", e vale por
-organização. Só dono ou administrador muda.
+Os controles ficam em **Configurações → Privacidade**, por empresa, somente para dono e
+administrador. Os padrões abaixo são escolhas do produto, não uma recomendação jurídica.
 
-- **Vazio guarda para sempre.** É assim que toda instalação começa, e é como era antes de o prazo
-  existir.
-- **Preenchido, é um número de dias**, de 30 a 3650. O piso de 30 dias protege a conversa recente.
-- Depois do prazo, o texto de cada fala é trocado por um marcador. A chamada, o horário e o resto da
-  linha do tempo continuam, e a linha do tempo diz que ali houve uma fala apagada.
-- **O resumo da chamada sai junto.** Ele é escrito a partir da conversa e guarda frases de quem
-  ligou; vencido o prazo da transcrição da mesma chamada, o texto dele vira um marcador, e a tela
-  da chamada diz que o resumo saiu com o prazo.
-- A troca roda logo que o prazo é gravado e, daí em diante, uma vez por dia.
-- **A gravação do áudio sai junto.** Quando a gravação está ligada, o arquivo de cada chamada
-  mais antiga que o prazo é apagado na mesma passagem, e o registro conta quantos saíram.
-- **O que sai não volta**, nem pelo painel nem pelo servidor. A tela pede confirmação antes de
-  gravar um prazo que apaga.
+| Controle | Padrão explícito | Opções |
+|---|---|---|
+| Áudio | 90 dias, com expurgo diário | 90 a 3650 dias |
+| Transcrição e derivados | Sem expurgo automático | 30 a 3650 dias ou sem prazo (vazio) |
+| Notas pessoais do agente | 90 dias | 30 a 365 dias, limitados também pelo prazo da transcrição |
+| Dados pessoais adicionais das chamadas | Expurgo adicional desligado | 30 a 3650 dias ou desligado (vazio) |
 
-**A gravação** fica em "Gravação das chamadas", na mesma tela, por organização, só por dono ou
-administrador, e vem desligada. Ligar vale a partir da próxima chamada. Desligar não apaga as
-gravações já feitas: elas seguem o prazo de guarda acima, e sem prazo ficam para sempre. Cada
-minuto de chamada ocupa cerca de 1,9 MB no disco; é a conta do formato (dois canais, 8 kHz, 16
-bits), e não uma medição. Sem prazo, o disco cresce sem limite, e a tela avisa. Com menos de 1 GiB
-livre, a chamada segue sem gravar, e a linha do tempo dela diz isso.
+**A transcrição** vencida vira um marcador, junto com resumo, evidências e textos da análise;
+ficam os fatos e indicadores do serviço. Pendências fechadas há mais tempo que esse prazo saem,
+contando do fecho; as abertas ficam. Notas antigas também saem, pelo menor dos prazos de notas e
+transcrição. Os argumentos de ferramentas e o telefone não saem só com o prazo da transcrição.
+A primeira passagem ocorre ao configurar e depois diariamente. Reduzir ou ativar prazo que apaga
+pede confirmação na tela. O padrão sem prazo preserva o comportamento das instalações existentes.
 
-**A caixa postal** grava o recado no mesmo lugar e do mesmo jeito, e só com a gravação ligada:
-com ela desligada, a caixa postal não atende. Antes de gravar, quem liga ouve um aviso já gravado
-de que a ligação será gravada, e nada do que a pessoa diz antes de o aviso terminar entra no
-arquivo. O recado é o arquivo da própria chamada: sai com o prazo e com o apagamento a pedido de
-quem ligou. O texto do aviso não muda pela tela; quem precisa de outro texto não liga a caixa
-postal. Ver a decisão [0018](../decisions/0018-caixa-postal.md).
+**O áudio** tem prazo independente de 90 dias por padrão, mesmo sem prazo da transcrição. Vem
+com gravação desligada; ligar só vale a partir da próxima chamada. Desligar não apaga arquivos
+anteriores: o prazo deles continua. Gravações novas são cifradas antes da primeira escrita;
+as legadas são convertidas progressivamente pela rotina. O volume local é a fonte de reprodução;
+quando configurada, a cópia MinIO/S3 recebe áudio cifrado. O expurgo remove ambas. Backups externos
+precisam seguir a política definida pelo operador. Um minuto do formato de dois canais, 8 kHz e
+16 bits ocupa cerca de 1,9 MB; com menos de 1 GiB livre, a chamada segue sem gravar e registra isso.
+A caixa postal também depende da gravação ligada e usa o arquivo da chamada e os mesmos prazos.
 
-**As gravações e os recados ficam sem cifra no disco do servidor**, no volume `recordings`. Quem
-tem acesso ao servidor, ao disco ou a uma cópia dele pode ouvi-los. A proteção é a do acesso à VPS.
+**O prazo dos dados pessoais das chamadas** é um controle adicional, desligado por padrão.
+Conta do fim da chamada e só alcança chamadas encerradas vencidas. Retira o telefone do
+interlocutor e o contexto enviado à chamada, os textos, os argumentos e respostas das ferramentas,
+os dados de aprovações, avisos, pendências e notas ligados a essas chamadas. **Também remove o
+áudio, mesmo que seu prazo próprio seja maior.** Pendências ligadas às chamadas vencidas perdem
+seus textos mesmo abertas. As chamadas recentes do mesmo telefone ficam, assim como notas e
+pendências sem vínculo com as chamadas vencidas. Horário, duração, custo e indicadores do serviço
+continuam. A marca do apagamento impede repor conteúdo por transcrição ou processamento posterior.
 
-Quatro lugares guardam dado tirado da conversa, e **o prazo alcança os três primeiros**:
+Esse expurgo não promete apagar todo dado pessoal da instalação: a **lista de não ligar**, os
+**registros de auditoria**, contas de usuários, configurações e documentos de conhecimento
+continuam com seus controles próprios. Dados já enviados a terceiros e **backups já feitos**
+não são alcançados. Uma restauração pode trazer dados antigos: mantenha também a retenção dos
+backups e confira a política antes de recolocar uma restauração em uso.
 
-- **a transcrição**, nos eventos da chamada: sai com o prazo;
-- **a gravação do áudio**, quando ligada: sai com o prazo;
-- **o resumo da chamada**, escrito a partir da conversa: sai com o prazo da transcrição da mesma
-  chamada, e o que fica no lugar é um marcador;
-- **os argumentos das ferramentas** que o agente usou, por exemplo o texto de uma mensagem enviada
-  por WhatsApp: ficam na linha do tempo.
+**A base legal declarada pela empresa** tem campo próprio na mesma tela: até 500 caracteres,
+vazio enquanto a empresa não declarar. Registre a base que o controlador declarou para o
+tratamento, referente ao art. 7º, sem incluir dados de pessoas nesse campo. O Ozavo só guarda a
+declaração; **não aprova nem valida juridicamente a escolha**. A empresa controladora continua
+responsável pela base e pelos avisos. A trilha registra quem atualizou, sem copiar a declaração
+para o histórico imutável.
 
-E **os backups** (`install/backup.sh` guarda os 14 mais recentes) levam o banco junto, até serem
-descartados. Apagar do banco não apaga dos backups que já existem. **Os backups de hoje não incluem
-as gravações**: o áudio fica só no volume `recordings` da VPS. Restaurar um backup em outro
-servidor traz as chamadas sem o áudio, e um disco perdido leva as gravações junto.
+**Biometria de voz é proibida**: o Ozavo não extrai impressão vocal nem identifica pessoas pela
+voz. A cerca em `fences/no-voice-biometrics.test.ts` reprova marcadores de código e dependências
+proibidos. Ela não substitui revisão humana. Transcrição, síntese de fala e busca por embeddings
+de texto da base de conhecimento não são identificação biométrica de locutor.
 
 **A entrega dos dados de uma pessoa** fica na mesma tela, em "Dados de uma pessoa que ligou". Informe
 o telefone e sai um arquivo com as chamadas desse número na sua organização, os eventos delas e a
@@ -275,7 +280,7 @@ links que ainda valem e revoga todos de uma chamada na hora. O link deixa de val
    log desse proxy, porque ele vai no caminho da URL. Se o seu proxy guarda log de pedidos, trate
    esse log como dado pessoal, ou deixe o caminho `/s/` de fora dele.
 
-**Tudo fica registrado** na mesma tela: quem mudou o prazo e de quanto para quanto, quem ligou ou
+**As mudanças de política, a declaração e os expurgos pessoais também ficam registrados** na mesma tela: quem mudou o prazo e de quanto para quanto, quem ligou ou
 desligou a gravação, quantas falas e gravações saíram pelo prazo, quem exportou os dados de qual telefone, quem criou ou revogou um link de gravação e cada download feito por ele, e quando. O registro de exportação
 guarda o telefone, e não sai com o prazo da transcrição: é ele que mostra, depois, que o pedido foi
 atendido.

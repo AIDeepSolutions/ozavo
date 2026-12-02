@@ -1,4 +1,18 @@
 const privacy = {
+  legalTitle: "Base legal declarada pela empresa",
+  legalLead: "Registre a base legal que a empresa controladora declarou para o tratamento (art. 7º da LGPD). O Ozavo guarda a declaração e não avalia se ela é adequada. A escolha da base e o aviso às pessoas são responsabilidade da empresa.",
+  legalField: "Declaração da base legal",
+  legalHint: "Até 500 caracteres. Não inclua nomes, documentos ou outros dados de pessoas. Vazio significa que a empresa ainda não declarou.",
+  legalSave: "Salvar declaração",
+  personalTitle: "Prazo dos dados pessoais das chamadas",
+  personalLead: "Controle adicional para as chamadas encerradas: remove o telefone de quem ligou, o contexto enviado à chamada, os textos, argumentos e respostas de ferramentas e os dados das pendências, avisos, aprovações e notas ligados a essas chamadas. O áudio também sai, mesmo se o prazo próprio dele for maior. Ficam horário, duração, custo e os indicadores do serviço. Chamadas recentes do mesmo telefone ficam.",
+  personalDisabled: "Padrão: este expurgo adicional vem desligado. Os prazos de áudio, transcrições e memória continuam valendo.",
+  personalCurrent: "Esta empresa expurga os dados das chamadas encerradas há mais de {days} dias.",
+  personalHint: "De 30 a 3650 dias, contados do fim da chamada. Vazio desliga este expurgo adicional.",
+  personalConfirm: "Apagar dados e áudio das chamadas encerradas há mais de {days} dias?",
+  personalConfirmBody: "O expurgo começa em instantes e se repete uma vez por dia. Também apaga os textos das pendências ligadas às chamadas vencidas, mesmo abertas. Não alcança a lista de não ligar, os registros de auditoria, sistemas externos nem backups já feitos. O que sai não volta.",
+  personalConfirmYes: "Apagar e manter o prazo de {days} dias",
+  personalCancel: "Cancelar",
   recordingTitle: "Gravação das chamadas",
   recordingLead:
     "Grava o áudio de cada ligação desta organização num arquivo, que se ouve na tela da chamada: quem ligou num canal, o agente no outro. Vem desligada. Vale a partir da próxima chamada.",
@@ -14,7 +28,7 @@ const privacy = {
   retentionLead:
     "A transcrição de cada ligação, o que quem ligou e o agente disseram, fica no banco até sair do prazo. Depois dele, o texto é trocado por um marcador e o áudio segue seu prazo próprio; a chamada, o horário e o resto da linha do tempo continuam. O resumo da chamada é escrito a partir das falas e sai junto, e a tela diz que ele saiu. As pendências fechadas há mais tempo que o prazo, contado do fecho, também saem; a pendência aberta fica até alguém fechar. As notas do agente da mesma idade também saem.",
   retentionDays: "Guardar por (dias)",
-  retentionHint: "Vazio guarda para sempre. O menor prazo é de {min} dias.",
+  retentionHint: "Padrão: sem expurgo automático da transcrição. Vazio mantém esse padrão. O menor prazo é de {min} dias.",
   currentForever: "Hoje esta organização guarda a transcrição para sempre.",
   currentDays: "Hoje esta organização guarda a transcrição por {days} dias.",
   irreversible:
@@ -70,6 +84,9 @@ const privacy = {
   historyLead: "Quem mudou o prazo ou a gravação, o que saiu pelo prazo, quem exportou os dados de qual telefone, quem apagou dados a pedido de quem ligou e o que aconteceu com os links de gravação para quem ligou. Os 50 mais recentes.",
   historyEmpty: "Nada registrado ainda.",
   history: {
+    legal_basis_declared: "{who} atualizou a declaração da base legal.",
+    personal_data_purged: "Dados pessoais expurgados de {count} chamadas encerradas há mais de {days} dias.",
+    personal_data_retention_changed: "{who} mudou o prazo dos dados pessoais de {from} para {to}.",
     recording_retention_changed: "{who} mudou o prazo do áudio de {from} para {to}.",
     recordings_purged: "Gravações com mais de {days} dias apagadas: {count}.",
     remote_recordings_orphans_purged: "Cópias remotas de gravação sem ligação em vigor apagadas (vencidas, de ligação apagada a pedido ou sem registro com mais de {days} dias): {count}.",
@@ -78,7 +95,7 @@ const privacy = {
     caller_data_exported: "{who} exportou os dados de {phone}. Chamadas: {calls}. Eventos: {events}.",
     call_recording_changed: "{who} deixou a gravação das chamadas {state}.",
     caller_data_erased: "{who} apagou, a pedido de quem ligou, os dados do telefone terminado em {suffix}. Chamadas: {calls}. Gravações: {recordings}.",
-    caller_recordings_erased: "Gravações de chamadas apagadas a pedido de quem ligou: {removed}.",
+    caller_recordings_erased: "Gravações removidas por privacidade: {removed}.",
     share_created: "{who} criou um link para quem ligou baixar a gravação de uma chamada. Vale até {until}, com {uses} downloads.",
     share_downloaded: "A gravação de uma chamada foi baixada pelo link de quem ligou. Download {use} de {uses}.",
     share_revoked: "{who} revogou os links da gravação de uma chamada. Links revogados: {count}.",

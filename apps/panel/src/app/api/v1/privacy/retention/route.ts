@@ -1,4 +1,4 @@
-import { PURGE_TRANSCRIPTS_TASK, TRANSCRIPT_RETENTION_SETTING, enqueueTask, recordOrgEvent, transcriptRetentionOf, transcriptRetentionSchema } from "@ozavo/core";
+import { PURGE_TRANSCRIPTS_TASK, TRANSCRIPT_RETENTION_SETTING, schedulePrivacyPurge, recordOrgEvent, transcriptRetentionOf, transcriptRetentionSchema } from "@ozavo/core";
 import { z } from "zod";
 import { handle } from "../../../../../server/context";
 
@@ -23,6 +23,6 @@ export const PUT = handle({ body, configure: true }, async ({ q, body, session, 
       [q.organizationId, TRANSCRIPT_RETENTION_SETTING, JSON.stringify(body.days), now],
     );
   await recordOrgEvent(q, "transcript_retention_changed", { from: previous, to: body.days }, now, session.userId);
-  if (body.days !== null) await enqueueTask(q, { kind: PURGE_TRANSCRIPTS_TASK, payload: {}, runAt: now });
+  if (body.days !== null) await schedulePrivacyPurge(q, PURGE_TRANSCRIPTS_TASK, now, true);
   return { days: body.days };
 });
