@@ -75,6 +75,7 @@ export default function PlatformSimulatorPage() {
   const [wrong, setWrong] = useState<Set<FieldKey>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [internalMode, setInternalMode] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
   const brl = (cents: number | null): string => (cents === null ? t.notInformed : formatBrl(cents, locale));
@@ -85,6 +86,7 @@ export default function PlatformSimulatorPage() {
     const parsed = parse(draft);
     setWrong(parsed.wrong);
     if (parsed.wrong.size > 0) return;
+    setInternalMode(false);
     setBusy(true);
     setError("");
     void api<Result>("/platform/simulator", { method: "POST", body: parsed.body })
@@ -128,7 +130,7 @@ export default function PlatformSimulatorPage() {
           <Panel title={t.resultTitle} description={fill(t.minutes, { n: number(sim.minutesPerMonth), calls: number(sim.answeredCalls) })} tone="accent">
             {sim.recommended === null ? <Notice tone="warn">{t.noPlan}</Notice> : null}
             <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label={t.recommended} value={sim.recommended === null ? t.notInformed : t.plans[sim.recommended]} />
+              <Stat label={t.recommended} value={sim.recommended === null ? t.customPlan : t.plans[sim.recommended]} />
               <Stat label={t.monthly} value={brl(sim.customer.monthlyCents)} hint={chosen ? fill(t.included, { n: number(chosen.includedMinutes) }) : undefined} />
               <Stat label={t.setup} value={brl(sim.customer.setupFeeCents)} />
               <Stat label={t.firstYear} value={brl(sim.customer.firstYearCents)} />
@@ -192,26 +194,31 @@ export default function PlatformSimulatorPage() {
           </Panel>
 
           {result.internal ? (
-            <details className="rounded-md border border-line bg-sunken p-4">
-              <summary className="cursor-pointer font-bold">{t.internalTitle}</summary>
-              <p className="mt-2 text-[0.87rem] text-muted">{t.internalLead}</p>
-              <p className="mt-2 text-[0.87rem]">
-                {result.internal.cost.month === null
-                  ? t.internalProvisional
-                  : fill(t.internalDerivation, { month: result.internal.cost.month.slice(0, 7), minutes: number(result.internal.cost.consumedMinutes) })}
-              </p>
-              {result.internal.cost.provisional && result.internal.cost.month !== null ? <p className="mt-1 text-[0.87rem] text-muted">{t.internalOpenMonth}</p> : null}
-              {result.internal.cost.missing.length > 0 ? (
-                <div className="mt-2">
-                  <Notice tone="warn">{fill(t.internalMissing, { parts: result.internal.cost.missing.map((gap) => t.gaps[gap]).join(", ") })}</Notice>
+            <div className="rounded-md border border-line bg-sunken p-4">
+              <Button type="button" aria-expanded={internalMode} aria-controls="simulator-internal" onClick={() => setInternalMode(!internalMode)}>{t.internalMode}</Button>
+              {internalMode ? (
+                <div id="simulator-internal">
+                  <h2 className="mt-3 font-bold">{t.internalTitle}</h2>
+                  <p className="mt-2 text-[0.87rem] text-muted">{t.internalLead}</p>
+                  <p className="mt-2 text-[0.87rem]">
+                    {result.internal.cost.month === null
+                      ? t.internalProvisional
+                      : fill(t.internalDerivation, { month: result.internal.cost.month.slice(0, 7), minutes: number(result.internal.cost.consumedMinutes) })}
+                  </p>
+                  {result.internal.cost.provisional && result.internal.cost.month !== null ? <p className="mt-1 text-[0.87rem] text-muted">{t.internalOpenMonth}</p> : null}
+                  {result.internal.cost.missing.length > 0 ? (
+                    <div className="mt-2">
+                      <Notice tone="warn">{fill(t.internalMissing, { parts: result.internal.cost.missing.map((gap) => t.gaps[gap]).join(", ") })}</Notice>
+                    </div>
+                  ) : null}
+                  <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <Stat label={t.internalCostPerMinute} value={brl(result.internal.cost.centsPerMinute)} />
+                    <Stat label={t.internalCost} value={brl(result.internal.costCents)} />
+                    <Stat label={t.internalMargin} value={brl(result.internal.marginCents)} hint={result.internal.marginPercent === null ? undefined : `${number(result.internal.marginPercent)}%`} />
+                  </dl>
                 </div>
               ) : null}
-              <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                <Stat label={t.internalCostPerMinute} value={brl(result.internal.cost.centsPerMinute)} />
-                <Stat label={t.internalCost} value={brl(result.internal.costCents)} />
-                <Stat label={t.internalMargin} value={brl(result.internal.marginCents)} hint={result.internal.marginPercent === null ? undefined : `${number(result.internal.marginPercent)}%`} />
-              </dl>
-            </details>
+            </div>
           ) : null}
         </>
       ) : null}
