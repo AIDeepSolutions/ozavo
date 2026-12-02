@@ -17,7 +17,12 @@ import type { Clock, OrgQuery } from "./types";
  * `overage_charges` de forma idempotente e isolada por organização (RLS).
  */
 
+/** Teto de amount_cents (Postgres integer), validado antes do gateway. */
+export const MAX_OVERAGE_AMOUNT_CENTS = 2_147_483_647;
+
 export const OVERAGE_PRICE_NOT_INFORMED_LABEL = "não informado" as const;
+
+const calendarDaySchema = z.iso.date();
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -39,7 +44,7 @@ export interface OverageChargeCalculationInput {
   today: string;
 }
 
-export type OverageCalculationStatus = "billable" | "no_overage" | "price_not_informed" | "not_billable" | "cycle_open";
+export type OverageCalculationStatus = "billable" | "no_overage" | "price_not_informed" | "not_billable" | "cycle_open" | "invalid_input" | "amount_out_of_range";
 
 export interface OverageChargeCalculation {
   status: OverageCalculationStatus;
@@ -108,6 +113,8 @@ export interface OverageChargeRecord {
 
 export type BillOverageResult =
   | { outcome: "no_plan" }
+  | { outcome: "invalid_period"; period: BillingCycle; reason: "invalid_dates" | "non_canonical_cycle" }
+  | { outcome: "invalid_input" | "amount_out_of_range"; period: BillingCycle; calculation: OverageChargeCalculation }
   | { outcome: "not_billable"; reason: OverageRule }
   | { outcome: "cycle_open"; period: BillingCycle | null }
   | { outcome: "no_overage"; period: BillingCycle; calculation: OverageChargeCalculation }
@@ -122,10 +129,14 @@ const overageChargeRequestSchema = z.object({
   idempotencyKey: z.string().min(1).max(200),
   overageMinutes: z.number().int().positive(),
   priceCentsPerMinute: z.number().int().positive(),
-  amountCents: z.number().int().positive(),
+  amountCents: z.number().int().positive().max(MAX_OVERAGE_AMOUNT_CENTS),
   dueDate: z.string().regex(DAY, "use YYYY-MM-DD"),
   description: z.string().min(1).max(500),
 });
+
+function validCycle(period: BillingCycle): boolean {
+  return calendarDaySchema.safeParse(period.start).success && calendarDaySchema.safeParse(period.end).success && period.start < period.end;
+}
 
 function shiftDays(day: string, delta: number): string {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
@@ -141,7 +152,7 @@ function shiftDays(day: string, delta: number): string {
  * Devolve `null` enquanto o primeiro ciclo ainda estiver aberto.
  */
 export function closedBillingPeriod(cycleStartedOn: string, today: string): BillingCycle | null {
-  if (today <= cycleStartedOn) return null;
+  if (!calendarDaySchema.safeParse(cycleStartedOn).success || !calendarDaySchema.safeParse(today).success || today <= cycleStartedOn) return null;
   const current = billingPeriod(cycleStartedOn, today);
   if (current.start <= cycleStartedOn) return null;
   const previous = billingPeriod(cycleStartedOn, shiftDays(current.start, -1));
@@ -153,13 +164,24 @@ export function closedBillingPeriod(cycleStartedOn: string, today: string): Bill
  * Cálculo puro do excedente de um ciclo por organização.
  * - Só cobra quando `overageRule === "bill_overage"` e o ciclo está fechado (`today >= period.end`).
  * - Minutos excedentes são tarifados por minuto começado (`Math.ceil(overageSeconds / 60)`), igual ao FinOps.
- * - Arredondamento em centavos inteiros (`Math.round`).
+ * - Preço em centavos inteiros; fracionário é inválido e tratado como não informado.
+ * - Entradas inválidas e total acima do integer do Postgres não geram cobrança.
  * - Sem excedente = nada a cobrar (`status: "no_overage"`, `amountCents: 0`).
  * - Sem preço informado (`null`, `undefined` ou `<= 0`) = `"não informado"`, nunca zero.
  */
 export function computeOverageCharge(input: OverageChargeCalculationInput): OverageChargeCalculation {
-  const includedSeconds = Math.max(0, Math.round(input.includedMinutes * 60));
-  const consumedSeconds = Math.max(0, Math.round(input.consumedSeconds));
+  const empty = (status: OverageCalculationStatus): OverageChargeCalculation => ({
+    status, overageSeconds: 0, overageMinutes: 0, priceCentsPerMinute: null, priceLabel: null, amountCents: null,
+  });
+  if (!validCycle(input.period) || !calendarDaySchema.safeParse(input.today).success ||
+      !Number.isFinite(input.includedMinutes) || input.includedMinutes < 0 ||
+      !Number.isFinite(input.consumedSeconds) || input.consumedSeconds < 0 ||
+      !Number.isSafeInteger(Math.round(input.includedMinutes * 60)) ||
+      !Number.isSafeInteger(Math.round(input.consumedSeconds))) {
+    return empty("invalid_input");
+  }
+  const includedSeconds = Math.round(input.includedMinutes * 60);
+  const consumedSeconds = Math.round(input.consumedSeconds);
   const overageSeconds = Math.max(0, consumedSeconds - includedSeconds);
   const overageMinutes = overageSeconds > 0 ? Math.ceil(overageSeconds / 60) : 0;
 
@@ -186,7 +208,7 @@ export function computeOverageCharge(input: OverageChargeCalculationInput): Over
   }
 
   if (overageMinutes <= 0) {
-    const hasPrice = typeof input.overagePriceCentsPerMinute === "number" && Number.isFinite(input.overagePriceCentsPerMinute) && input.overagePriceCentsPerMinute > 0;
+    const hasPrice = typeof input.overagePriceCentsPerMinute === "number" && Number.isSafeInteger(input.overagePriceCentsPerMinute) && input.overagePriceCentsPerMinute > 0;
     return {
       status: "no_overage",
       overageSeconds: 0,
@@ -198,7 +220,7 @@ export function computeOverageCharge(input: OverageChargeCalculationInput): Over
   }
 
   const rawPrice = input.overagePriceCentsPerMinute;
-  if (typeof rawPrice !== "number" || !Number.isFinite(rawPrice) || rawPrice <= 0) {
+  if (typeof rawPrice !== "number" || !Number.isSafeInteger(rawPrice) || rawPrice <= 0) {
     return {
       status: "price_not_informed",
       overageSeconds,
@@ -209,7 +231,10 @@ export function computeOverageCharge(input: OverageChargeCalculationInput): Over
     };
   }
 
-  const amountCents = Math.round(overageMinutes * rawPrice);
+  const amountCents = overageMinutes * rawPrice;
+  if (!Number.isSafeInteger(amountCents) || amountCents > MAX_OVERAGE_AMOUNT_CENTS) {
+    return { status: "amount_out_of_range", overageSeconds, overageMinutes, priceCentsPerMinute: rawPrice, priceLabel: null, amountCents: null };
+  }
   return {
     status: "billable",
     overageSeconds,
@@ -346,7 +371,8 @@ export function listOverageCharges(q: OrgQuery): Promise<OverageChargeRecord[]> 
  * Apura e gera a cobrança de excedente de um ciclo fechado da organização.
  * - Roda estritamente dentro de `withOrg` (isolamento por RLS).
  * - Só cobra quando a regra é `bill_overage`.
- * - Idempotente por `(organization_id, period_start, period_end)` com trava transacional + índice único.
+ * - Só aceita ciclos mensais canônicos da assinatura atual, inclusive backfill.
+ * - Uma linha por organização/ciclo validado, com trava transacional + índice único.
  * - Sem excedente ou sem preço informado, não cria cobrança.
  */
 export async function billClosedCycleOverage(
@@ -365,9 +391,15 @@ export async function billClosedCycleOverage(
 
   const { day, zone } = await localDay(q, now);
   const period = options.period ?? closedBillingPeriod(subscription.cycleStartedOn, day);
-  if (!period || day < period.end) {
-    return { outcome: "cycle_open", period };
+  if (!period) return { outcome: "cycle_open", period: null };
+  if (!validCycle(period)) {
+    return { outcome: "invalid_period", period, reason: "invalid_dates" };
   }
+  const canonical = billingPeriod(subscription.cycleStartedOn, period.start);
+  if (period.start < subscription.cycleStartedOn || period.start !== canonical.start || period.end !== canonical.end) {
+    return { outcome: "invalid_period", period, reason: "non_canonical_cycle" };
+  }
+  if (day < period.end) return { outcome: "cycle_open", period };
 
   const idempotencyKey = overageIdempotencyKey(q.organizationId, period);
   await q.one("select pg_advisory_xact_lock(hashtextextended($1, 0))", [idempotencyKey]);
@@ -399,6 +431,9 @@ export async function billClosedCycleOverage(
     today: day,
   });
 
+  if (calculation.status === "invalid_input" || calculation.status === "amount_out_of_range") {
+    return { outcome: calculation.status, period, calculation };
+  }
   if (calculation.status === "no_overage") {
     return { outcome: "no_overage", period, calculation };
   }

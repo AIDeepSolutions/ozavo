@@ -43,18 +43,54 @@ describe("MT-09 cálculo puro de excedente", () => {
     });
   });
 
-  it("arredonda para centavos inteiros quando preço por minuto tem fração", () => {
+  it("recusa preço fracionário como não informado", () => {
     const result = computeOverageCharge({
       overageRule: "bill_overage",
       includedMinutes: 100,
       consumedSeconds: 103 * 60, // 3 min excedentes
-      overagePriceCentsPerMinute: 33.4, // 100.2 -> 100 centavos
+      overagePriceCentsPerMinute: 33.4, // preço fracionário não é aceito pelo plano nem pelo cálculo puro
       period: { start: "2026-11-01", end: "2026-12-01" },
       today: "2026-12-02",
     });
 
-    expect(result.status).toBe("billable");
-    expect(result.amountCents).toBe(100);
+    expect(result.status).toBe("price_not_informed");
+    expect(result.amountCents).toBeNull();
+  });
+
+  // Regressões das sondas NUMERIC_PROBE de Rosa (t608/attacks.ts).
+  const numericBase = {
+    overageRule: "bill_overage" as const, includedMinutes: 300, consumedSeconds: 18061,
+    overagePriceCentsPerMinute: 150, period: { start: "2030-05-01", end: "2030-06-01" }, today: "2030-06-02",
+  };
+  it.each([NaN, Infinity, -Infinity, -1, Number.MAX_VALUE])("recusa consumo inválido %s", (value) => {
+    expect(computeOverageCharge({ ...numericBase, consumedSeconds: value }).status).toBe("invalid_input");
+  });
+  it.each([NaN, Infinity, -Infinity, -300, Number.MAX_VALUE])("recusa franquia inválida %s", (value) => {
+    expect(computeOverageCharge({ ...numericBase, includedMinutes: value }).status).toBe("invalid_input");
+  });
+  it.each([NaN, Infinity, -Infinity, -1, 0, 0.1, 0.5, 33.4])("recusa preço inválido %s", (value) => {
+    expect(computeOverageCharge({ ...numericBase, overagePriceCentsPerMinute: value })).toMatchObject({
+      status: "price_not_informed", amountCents: null, priceLabel: "não informado",
+    });
+  });
+  it.each([
+    { start: "2030-06-01", end: "2030-05-01" },
+    { start: "2030-05-01", end: "2030-05-01" },
+    { start: "2030-02-30", end: "2030-06-01" },
+    { start: "bad", end: "2030-06-01" },
+  ])("recusa período inválido %j", (period) => {
+    expect(computeOverageCharge({ ...numericBase, period }).status).toBe("invalid_input");
+  });
+  it("recusa today inválido e produto fora da faixa antes de qualquer cobrança", () => {
+    expect(computeOverageCharge({ ...numericBase, today: "2030-02-30" }).status).toBe("invalid_input");
+    for (const price of [100000, Number.MAX_SAFE_INTEGER]) {
+      expect(computeOverageCharge({ ...numericBase, consumedSeconds: 22300 * 60, overagePriceCentsPerMinute: price }))
+        .toMatchObject({ status: "amount_out_of_range", amountCents: null });
+    }
+    expect(computeOverageCharge({ ...numericBase, includedMinutes: 0, consumedSeconds: 1, overagePriceCentsPerMinute: 2147483647 }))
+      .toMatchObject({ status: "billable", amountCents: 2147483647 });
+    expect(computeOverageCharge({ ...numericBase, includedMinutes: 0, consumedSeconds: 1, overagePriceCentsPerMinute: 2147483648 }).status)
+      .toBe("amount_out_of_range");
   });
 
   it("não cobra quando não há excedente", () => {

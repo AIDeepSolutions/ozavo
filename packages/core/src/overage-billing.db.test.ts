@@ -105,6 +105,84 @@ describe("MT-09 cobrança de excedente com Asaas falso (db)", () => {
     }
   });
 
+  // Reproduções de PERIOD_PROBE (attacks.ts) e overflow (extra.ts), revisão t608.
+  async function seededOrg(price = 150, anchor = "2030-05-01"): Promise<string> {
+    const org = await createOrganization(app, "mt09 regressão t608");
+    await withOrg(app, org, (q) => setPlanSubscription(q, {
+      plan: "starter", overageRule: "bill_overage", overagePriceCentsPerMinute: price, cycleStartedOn: anchor,
+    }, utc(2030, 5, 1), "2030-05-01"));
+    return org;
+  }
+
+  it("recusa períodos arbitrários antes do gateway e preserva uma cobrança por ciclo canônico", async () => {
+    const org = await seededOrg();
+    await answeredCall(org, utc(2030, 5, 10), 18121);
+    const gateway = createFakeAsaasOverageGateway();
+    const create = vi.spyOn(gateway, "createOverageCharge");
+    expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2)))).outcome).toBe("billed");
+    for (const [period, reason] of [
+      [{ start: "2030-05-02", end: "2030-06-01" }, "non_canonical_cycle"],
+      [{ start: "2030-05-01", end: "2030-06-02" }, "non_canonical_cycle"],
+      [{ start: "2030-04-01", end: "2030-05-01" }, "non_canonical_cycle"],
+      [{ start: "2030-02-30", end: "2030-06-01" }, "invalid_dates"],
+      [{ start: "2030-06-01", end: "2030-05-01" }, "invalid_dates"],
+      [{ start: "2030-05-01", end: "2030-05-01" }, "invalid_dates"],
+    ] as const) {
+      expect(await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2), { period })))
+        .toMatchObject({ outcome: "invalid_period", reason });
+    }
+    expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2), {
+      period: { start: "2030-06-01", end: "2030-07-01" },
+    }))).outcome).toBe("cycle_open");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(gateway.listCharges()).toHaveLength(1);
+    expect(await withOrg(app, org, listOverageCharges)).toHaveLength(1);
+  });
+
+  it("aceita backfill canônico com âncora dia 31 e fevereiro bissexto", async () => {
+    const org = await seededOrg(150, "2028-01-31");
+    await answeredCall(org, utc(2028, 2, 10), 18121);
+    await answeredCall(org, utc(2028, 3, 10), 18121);
+    const gateway = createFakeAsaasOverageGateway();
+    for (const period of [
+      { start: "2028-01-31", end: "2028-02-29" },
+      { start: "2028-02-29", end: "2028-03-31" },
+    ]) {
+      expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2), { period }))).outcome).toBe("billed");
+      expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2), { period }))).outcome).toBe("already_billed");
+    }
+    expect(gateway.listCharges()).toHaveLength(2);
+  });
+
+  it("recusa 22.300 min × 100.000 centavos antes do gateway, sem resíduo, e permite recuperação", async () => {
+    const org = await seededOrg(100000);
+    await answeredCall(org, utc(2030, 5, 2), 22300 * 60);
+    const gateway = createFakeAsaasOverageGateway();
+    const create = vi.spyOn(gateway, "createOverageCharge");
+    expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2)))).outcome).toBe("amount_out_of_range");
+    expect(create).not.toHaveBeenCalled();
+    expect(gateway.listCharges()).toHaveLength(0);
+    expect(await withOrg(app, org, listOverageCharges)).toHaveLength(0);
+    await withOrg(app, org, (q) => setPlanSubscription(q, {
+      plan: "starter", overageRule: "bill_overage", overagePriceCentsPerMinute: 100,
+    }, utc(2030, 6, 2), "2030-06-02"));
+    expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2)))).outcome).toBe("billed");
+    expect(gateway.listCharges()).toHaveLength(1);
+    expect(await withOrg(app, org, listOverageCharges)).toHaveLength(1);
+  });
+
+  it("mantém devida a cobrança de ciclo já fechado mesmo com empresa suspensa", async () => {
+    const org = await seededOrg();
+    await answeredCall(org, utc(2030, 5, 10), 18121);
+    await owner.pool.query(
+      "insert into tenant_profiles (organization_id, status, suspended_by_platform, created_at, updated_at) values ($1, 'suspended', true, $2, $2)",
+      [org, utc(2030, 6, 2)],
+    );
+    const gateway = createFakeAsaasOverageGateway();
+    expect((await withOrg(app, org, (q) => billClosedCycleOverage(q, gateway, utc(2030, 6, 2)))).outcome).toBe("billed");
+    expect(gateway.listCharges()).toHaveLength(1);
+  });
+
   it("isola cobranças entre 2 empresas (RLS) e não cobra empresa em pause_outbound ou sem preço", async () => {
     const orgA = await createOrganization(app, "mt09 empresa A");
     const orgB = await createOrganization(app, "mt09 empresa B");
