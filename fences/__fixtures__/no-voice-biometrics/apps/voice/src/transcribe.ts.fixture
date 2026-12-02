@@ -1,2 +1,5 @@
 export const transcribeAudio = () => "texto";
 export const synthesizeSpeech = () => new Uint8Array();
+
+// Vetores textuais da base de conhecimento continuam permitidos.
+export const usedVector = true;

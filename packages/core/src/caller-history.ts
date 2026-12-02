@@ -1,4 +1,4 @@
-import { ERASED_TEXT, callerSideSql } from "./erasures";
+import { ERASED_TEXT, PURGED_PERSONAL_DATA_TEXT, callerSideSql } from "./erasures";
 import { PURGED_SUMMARY_TEXT } from "./events";
 import type { OrgQuery } from "./types";
 
@@ -122,9 +122,9 @@ export async function callerHistory(q: OrgQuery, callId: string): Promise<Caller
   const callCount = Number(counted?.n ?? 0);
   const simulatedCallCount = Number(counted?.simulated ?? 0);
 
-  // A pendência apagada a pedido do titular fica sem telefone; o marcador no título é a defesa a mais.
+  // A pendência apagada a pedido ou por prazo fica sem telefone; o marcador no título é a defesa a mais.
   // A pendência sem chamada (criada pela tela) conta como real.
-  const openWhere = "f.caller_e164 = $1 and f.status = 'open' and f.title <> $2";
+  const openWhere = "f.caller_e164 = $1 and f.status = 'open' and f.title <> all($2::text[])";
   const followUpSimulated = "coalesce(oc.channel = 'simulated', false)";
   const followUps = await q.many<{ id: string; call_id: string | null; title: string; due_at: Date; owner_name: string | null; simulated: boolean }>(
     `select f.id, f.call_id, f.title, f.due_at, u.name as owner_name, ${followUpSimulated} as simulated
@@ -132,11 +132,11 @@ export async function callerHistory(q: OrgQuery, callId: string): Promise<Caller
       where ${openWhere}
       order by ${followUpSimulated}, f.due_at, f.id
       limit ${CALLER_HISTORY_LIMIT}`,
-    [phone, ERASED_TEXT],
+    [phone, [ERASED_TEXT, PURGED_PERSONAL_DATA_TEXT, PURGED_SUMMARY_TEXT]],
   );
   const followUpCounts = await q.one<{ n: string; simulated: string }>(
     `select count(*) as n, count(*) filter (where ${followUpSimulated}) as simulated from follow_ups f left join calls oc on oc.id = f.call_id where ${openWhere}`,
-    [phone, ERASED_TEXT],
+    [phone, [ERASED_TEXT, PURGED_PERSONAL_DATA_TEXT, PURGED_SUMMARY_TEXT]],
   );
 
   // As notas do número, de qualquer ligação dele (inclusive desta). O texto é dado: a tela o mostra

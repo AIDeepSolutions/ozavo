@@ -6,6 +6,7 @@ const privacy: PrivacyDictionary = {
   legalField: "Legal basis declaration",
   legalHint: "Up to 500 characters. Do not include names, documents or other personal data. Empty means the company has not declared a basis yet.",
   legalSave: "Save declaration",
+  personalOff: "off",
   personalTitle: "Personal data retention for calls",
   personalLead: "Additional control for ended calls: removes the caller phone, call request context, text, tool arguments and responses, and data in follow-ups, notifications, approvals and notes linked to those calls. Audio is also removed, even if its own retention is longer. Time, duration, cost and service indicators remain. Recent calls from the same phone remain.",
   personalDisabled: "Default: this additional purge is off. Audio, transcript and memory retention periods still apply.",

@@ -8,6 +8,9 @@ import { withOrg } from "./with-org";
 /** O que fica no lugar de um texto apagado a pedido do titular (resumo, título de pendência, aviso). */
 export const ERASED_TEXT = "[apagado a pedido do titular]";
 
+/** Marcador neutro para dados pessoais apagados pelo prazo de guarda. */
+export const PURGED_PERSONAL_DATA_TEXT = "[dados pessoais apagados pelo prazo de guarda]";
+
 /**
  * O que fica no lugar de uma fala apagada a pedido do titular. Herda o marcador do expurgo por prazo
  * (`purged`), para quem já lê `{ "purged": true }` continuar entendendo, e diz por que saiu (`erased`).
@@ -199,7 +202,7 @@ async function eraseSelectedCalls(q: OrgQuery, options: { dir: string; phoneE164
   const followUpsWhere = `((caller_e164 = $1 and ${wholeCaller}) or call_id = any($2::uuid[]))`;
   const notesWhere = followUpsWhere;
   const notificationsWhere = `(call_id = any($2::uuid[]) or follow_up_id in (select id from follow_ups where ${followUpsWhere}))`;
-  const marker = wholeCaller ? ERASED_TEXT : PURGED_SUMMARY_TEXT;
+  const marker = wholeCaller ? ERASED_TEXT : PURGED_PERSONAL_DATA_TEXT;
   // Trava as chamadas antes de qualquer escrita: quem grava texto depois do fim (resumo, desfecho,
   // aviso) trava a mesma linha (`lockCall`, ou um `update ... and erased_at is null`) e espera.
   await q.exec("select 1 from calls where id = any($1::uuid[]) for update", [ids]);
@@ -240,7 +243,7 @@ async function eraseSelectedCalls(q: OrgQuery, options: { dir: string; phoneE164
        to_e164 = case when to_e164 = $1 then null else to_e164 end,
        erased_at = $3
      where id = any($4::uuid[]) and erased_at is null`,
-    [phoneE164, marker, now, ids],
+    [phoneE164, wholeCaller ? ERASED_TEXT : PURGED_SUMMARY_TEXT, now, ids],
   );
 
   const queued = await q.one("select 1 from tasks where kind = $1 and status = 'queued'", [ERASE_RECORDINGS_TASK]);

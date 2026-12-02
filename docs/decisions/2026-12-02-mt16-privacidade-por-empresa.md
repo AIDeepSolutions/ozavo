@@ -65,3 +65,17 @@ A fixture contém implementação e dependência proibidas e um exemplo permitid
 Dicionários, documentação em Markdown e a própria cerca/fixtures não são implementação de
 biometria e ficam fora da varredura. Novas grafias, código ofuscado e serviços genéricos exigem
 revisão humana: a cerca é uma proteção mecânica, não prova semântica completa.
+
+
+### Revisão MT-16 (rodada 2)
+
+Pendências expurgadas por prazo podem ser fechadas, mas não recebem nova nota de fechamento.
+A trava reconhece os marcadores de apagamento (inclusive o legado) e `calls.erased_at`.
+Pendências, avisos, aprovações e payloads de tarefas usam um marcador neutro de dados pessoais;
+o resumo da chamada mantém o marcador específico de resumo. No histórico, prazo pessoal vazio
+é apresentado como expurgo adicional desligado, coerente com os demais prazos independentes.
+
+A cerca também inspeciona `Dockerfile` e suas variantes, nomes de caminhos e formas usuais de
+identificação, verificação, reconhecimento e cadastro de voz/interlocutor, além dos modelos
+conhecidos. Fixtures negativas cobrem esses grupos; o healthcheck com `awk` segue permitido.
+Continua sendo uma cerca lexical: novos marcadores e serviços genéricos exigem revisão humana.

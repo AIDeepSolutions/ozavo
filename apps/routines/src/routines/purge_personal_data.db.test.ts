@@ -1,9 +1,9 @@
 import { mkdtemp, rm, mkdir, writeFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PURGED_SUMMARY_TEXT, bootstrapPrivacyPurges, eraseRetainedCalls, lockCall, recordEvent, recordingPath, withOrg, withSystem } from "@ozavo/core";
+import { ERASED_TEXT, PURGED_PERSONAL_DATA_TEXT, PURGED_SUMMARY_TEXT, enqueueTask, bootstrapPrivacyPurges, closeFollowUp, eraseRetainedCalls, lockCall, recordEvent, recordingPath, withOrg, withSystem } from "@ozavo/core";
 import { afterAll, expect, it } from "vitest";
-import { createCall, createOrganization, depsFor, openTestDbs, putSetting, t0, task } from "../../test/helpers";
+import { createCall, createOrganization, createUser, depsFor, openTestDbs, putSetting, t0, task } from "../../test/helpers";
 import purge from "./purge_personal_data";
 import eraseRecordings from "./erase_recordings";
 
@@ -39,6 +39,7 @@ it("expurga somente chamadas encerradas vencidas da empresa, preserva chamada re
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, "synthetic audio");
     }
+    await withOrg(app, org, q => enqueueTask(q, { kind: "follow_up", callId: old, payload: { title: "Pendência fictícia", details: "Detalhes fictícios" }, runAt: t0 }));
     await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
     await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
     const rows = await withOrg(app, org, q => q.many<{ id: string; from_e164: string | null; request_context: unknown; erased_at: Date | null }>("select id, from_e164, request_context, erased_at from calls"));
@@ -55,12 +56,14 @@ it("expurga somente chamadas encerradas vencidas da empresa, preserva chamada re
       { kind: "transcript_user", payload: { purged: true } },
     ]);
     expect(await withOrg(app, org, q => q.many("select call_id from caller_notes order by call_id"))).toHaveLength(2);
-    expect(await withOrg(app, org, q => q.one("select title, caller_e164 from follow_ups where call_id = $1", [old]))).toEqual({ title: PURGED_SUMMARY_TEXT, caller_e164: null });
+    expect(await withOrg(app, org, q => q.one("select summary from calls where id = $1", [old]))).toEqual({ summary: PURGED_SUMMARY_TEXT });
+    expect(await withOrg(app, org, q => q.one("select payload from tasks where call_id = $1 and kind = 'follow_up'", [old]))).toEqual({ payload: { title: PURGED_PERSONAL_DATA_TEXT, details: "" } });
+    expect(await withOrg(app, org, q => q.one("select title, caller_e164 from follow_ups where call_id = $1", [old]))).toEqual({ title: PURGED_PERSONAL_DATA_TEXT, caller_e164: null });
     expect(await withOrg(app, org, q => q.one("select title, caller_e164 from follow_ups where call_id = $1", [recent]))).toEqual({ title: "Pendência fictícia", caller_e164: PHONE });
-    expect(await withOrg(app, org, q => q.one("select body, target, error from notifications where call_id = $1", [old]))).toEqual({ body: PURGED_SUMMARY_TEXT, target: null, error: null });
-    expect(await withOrg(app, org, q => q.one("select question, context from approvals where call_id = $1", [old]))).toEqual({ question: PURGED_SUMMARY_TEXT, context: { erased: true } });
+    expect(await withOrg(app, org, q => q.one("select body, target, error from notifications where call_id = $1", [old]))).toEqual({ body: PURGED_PERSONAL_DATA_TEXT, target: null, error: null });
+    expect(await withOrg(app, org, q => q.one("select question, context from approvals where call_id = $1", [old]))).toEqual({ question: PURGED_PERSONAL_DATA_TEXT, context: { erased: true } });
     expect(await withOrg(app, org, q => q.many("select payload from organization_events where kind = 'personal_data_purged'"))).toEqual([{ payload: { calls: 1, retentionDays: 30, before: ago(30).toISOString() } }]);
-    expect(await withOrg(app, org, q => q.many("select kind from tasks where status = 'queued' order by kind"))).toEqual([{ kind: "erase_recordings" }, { kind: "purge_personal_data" }]);
+    expect(await withOrg(app, org, q => q.many("select kind from tasks where status = 'queued' order by kind"))).toEqual([{ kind: "erase_recordings" }, { kind: "follow_up" }, { kind: "purge_personal_data" }]);
     await eraseRecordings.run(task(org, "erase_recordings"), depsFor(app, { recordingsDir: dir }));
     await expect(access(recordingPath(dir, org, old))).rejects.toThrow();
     await expect(access(recordingPath(dir, org, recent))).resolves.toBeUndefined();
@@ -90,4 +93,44 @@ it("sem prazo ou com prazo inválido não apaga e não continua; bootstrap recup
     expect(await withOrg(app, org, q => q.many("select kind from tasks where status = 'queued' order by kind"))).toEqual([{ kind: "purge_personal_data" }, { kind: "purge_transcripts" }]);
     expect(await withOrg(app, other, q => q.many("select kind from tasks"))).toEqual([]);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+it("fecha pendência após expurgo por prazo sem reintroduzir nota pessoal", async () => {
+  const org = await createOrganization(app, "LGPD close after purge");
+  const user = await createUser(app, org, null);
+  const callId = await createCall(app, org, ago(60));
+  const dir = await mkdtemp(path.join(tmpdir(), "ozavo-lgpd-close-"));
+  try {
+    await putSetting(app, org, "privacy.personal_data_retention_days", 30, false);
+    const followUp = await withOrg(app, org, async q => {
+      await q.exec("update calls set ended_at = $2, status = 'completed' where id = $1", [callId, ago(40)]);
+      return q.one<{ id: string }>("insert into follow_ups (organization_id, call_id, title, due_at, created_at) values ($1, $2, 'Retornar', $3, $3) returning id", [org, callId, t0]);
+    });
+    await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
+    expect(await withOrg(app, org, q => closeFollowUp(q, followUp!.id, { status: "done", note: "Nome e endereço fictícios", closedBy: user }, t0))).toBe("closed");
+    await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
+    expect(await withOrg(app, org, q => q.one("select status, closing_note from follow_ups where id = $1", [followUp!.id]))).toEqual({ status: "done", closing_note: null });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+it.each([ERASED_TEXT, PURGED_SUMMARY_TEXT, PURGED_PERSONAL_DATA_TEXT])("fecha sem nota uma pendência com marcador %s mesmo sem chamada", async marker => {
+  const org = await createOrganization(app, "LGPD detached marker");
+  const user = await createUser(app, org, null);
+  await withOrg(app, org, async q => {
+    const row = await q.one<{ id: string }>("insert into follow_ups (organization_id, title, due_at, created_at) values ($1, $2, $3, $3) returning id", [org, marker, t0]);
+    expect(await closeFollowUp(q, row!.id, { status: "canceled", note: "Texto fictício", closedBy: user }, t0)).toBe("closed");
+    expect(await q.one("select closing_note from follow_ups where id = $1", [row!.id])).toEqual({ closing_note: null });
+  });
+});
+
+it("usa erased_at como defesa mesmo quando o título não contém marcador", async () => {
+  const org = await createOrganization(app, "LGPD erased call guard");
+  const user = await createUser(app, org, null);
+  const callId = await createCall(app, org, ago(60));
+  await withOrg(app, org, async q => {
+    await q.exec("update calls set erased_at = $2 where id = $1", [callId, t0]);
+    const row = await q.one<{ id: string }>("insert into follow_ups (organization_id, call_id, title, due_at, created_at) values ($1, $2, 'Retornar', $3, $3) returning id", [org, callId, t0]);
+    expect(await closeFollowUp(q, row!.id, { status: "done", note: "Texto fictício", closedBy: user }, t0)).toBe("closed");
+    expect(await q.one("select closing_note from follow_ups where id = $1", [row!.id])).toEqual({ closing_note: null });
+  });
 });

@@ -6,6 +6,7 @@ const privacy: PrivacyDictionary = {
   legalField: "Declaración de base legal",
   legalHint: "Hasta 500 caracteres. No incluya nombres, documentos ni otros datos personales. Vacío significa que la empresa todavía no ha declarado una base.",
   legalSave: "Guardar declaración",
+  personalOff: "desactivado",
   personalTitle: "Plazo de los datos personales de las llamadas",
   personalLead: "Control adicional para llamadas finalizadas: elimina el teléfono de la persona, el contexto enviado a la llamada, textos, argumentos y respuestas de herramientas y datos de tareas pendientes, avisos, aprobaciones y notas vinculados a esas llamadas. También elimina el audio, aunque su plazo propio sea mayor. Se conservan horario, duración, costo e indicadores del servicio. Las llamadas recientes del mismo teléfono se conservan.",
   personalDisabled: "Por defecto, esta eliminación adicional está desactivada. Se siguen aplicando los plazos de audio, transcripciones y memoria.",

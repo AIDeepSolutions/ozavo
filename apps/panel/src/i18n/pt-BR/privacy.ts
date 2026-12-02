@@ -4,6 +4,7 @@ const privacy = {
   legalField: "Declaração da base legal",
   legalHint: "Até 500 caracteres. Não inclua nomes, documentos ou outros dados de pessoas. Vazio significa que a empresa ainda não declarou.",
   legalSave: "Salvar declaração",
+  personalOff: "desligado",
   personalTitle: "Prazo dos dados pessoais das chamadas",
   personalLead: "Controle adicional para as chamadas encerradas: remove o telefone de quem ligou, o contexto enviado à chamada, os textos, argumentos e respostas de ferramentas e os dados das pendências, avisos, aprovações e notas ligados a essas chamadas. O áudio também sai, mesmo se o prazo próprio dele for maior. Ficam horário, duração, custo e os indicadores do serviço. Chamadas recentes do mesmo telefone ficam.",
   personalDisabled: "Padrão: este expurgo adicional vem desligado. Os prazos de áudio, transcrições e memória continuam valendo.",

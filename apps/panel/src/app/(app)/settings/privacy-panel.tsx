@@ -86,12 +86,13 @@ export function notesRetentionProblem(value: string, limits: { minDays: number; 
 function describe(entry: Entry, t: PrivacyDictionary, locale: Locale): string {
   const p = entry.payload;
   const span = (value: unknown): string => (typeof value === "number" ? fill(t.days, { n: value }) : t.forever);
+  const personalSpan = (value: unknown): string => (typeof value === "number" ? fill(t.days, { n: value }) : t.personalOff);
   const who = entry.actorName ?? t.removedPerson;
   switch (entry.kind) {
     case "legal_basis_declared":
       return fill(t.history.legal_basis_declared, { who });
     case "personal_data_retention_changed":
-      return fill(t.history.personal_data_retention_changed, { who, from: span(p.from), to: span(p.to) });
+      return fill(t.history.personal_data_retention_changed, { who, from: personalSpan(p.from), to: personalSpan(p.to) });
     case "personal_data_purged":
       return fill(t.history.personal_data_purged, { count: numberOf(p.calls), days: numberOf(p.retentionDays) });
     case "recording_retention_changed":
