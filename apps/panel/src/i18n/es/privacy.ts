@@ -1,6 +1,21 @@
 import type { PrivacyDictionary } from "../pt-BR/privacy";
 
 const privacy: PrivacyDictionary = {
+  legalTitle: "Base legal declarada por la empresa",
+  legalLead: "Registre la base legal declarada por la empresa responsable del tratamiento (art. 7 de la LGPD). Ozavo guarda la declaración y no evalúa su idoneidad. La empresa es responsable de elegir la base e informar a las personas.",
+  legalField: "Declaración de base legal",
+  legalHint: "Hasta 500 caracteres. No incluya nombres, documentos ni otros datos personales. Vacío significa que la empresa todavía no ha declarado una base.",
+  legalSave: "Guardar declaración",
+  personalOff: "desactivado",
+  personalTitle: "Plazo de los datos personales de las llamadas",
+  personalLead: "Control adicional para llamadas finalizadas: elimina el teléfono de la persona, el contexto enviado a la llamada, textos, argumentos y respuestas de herramientas y datos de tareas pendientes, avisos, aprobaciones y notas vinculados a esas llamadas. También elimina el audio, aunque su plazo propio sea mayor. Se conservan horario, duración, costo e indicadores del servicio. Las llamadas recientes del mismo teléfono se conservan.",
+  personalDisabled: "Por defecto, esta eliminación adicional está desactivada. Se siguen aplicando los plazos de audio, transcripciones y memoria.",
+  personalCurrent: "Esta empresa elimina los datos de llamadas finalizadas hace más de {days} días.",
+  personalHint: "De 30 a 3650 días desde el fin de la llamada. Vacío desactiva esta eliminación adicional.",
+  personalConfirm: "¿Eliminar datos y audio de llamadas finalizadas hace más de {days} días?",
+  personalConfirmBody: "La eliminación comienza en instantes y se repite a diario. También borra textos de tareas vinculadas a llamadas vencidas, incluso abiertas. No alcanza la lista de no llamar, la auditoría, sistemas externos ni copias de seguridad existentes. Lo eliminado no se recupera.",
+  personalConfirmYes: "Eliminar y conservar por {days} días",
+  personalCancel: "Cancelar",
   recordingTitle: "Grabación de las llamadas",
   recordingLead:
     "Graba el audio de cada llamada de esta organización en un archivo, que se escucha en la pantalla de la llamada: quien llamó en un canal, el agente en el otro. Viene apagada. Vale desde la próxima llamada.",
@@ -16,7 +31,7 @@ const privacy: PrivacyDictionary = {
   retentionLead:
     "La transcripción de cada llamada, lo que dijeron quien llamó y el agente, queda en la base de datos hasta salir del plazo. Después, el texto se reemplaza por una marca y el audio sigue su propio plazo; la llamada, la hora y el resto de la línea de tiempo se mantienen. El resumen de la llamada se escribe a partir de lo dicho y sale con el plazo, y la pantalla dice que salió. Los pendientes cerrados hace más tiempo que el plazo, contado desde el cierre, también se borran; el pendiente abierto queda hasta que alguien lo cierre. Las notas del agente de la misma edad también salen.",
   retentionDays: "Conservar durante (días)",
-  retentionHint: "Vacío conserva para siempre. El plazo mínimo es de {min} días.",
+  retentionHint: "Por defecto: sin borrado automático de la transcripción. Vacío mantiene este valor. El plazo mínimo es de {min} días.",
   currentForever: "Hoy esta organización conserva la transcripción para siempre.",
   currentDays: "Hoy esta organización conserva la transcripción durante {days} días.",
   irreversible:
@@ -72,6 +87,9 @@ const privacy: PrivacyDictionary = {
   historyLead: "Quién cambió el plazo o la grabación, qué salió por el plazo, quién exportó los datos de qué teléfono, quién borró datos a pedido de quien llamó y qué pasó con los enlaces de grabación para quien llamó. Los 50 más recientes.",
   historyEmpty: "Nada registrado todavía.",
   history: {
+    legal_basis_declared: "{who} actualizó la declaración de base legal.",
+    personal_data_purged: "Datos personales eliminados de {count} llamadas finalizadas hace más de {days} días.",
+    personal_data_retention_changed: "{who} cambió el plazo de datos personales de {from} a {to}.",
     recording_retention_changed: "{who} cambió el plazo del audio de {from} a {to}.",
     recordings_purged: "Grabaciones de más de {days} días borradas: {count}.",
     remote_recordings_orphans_purged: "Copias remotas de grabación sin llamada vigente borradas (vencidas, de llamada borrada a pedido o sin registro con más de {days} días): {count}.",
@@ -80,7 +98,7 @@ const privacy: PrivacyDictionary = {
     caller_data_exported: "{who} exportó los datos de {phone}. Llamadas: {calls}. Eventos: {events}.",
     call_recording_changed: "{who} dejó la grabación de las llamadas {state}.",
     caller_data_erased: "{who} borró, a pedido de quien llamó, los datos del teléfono terminado en {suffix}. Llamadas: {calls}. Grabaciones: {recordings}.",
-    caller_recordings_erased: "Grabaciones de llamadas borradas a pedido de quien llamó: {removed}.",
+    caller_recordings_erased: "Grabaciones eliminadas por privacidad: {removed}.",
     share_created: "{who} creó un enlace para que quien llamó descargue la grabación de una llamada. Vale hasta {until}, con {uses} descargas.",
     share_downloaded: "La grabación de una llamada se descargó por el enlace de quien llamó. Descarga {use} de {uses}.",
     share_revoked: "{who} revocó los enlaces de grabación de una llamada. Enlaces revocados: {count}.",

@@ -1,4 +1,4 @@
-import { PURGE_TRANSCRIPTS_TASK, purgeCallerNotes, TRANSCRIPT_RETENTION_SETTING, enqueueTask, purgeFollowUps, purgeTranscripts, recordOrgEvent, transcriptRetentionOf, withOrg } from "@ozavo/core";
+import { PURGE_TRANSCRIPTS_TASK, purgeCallerNotes, TRANSCRIPT_RETENTION_SETTING, schedulePrivacyPurge, purgeFollowUps, purgeTranscripts, recordOrgEvent, transcriptRetentionOf, withOrg } from "@ozavo/core";
 import type { Routine } from "../types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,8 +22,7 @@ const routine: Routine = {
       const stored = await q.one<{ value: unknown }>("select value from settings where key = $1", [TRANSCRIPT_RETENTION_SETTING]);
       const retention = transcriptRetentionOf(stored?.value);
       if (retention === null) return null;
-      const queued = await q.one("select 1 from tasks where kind = $1 and status = 'queued'", [PURGE_TRANSCRIPTS_TASK]);
-      if (!queued) await enqueueTask(q, { kind: PURGE_TRANSCRIPTS_TASK, payload: {}, runAt: new Date(now.getTime() + DAY_MS) });
+      await schedulePrivacyPurge(q, PURGE_TRANSCRIPTS_TASK, new Date(now.getTime() + DAY_MS));
       return retention;
     });
     if (days === null) return;

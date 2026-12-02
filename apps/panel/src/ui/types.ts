@@ -92,7 +92,7 @@ export interface CallDetail extends Call {
   analysisUnreadable: boolean;
   /** O resumo saiu com o prazo de guarda (`calls.summary` virou marcador). */
   summaryPurged: boolean;
-  /** O conteúdo saiu a pedido do titular (`calls.erased_at`). */
+  /** O conteúdo saiu por privacidade (pedido ou prazo) (`calls.erased_at`). */
   erased: boolean;
 }
 

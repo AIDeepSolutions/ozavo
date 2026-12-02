@@ -1,0 +1,1 @@
+export const createVoicePrint = (audio: Uint8Array) => ({ audio });
