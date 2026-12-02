@@ -47,6 +47,7 @@ export * from "./talk-share";
 
 export * from "./asaas";
 export * from "./asaas-client";
+export * from "./overage-billing";
 export * from "./webhook-events";
 export * from "./webhooks";
 export * from "./webhook-url";

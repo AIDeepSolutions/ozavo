@@ -49,9 +49,14 @@ conta até agora. A chamada simulada pelo painel não consome.
   limiar e por ciclo (`usage_alerts`).
 - Com a franquia esgotada, vale a regra de excedente da organização:
   - `pause_outbound`: as ligações de saída são recusadas com `plan_quota_exhausted` até o próximo
-    ciclo;
+    ciclo, e nenhuma cobrança de excedente é gerada;
   - `bill_overage`: as ligações continuam, e os minutos além da franquia entram como receita de
-    excedente, pelo preço por minuto informado.
+    excedente, pelo preço por minuto informado. Ao fechar o ciclo, `billClosedCycleOverage`
+    (`packages/core/src/overage-billing.ts`) calcula o excedente em centavos (por minuto começado),
+    gera a cobrança de forma idempotente pelo gateway do Asaas (usando o Asaas falso local sem rede
+    quando não há chave) e grava o estado em `overage_charges` (com RLS por organização). Se o preço
+    por minuto não estiver informado, o cálculo devolve `"não informado"` e nenhuma cobrança de zero
+    é gerada. Veja também [asaas-nativo.md](asaas-nativo.md).
 - Ligação **recebida** nunca é recusada por franquia: quem ligou não fica sem atendimento.
 
 O extrato (`usage_ledger`) ganhou a coluna `tts_characters`, com os caracteres mandados à síntese

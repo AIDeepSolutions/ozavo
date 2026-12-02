@@ -87,11 +87,24 @@ Pagamentos estornados/chargebacks exigem análise da plataforma; não há ação
 liberar esse bloqueio depois da análise. É uma limitação operacional pendente, e reenviar um
 pagamento antigo ou apertar Reprocessar não o libera. Cliente sem e-mail ou e-mail já usado na instalação permanece pendente para correção.
 
+## Cobrança de excedente (MT-09 — parte local)
+
+A apuração do excedente por ciclo fechado (`packages/core/src/overage-billing.ts`) calcula os minutos acima da franquia (`Math.ceil(overageSeconds / 60)`) multiplicados pelo preço por minuto da organização, arredondados em centavos inteiros. Somente organizações com regra `bill_overage` e ciclo fechado (`today >= period.end`) geram cobrança; `pause_outbound` nunca gera cobrança, ausência de excedente não cobra e ausência de preço informado devolve `"não informado"` (nunca zero).
+
+A criação da cobrança passa pela interface `AsaasOverageGateway`:
+
+- **Sem chave (padrão local e testes):** `resolveAsaasOverageGateway({ apiKey: null })` devolve `createFakeAsaasOverageGateway` (em memória e opcionalmente em arquivo JSON local), sem qualquer chamada de rede.
+- **Com chave real:** a criação real de cobranças de excedente no Asaas permanece desligada nesta entrega local até a ativação das credenciais de produção.
+
+Cada cobrança gerada é gravada em `overage_charges` com RLS por `organization_id` e chave única `(organization_id, period_start, period_end)` (além de trava transacional `pg_advisory_xact_lock`), garantindo idempotência por ciclo e organização e gravando o evento `overage_charge_created`.
+
 ## Migration e validação
 
-Migration aditiva: `db/migrations/20261116T230000_asaas_nativo.sql`. Cria `asaas_events`,
-`asaas_subscriptions` e `asaas_payments`, com organização e RLS. O executor normal aplica na
-atualização; não se deve aplicar manualmente no Supabase. Nenhuma migration publicada foi editada.
+Migrations aditivas:
+- `db/migrations/20261116T230000_asaas_nativo.sql`: cria `asaas_events`, `asaas_subscriptions` e `asaas_payments`, com organização e RLS.
+- `db/migrations/20261202T090000_cobranca_excedente.sql`: cria `overage_charges`, com organização, chave única por ciclo/organização e RLS.
+
+O executor normal aplica na atualização; não se deve aplicar manualmente sem backup prévio. Nenhuma migration publicada foi editada.
 
 Os testes usam API falsa e Postgres descartável. Rodar `pnpm verify` e `pnpm test:db` antes do PR.
 
