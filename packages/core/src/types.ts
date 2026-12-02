@@ -86,7 +86,7 @@ export const ACCESS_EVENT_KINDS = ["api_key_created", "api_key_revoked", "tenant
  * O plano da organização: troca de plano, aviso de franquia e redução de cadência por chamadas curtas.
  * `tenant_critical_alert` é gravado na plataforma quando uma empresa cliente recebe um desses alertas.
  */
-export const PLAN_EVENT_KINDS = ["plan_changed", "plan_usage_alert", "cadence_reduced", "tenant_critical_alert"] as const;
+export const PLAN_EVENT_KINDS = ["plan_changed", "plan_usage_alert", "overage_charge_created", "cadence_reduced", "tenant_critical_alert"] as const;
 
 /**
  * Webhooks da empresa: o cadastro de um destino, o resultado de cada entrega e o que entrou por

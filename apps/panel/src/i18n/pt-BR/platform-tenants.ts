@@ -114,6 +114,7 @@ const platformTenants = {
     tenant_plan_changed: "Plano de uma empresa trocado pela plataforma",
     tenant_rcd_changed: "Identidade RCD alterada pela plataforma",
     plan_usage_alert: "Alerta de franquia",
+    overage_charge_created: "Cobrança de excedente gerada",
     cadence_reduced: "Cadência reduzida por chamadas curtas",
     asaas_subscription_changed: "Assinatura do Asaas atualizada",
     api_key_created: "Chave de API criada",

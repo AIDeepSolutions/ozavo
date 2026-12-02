@@ -116,6 +116,7 @@ const platformTenants: typeof ptBR = {
     tenant_plan_changed: "Plan de una empresa cambiado por la plataforma",
     tenant_rcd_changed: "Identidad RCD cambiada por la plataforma",
     plan_usage_alert: "Alerta de franquicia",
+    overage_charge_created: "Cobro por excedente generado",
     cadence_reduced: "Cadencia reducida por llamadas cortas",
     asaas_subscription_changed: "Suscripción de Asaas actualizada",
     api_key_created: "Clave de API creada",
