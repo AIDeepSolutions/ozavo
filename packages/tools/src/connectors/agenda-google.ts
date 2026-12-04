@@ -2,7 +2,7 @@ import { createSign } from "node:crypto";
 import { systemClock, type Clock } from "@ozavo/core";
 import { z } from "zod";
 import { safeFetch, type SafeFetchOptions } from "../net/safe-fetch";
-import type { AgendaClient, AgendaService, AgendaSlot } from "./agenda";
+import { AgendaSlotTaken, type AgendaClient, type AgendaService, type AgendaSlot } from "./agenda";
 
 /**
  * A agenda pelo Google Agenda, por um de dois acessos: o consentimento OAuth de quem administra a
@@ -183,7 +183,7 @@ export function createGoogleAgenda(config: GoogleAgendaConfig, net: SafeFetchOpt
       const endsAt = new Date(startsAt.getTime() + durationOf(input.serviceType) * 60_000);
       // Revalida imediatamente antes do POST. Em produção, agenda-settings mantém ambos sob trava no banco.
       const busy = busyPeriods(await request(`${calendarBase}/freeBusy`, "POST", JSON.stringify({ timeMin: startsAt.toISOString(), timeMax: endsAt.toISOString(), items: [{ id: config.calendarId }] })), config.calendarId);
-      if (busy.some(period => period.start < endsAt && period.end > startsAt)) throw new Error("Google calendar booking conflict");
+      if (busy.some(period => period.start < endsAt && period.end > startsAt)) throw new AgendaSlotTaken();
       const who = [input.attendeeName, input.attendeePhone].filter(Boolean).join(" · ");
       const body = {
         summary: who ? `${input.serviceType} — ${who}` : input.serviceType,

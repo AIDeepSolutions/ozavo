@@ -54,6 +54,8 @@ const company = {
   calcomKey: "Chave de API do Cal.com",
   calcomKeyHint: "Em Cal.com, Settings > Developer > API Keys.",
   keyKept: "Em branco, mantém a chave salva",
+  calcomFallbackEmail: "E-mail técnico para reservas sem e-mail da pessoa",
+  calcomFallbackEmailHint: "Opcional. Usado quando a pessoa não deu e-mail e a ligação não tem telefone, ou quando o tipo de evento exige e-mail. O Cal.com manda a confirmação para este endereço, e o nome e o telefone de quem ligou vão nas notas da reserva. Use um e-mail da sua empresa. O agente nunca pede e-mail por voz.",
   services: "Tipos de atendimento",
   servicesHint: "O nome que o agente usa na conversa. Escreva o mesmo nome nas instruções do agente.",
   serviceName: "Nome",

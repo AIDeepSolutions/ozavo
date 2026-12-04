@@ -29,7 +29,7 @@ interface Service {
 
 /** O que a API devolve da agenda salva: dos segredos, só se existem. */
 type Stored =
-  | { type: "calcom"; timezone: string; services: Array<{ name: string; eventTypeId: number }>; apiKey: { configured: boolean } }
+  | { type: "calcom"; timezone: string; services: Array<{ name: string; eventTypeId: number }>; apiKey: { configured: boolean }; fallbackEmail?: string }
   | {
       type: "google_calendar";
       clientId: string;
@@ -71,6 +71,8 @@ export function AgendaPanel() {
   const [type, setType] = useState<AgendaType>("none");
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [secret, setSecret] = useState("");
+  // O e-mail técnico do Cal.com não é segredo: volta da API e aparece no campo.
+  const [fallbackEmail, setFallbackEmail] = useState("");
   const [clientId, setClientId] = useState("");
   // A conta de serviço gravada: o e-mail volta da API; a chave, nunca.
   const [clientEmail, setClientEmail] = useState("");
@@ -91,6 +93,7 @@ export function AgendaPanel() {
     setSecret("");
     if (value.type === "calcom") {
       setServices(value.services.map((service) => ({ name: service.name, value: String(service.eventTypeId) })));
+      setFallbackEmail(value.fallbackEmail ?? "");
     } else {
       if (value.type === "google_calendar") setClientId(value.clientId);
       else setClientEmail(value.clientEmail);
@@ -116,7 +119,13 @@ export function AgendaPanel() {
   const setService = (index: number, patch: Partial<Service>): void => setServices(services.map((service, position) => (position === index ? { ...service, ...patch } : service)));
   const body = (): unknown =>
     type === "calcom"
-      ? { type, timezone, ...(secret && { apiKey: secret }), services: services.map((service) => ({ name: service.name, eventTypeId: Number(service.value) })) }
+      ? {
+          type,
+          timezone,
+          ...(secret && { apiKey: secret }),
+          ...(fallbackEmail.trim() && { fallbackEmail: fallbackEmail.trim() }),
+          services: services.map((service) => ({ name: service.name, eventTypeId: Number(service.value) })),
+        }
       : {
           type,
           ...(type === "google_service_account" ? { ...(secret ? { keyFile: secret } : { clientEmail }) } : { clientId, ...(secret && { clientSecret: secret }) }),
@@ -153,17 +162,22 @@ export function AgendaPanel() {
           {type === "none" ? null : (
             <>
               {type === "calcom" ? (
-                <Field label={t.calcomKey} hint={t.calcomKeyHint}>
-                  <TextInput
-                    mono
-                    type="password"
-                    autoComplete="off"
-                    className="max-w-md"
-                    placeholder={current?.type === "calcom" && current.apiKey.configured ? t.keyKept : undefined}
-                    value={secret}
-                    onChange={(event) => setSecret(event.target.value)}
-                  />
-                </Field>
+                <>
+                  <Field label={t.calcomKey} hint={t.calcomKeyHint}>
+                    <TextInput
+                      mono
+                      type="password"
+                      autoComplete="off"
+                      className="max-w-md"
+                      placeholder={current?.type === "calcom" && current.apiKey.configured ? t.keyKept : undefined}
+                      value={secret}
+                      onChange={(event) => setSecret(event.target.value)}
+                    />
+                  </Field>
+                  <Field label={t.calcomFallbackEmail} hint={t.calcomFallbackEmailHint}>
+                    <TextInput type="email" autoComplete="off" className="max-w-md" value={fallbackEmail} onChange={(event) => setFallbackEmail(event.target.value)} />
+                  </Field>
+                </>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {type === "google_service_account" ? (

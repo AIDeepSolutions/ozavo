@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgendaBookingFieldProblem } from "./agenda";
-import { bookingFieldProblemOf, createCalcomAgenda } from "./agenda-calcom";
+import { bookingFieldProblemOf, createCalcomAgenda, maskRefusalBody } from "./agenda-calcom";
 
 type Seen = { url: string; method: string; headers: Record<string, string>; body: unknown };
 
@@ -97,6 +97,53 @@ describe("agenda pelo Cal.com", () => {
     expect(bookingFieldProblemOf("Missing required booking field response: title - x")).toMatchObject({ field: "process", kind: "missing" });
     // Campo que a ferramenta não tem: não é dado que o modelo possa perguntar.
     expect(bookingFieldProblemOf("Missing required booking field response: cnpj - x")).toBeUndefined();
+  });
+
+  it("ligação telefônica sem e-mail: o contato é o telefone de quem ligou (E.164), e o e-mail técnico não entra", async () => {
+    const { seen, net } = fakeCalcom([{ status: 201, body: { status: "success", data: { uid: "bk_5", start: "2026-11-18T12:00:00.000Z" } } }]);
+    await createCalcomAgenda({ ...config, fallbackEmail: "reservas@ozavo.test" }, net).book({ serviceType: "Consulta", startsAt: "2026-11-18T09:00:00-03:00", callId: "c1", attendeeName: "Ana Souza", attendeePhone: "+5511988887777", notes: "Prefere de manhã" });
+    expect(seen[0]?.body).toEqual({
+      start: "2026-11-18T12:00:00.000Z",
+      eventTypeId: 42,
+      attendee: { name: "Ana Souza", phoneNumber: "+5511988887777", timeZone: "America/Sao_Paulo", language: "pt" },
+      bookingFieldsResponses: { notes: "Prefere de manhã" },
+    });
+  });
+
+  it("ligação pelo navegador (sem telefone e sem e-mail): usa o e-mail técnico da empresa e as notas trazem o nome e o telefone (ausente)", async () => {
+    const { seen, net } = fakeCalcom([{ status: 201, body: { status: "success", data: { uid: "bk_6", start: "2026-11-18T12:00:00.000Z" } } }]);
+    await createCalcomAgenda({ ...config, fallbackEmail: "reservas@ozavo.test" }, net).book({ serviceType: "Consulta", startsAt: "2026-11-18T09:00:00-03:00", callId: "c1", attendeeName: "Ana Souza", notes: "Prefere de manhã" });
+    expect(seen[0]?.body).toEqual({
+      start: "2026-11-18T12:00:00.000Z",
+      eventTypeId: 42,
+      attendee: { name: "Ana Souza", email: "reservas@ozavo.test", timeZone: "America/Sao_Paulo", language: "pt" },
+      bookingFieldsResponses: { notes: "Reserva por ligação sem e-mail nem telefone da pessoa; o e-mail é o técnico da empresa. Nome: Ana Souza. Telefone: não há (ligação sem número). Prefere de manhã" },
+    });
+  });
+
+  it("o e-mail que a pessoa deu vale mais que o técnico, e as notas ficam como ela pediu", async () => {
+    const { seen, net } = fakeCalcom([{ status: 201, body: { status: "success", data: { uid: "bk_7", start: "2026-11-18T12:00:00.000Z" } } }]);
+    await createCalcomAgenda({ ...config, fallbackEmail: "reservas@ozavo.test" }, net).book({ serviceType: "Consulta", startsAt: "2026-11-18T09:00:00-03:00", callId: "c1", attendeeEmail: "ana.souza@paoquente.com.br" });
+    expect(seen[0]?.body).toEqual({ start: "2026-11-18T12:00:00.000Z", eventTypeId: 42, attendee: { name: "Contato por telefone", email: "ana.souza@paoquente.com.br", timeZone: "America/Sao_Paulo", language: "pt" } });
+  });
+
+  it("a recusa 400 de uma escrita vai para o diagnóstico com o corpo, sem e-mail, telefone nem nome", async () => {
+    const recusa = { status: "error", error: { message: "Attendee must have at least one contact method (email or phone number)", details: { attendee: { name: "Ana Souza", email: "ana.souza@paoquente.com.br", phoneNumber: "+55 11 98888-7777" }, notes: "Nome: Ana Souza" } } };
+    const { net } = fakeCalcom([{ status: 400, body: recusa }]);
+    const error = await createCalcomAgenda(config, net)
+      .book({ serviceType: "Consulta", startsAt: "2026-11-18T09:00:00-03:00", callId: "c1", attendeeName: "Ana Souza", attendeeEmail: "ana.souza@paoquente.com.br", attendeePhone: "+5511988887777" })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain("HTTP 400");
+    expect(message).toContain("Attendee must have at least one contact method");
+    expect(message).not.toMatch(/Ana|Souza|paoquente|98888|7777/);
+  });
+
+  it("mascara e-mail, telefone e os textos da pessoa no corpo da recusa", () => {
+    const masked = maskRefusalBody('{"name":"Ana Souza","email":"ana@x.com.br","phone":"+5511988887777","tel":"(11) 98888-7777","msg":"campo invalido"}', ["Ana Souza"]);
+    expect(masked).toContain("campo invalido");
+    expect(masked).not.toMatch(/Ana|ana@|98888|988887777/);
   });
 
   it("cancela pelo uid da reserva, na versão de API documentada, e recusa resposta sem sucesso", async () => {

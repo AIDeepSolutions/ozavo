@@ -1,6 +1,7 @@
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createGoogleAgenda, freeSlotsFrom, googleConsentUrl, serviceAccountKeyFile, zonedInstant } from "./agenda-google";
+import { AgendaSlotTaken } from "./agenda";
 
 const work = { timezone: "America/Sao_Paulo", workStart: "09:00", workEnd: "11:00", workDays: [1, 2, 3, 4, 5] };
 
@@ -68,6 +69,17 @@ describe("cliente do Google Agenda", () => {
     const agenda = createGoogleAgenda({ clientId: "cid", clientSecret: "fake", refreshToken: "fake", calendarId: "primary", slotMinutes: 30, services: [], ...work }, { fetch, lookup: async () => ["142.250.0.1"] });
     await expect(agenda.book({ serviceType: "Visita", startsAt: "2026-11-18T12:00:00Z", callId: "c1" })).rejects.toThrow();
     expect(writes).toHaveLength(0);
+  });
+
+  it("conflito visto antes do POST é AgendaSlotTaken; disponibilidade desconhecida não é (R2)", async () => {
+    const fetch = (async (url: string) => {
+      if (url.includes("/token")) return Response.json({ access_token: "fake" });
+      return Response.json({ calendars: { primary: { busy: [{ start: "2026-11-18T12:15:00Z", end: "2026-11-18T12:45:00Z" }] } } });
+    }) as unknown as typeof globalThis.fetch;
+    const agenda = createGoogleAgenda({ clientId: "cid", clientSecret: "fake", refreshToken: "fake", calendarId: "primary", slotMinutes: 30, services: [], ...work }, { fetch, lookup: async () => ["142.250.0.1"] });
+    await expect(agenda.book({ serviceType: "Visita", startsAt: "2026-11-18T12:00:00Z", callId: "c1" })).rejects.toBeInstanceOf(AgendaSlotTaken);
+    const unknown = createGoogleAgenda({ clientId: "cid", clientSecret: "fake", refreshToken: "fake", calendarId: "primary", slotMinutes: 30, services: [], ...work }, { fetch: (async (url: string) => url.includes("/token") ? Response.json({ access_token: "fake" }) : Response.json({ calendars: {} })) as unknown as typeof globalThis.fetch, lookup: async () => ["142.250.0.1"] });
+    await expect(unknown.book({ serviceType: "Visita", startsAt: "2026-11-18T12:00:00Z", callId: "c1" })).rejects.not.toBeInstanceOf(AgendaSlotTaken);
   });
 
   it("cancela apagando o evento e avisando os convidados; a resposta sem corpo é sucesso", async () => {

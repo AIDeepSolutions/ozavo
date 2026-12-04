@@ -53,6 +53,8 @@ const company: CompanyDictionary = {
   calcomKey: "Cal.com API key",
   calcomKeyHint: "In Cal.com, Settings > Developer > API Keys.",
   keyKept: "Empty keeps the saved key",
+  calcomFallbackEmail: "Technical email for bookings without the caller's email",
+  calcomFallbackEmailHint: "Optional. Used when the caller gave no email and the call has no phone number, or when the event type requires an email. Cal.com sends the confirmation to this address, and the caller's name and phone number go in the booking notes. Use an email from your company. The agent never asks for an email by voice.",
   services: "Service types",
   servicesHint: "The name the agent uses in the conversation. Write the same name in the agent's instructions.",
   serviceName: "Name",
