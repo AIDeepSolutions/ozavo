@@ -84,7 +84,16 @@ export const serviceAccountKeyFile = z.object({
 });
 
 const tokenSchema = z.object({ access_token: z.string().min(1) });
-const busySchema = z.object({ calendars: z.record(z.string(), z.object({ busy: z.array(z.object({ start: z.string(), end: z.string() })).default([]) })) });
+const busySchema = z.object({ calendars: z.record(z.string(), z.object({
+  busy: z.array(z.object({ start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }) })),
+  errors: z.array(z.object({ reason: z.string() })).optional(),
+})) });
+
+function busyPeriods(value: unknown, calendarId: string): Array<{ start: Date; end: Date }> {
+  const calendar = busySchema.parse(value).calendars[calendarId];
+  if (!calendar || calendar.errors?.length) throw new Error("Google calendar availability is unknown");
+  return calendar.busy.map(period => ({ start: new Date(period.start), end: new Date(period.end) }));
+}
 const eventSchema = z.object({ id: z.string().min(1), start: z.object({ dateTime: z.string() }), end: z.object({ dateTime: z.string() }) });
 
 const minutesOf = (time: string): number => {
@@ -165,14 +174,16 @@ export function createGoogleAgenda(config: GoogleAgendaConfig, net: SafeFetchOpt
     services: (): AgendaService[] => config.services.map((service) => ({ name: service.name })),
     async freeSlots(input) {
       await authorized();
-      const parsed = busySchema.parse(await request(`${calendarBase}/freeBusy`, "POST", JSON.stringify({ timeMin: input.from, timeMax: input.to, timeZone: config.timezone, items: [{ id: config.calendarId }] })));
-      const busy = Object.values(parsed.calendars).flatMap((calendar) => calendar.busy.map((period) => ({ start: new Date(period.start), end: new Date(period.end) })));
+      const busy = busyPeriods(await request(`${calendarBase}/freeBusy`, "POST", JSON.stringify({ timeMin: input.from, timeMax: input.to, timeZone: config.timezone, items: [{ id: config.calendarId }] })), config.calendarId);
       return { timezone: config.timezone, slots: freeSlotsFrom(config, new Date(input.from), new Date(input.to), durationOf(input.serviceType, input.durationMinutes), busy) };
     },
     async book(input) {
       await authorized();
       const startsAt = new Date(input.startsAt);
       const endsAt = new Date(startsAt.getTime() + durationOf(input.serviceType) * 60_000);
+      // Revalida imediatamente antes do POST. Em produção, agenda-settings mantém ambos sob trava no banco.
+      const busy = busyPeriods(await request(`${calendarBase}/freeBusy`, "POST", JSON.stringify({ timeMin: startsAt.toISOString(), timeMax: endsAt.toISOString(), items: [{ id: config.calendarId }] })), config.calendarId);
+      if (busy.some(period => period.start < endsAt && period.end > startsAt)) throw new Error("Google calendar booking conflict");
       const who = [input.attendeeName, input.attendeePhone].filter(Boolean).join(" · ");
       const body = {
         summary: who ? `${input.serviceType} — ${who}` : input.serviceType,

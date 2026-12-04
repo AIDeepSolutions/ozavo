@@ -390,6 +390,11 @@ export function InstructionWizard({ t, onComplete, onScratch }: {
           <p role="status" aria-live="polite" className="text-[0.75rem] font-bold tracking-[0.06em] text-accent uppercase">
             {t.stepNorth}
           </p>
+          <div className="grid gap-2 rounded-sm border border-line p-3">
+            <strong>{t.enrollment.name}</strong>
+            <p className="text-[0.84rem] text-muted">{t.enrollment.hint}</p>
+            <Button onClick={() => onComplete(t.enrollment.instructions)}>{t.enrollment.action}</Button>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t.sectorLabel}>
               <Select value={north.sector} onChange={(event) => updateNorth("sector", event.target.value as Sector)}>

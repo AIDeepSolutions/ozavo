@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createFollowUp } from "@ozavo/core";
 import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
 import { defineTool } from "../define-tool";
@@ -27,9 +28,10 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
     personalTextArgs: true,
     description:
       "Marca um horário na agenda, depois que a pessoa confirmou o dia e a hora em voz alta. Chame só depois de ler o dia e a hora e ouvir o sim dela: sem `confirmed: true` nada é gravado. Use o horário exato que agenda_horarios_livres devolveu. " +
-      "ANTES de chamar, colete os dados da pessoa PARA A EQUIPE, perguntando UMA coisa por vez, nesta ordem: o nome, a empresa, o e-mail, o processo que ela quer melhorar e, por fim, o melhor horário (que você já oferece com os horários livres de agenda_horarios_livres, sem perguntar o horário duas vezes). " +
+      "Adapte a coleta ao atendimento: em visita escolar, pergunte o nome do responsável adulto, série e turno de interesse (em notes), sem dados sensíveis do aluno. Empresa e processo só para atendimento empresarial ou exigência da agenda. ANTES de chamar, colete os dados necessários PARA A EQUIPE, perguntando UMA coisa por vez; em atendimento empresarial, nesta ordem: o nome, a empresa, o e-mail, o processo que ela quer melhorar e, por fim, o melhor horário (que você já oferece com os horários livres de agenda_horarios_livres, sem perguntar o horário duas vezes). " +
       "O e-mail tem de ser confirmado: peça que a pessoa soletre, repita de volta letra por letra (\"arroba\", \"ponto\") e só use depois do sim dela; escreva no argumento já em forma de e-mail (fulano@empresa.com.br), nunca por extenso. " +
       "Mande só o que a pessoa disse: se ela não quis dar um dado, deixe o campo de fora, nunca invente nem preencha com palavra solta. Se a agenda exigir um dado que faltou, a resposta diz qual, e você pergunta e chama de novo. " +
+      "Só diga que está confirmado depois de ok=true com appointmentId válido na resposta. Erro de escrita ou resposta sem ID gera pendência humana; não repita uma reserva incerta. " +
       "NÃO use para trocar um horário já marcado (use agenda_remarcar), nem para marcar sem a confirmação da pessoa, nem para um horário que já passou. NÃO chame duas vezes para o mesmo pedido.",
     inputSchema: z.object({
       name: z.string().trim().max(120).optional().describe("O nome da pessoa, como ela disse. Pergunte primeiro. Não invente."),
@@ -102,17 +104,37 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
           ...(input.process && { process: input.process }),
           ...(input.notes && { notes: input.notes }),
         });
-        ctx.conversation?.rememberAppointment(appointment.id);
+        const validated = z.object({ id: z.string().trim().min(1), startsAt: z.iso.datetime({ offset: true }) }).parse(appointment);
+        ctx.conversation?.rememberAppointment(validated.id);
         return {
           ok: true,
           message:
             "Horário marcado. Confirme com a pessoa o dia e a hora que ela confirmou e diga que o horário está reservado. " +
             "Guarde o identificador do agendamento para uma remarcação.",
-          data: { appointmentId: appointment.id, startsAt: appointment.startsAt },
+          data: { appointmentId: validated.id, startsAt: validated.startsAt },
         };
       } catch (error) {
         if (error instanceof AgendaBookingFieldProblem) return { ok: false, noEffect: true, message: fieldProblemSpeech(error) };
-        return { ok: false, message: agendaUnavailable("o horário não foi marcado"), diagnostic: agendaFailureDiagnostic(error) };
+        const diagnostic = agendaFailureDiagnostic(error);
+        try {
+          const now = ctx.clock.now();
+          const register = (q: typeof ctx.q) => createFollowUp(q, {
+            callId: ctx.callId,
+            agentId: ctx.agentId,
+            title: "Conferir reserva pendente na agenda",
+            details: `Reserva de ${input.service_type} para ${input.starts_at} sem confirmação de gravação com ID. Confira a agenda e o histórico da ligação; não repita a reserva antes de reconciliar o resultado com o provedor.`,
+            dueAt: now,
+          }, now);
+          const pending = await (ctx.q.transaction ? ctx.q.transaction(register) : register(ctx.q));
+          return {
+            ok: false,
+            message: `${agendaUnavailable("a reserva não pôde ser confirmada")} A pendência já foi registrada para a equipe conferir a agenda. Não crie outra pendência nem repita a reserva; informe que aguarda confirmação humana.`,
+            diagnostic,
+            data: { followUpId: pending.id, taskId: pending.taskId },
+          };
+        } catch (pendingError) {
+          return { ok: false, message: `${agendaUnavailable("a reserva não pôde ser confirmada")} Não foi possível registrar a pendência. Não diga que ficou anotado; ofereça transferência para humano.`, diagnostic: `${diagnostic}; follow-up: ${agendaFailureDiagnostic(pendingError)}` };
+        }
       }
     },
   });

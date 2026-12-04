@@ -26,6 +26,7 @@ describe("cliente do Google Agenda", () => {
     const answers: unknown[] = [
       { access_token: "ya29.teste" },
       { calendars: { primary: { busy: [{ start: "2026-11-18T12:00:00Z", end: "2026-11-18T12:30:00Z" }] } } },
+      { calendars: { primary: { busy: [] } } },
       { id: "ev1", start: { dateTime: "2026-11-18T12:30:00Z" }, end: { dateTime: "2026-11-18T13:30:00Z" } },
     ];
     const fetch = (async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
@@ -43,12 +44,30 @@ describe("cliente do Google Agenda", () => {
     expect(seen[1]).toMatchObject({ url: "https://www.googleapis.com/calendar/v3/freeBusy", headers: { Authorization: "Bearer ya29.teste" } });
 
     expect(await agenda.book({ serviceType: "avaliação", startsAt: "2026-11-18T12:30:00Z", callId: "c1", attendeePhone: "+5511988887777", attendeeName: "Ana Souza", attendeeEmail: "ana@paoquente.com.br", company: "Padaria Pão Quente", process: "Cobrança" })).toEqual({ id: "ev1", startsAt: "2026-11-18T12:30:00Z" });
-    expect(seen[2]?.url).toBe("https://www.googleapis.com/calendar/v3/calendars/primary/events");
-    expect(JSON.parse(seen[2]?.body ?? "{}")).toMatchObject({
+    expect(seen[2]?.url).toBe("https://www.googleapis.com/calendar/v3/freeBusy");
+    expect(seen[3]?.url).toBe("https://www.googleapis.com/calendar/v3/calendars/primary/events");
+    expect(JSON.parse(seen[3]?.body ?? "{}")).toMatchObject({
       summary: "avaliação — Ana Souza · +5511988887777",
       description: expect.stringContaining("E-mail: ana@paoquente.com.br\nEmpresa: Padaria Pão Quente\nProcesso a melhorar: Cobrança"),
       end: { dateTime: "2026-11-18T13:30:00.000Z" },
     });
+  });
+
+  it.each([
+    { primary: { busy: [{ start: "2026-11-18T12:15:00Z", end: "2026-11-18T12:45:00Z" }] } },
+    { primary: { errors: [{ reason: "notFound" }] } },
+    {},
+  ])("não grava visita quando há conflito ou disponibilidade desconhecida: %j", async (calendars) => {
+    const writes: unknown[] = [];
+    const fetch = (async (url: string, init: { body?: string }) => {
+      if (url.includes("/token")) return Response.json({ access_token: "fake" });
+      if (url.endsWith("/freeBusy")) return Response.json({ calendars });
+      writes.push(JSON.parse(init.body ?? "{}"));
+      return Response.json({ id: "visit-1", start: { dateTime: "2026-11-18T12:00:00Z" }, end: { dateTime: "2026-11-18T12:30:00Z" } });
+    }) as unknown as typeof globalThis.fetch;
+    const agenda = createGoogleAgenda({ clientId: "cid", clientSecret: "fake", refreshToken: "fake", calendarId: "primary", slotMinutes: 30, services: [], ...work }, { fetch, lookup: async () => ["142.250.0.1"] });
+    await expect(agenda.book({ serviceType: "Visita", startsAt: "2026-11-18T12:00:00Z", callId: "c1" })).rejects.toThrow();
+    expect(writes).toHaveLength(0);
   });
 
   it("cancela apagando o evento e avisando os convidados; a resposta sem corpo é sucesso", async () => {

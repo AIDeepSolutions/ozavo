@@ -1,8 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { contextoDaAgenda, crmSimulado } from "../../test/agenda";
 import { AgendaBookingFieldProblem } from "../connectors/agenda";
 import { toolCalledArgs } from "../run-tool";
 import { createAgendaMarcar } from "./agenda_marcar";
+import { createFollowUp } from "@ozavo/core";
+import type * as Core from "@ozavo/core";
+
+vi.mock("@ozavo/core", async (original) => ({
+  ...await original<typeof Core>(),
+  createFollowUp: vi.fn(async () => ({ id: "pending-1", taskId: "task-1", ownerUserId: null })),
+}));
 
 const ESCOLHIDO = "2026-11-18T14:00:00-03:00";
 
@@ -18,6 +25,49 @@ describe("agenda_marcar", () => {
     // O telefone vem da ligação, nunca do modelo.
     expect(crm.pedidos.marcacoes).toEqual([{ serviceType: "Consulta", startsAt: ESCOLHIDO, callId: "call-1", attendeePhone: "+5511988887777" }]);
     expect(ctx.said).toEqual(["Um instante, estou marcando."]);
+  });
+
+  it.each(["", "   "])("resposta de escrita sem ID válido (%j) vira pendência humana, nunca confirmado", async (id) => {
+    const crm = crmSimulado();
+    crm.book = async () => ({ id, startsAt: ESCOLHIDO });
+    vi.mocked(createFollowUp).mockClear();
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, data: { followUpId: "pending-1" } });
+    expect(result.message).toContain("NÃO diga que está marcado");
+    expect(createFollowUp).toHaveBeenCalledOnce();
+  });
+
+  it("timeout cria tarefa humana para reconciliar, sem repetir a reserva", async () => {
+    const crm = crmSimulado();
+    crm.foraDoAr("timeout");
+    vi.mocked(createFollowUp).mockClear();
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, data: { followUpId: "pending-1", taskId: "task-1" } });
+    expect(crm.pedidos.marcacoes).toHaveLength(1);
+    expect(createFollowUp).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ callId: "call-1", agentId: "agent-1", details: expect.stringContaining("não repita") }), expect.any(Date));
+  });
+
+  it("se a pendência também falha, não afirma que ficou registrada", async () => {
+    vi.mocked(createFollowUp).mockRejectedValueOnce(new Error("database unavailable"));
+    const crm = crmSimulado();
+    crm.foraDoAr("timeout");
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Não foi possível registrar a pendência");
+    expect(result.diagnostic).toContain("database unavailable");
+    expect(result.data).toBeUndefined();
+  });
+
+  it("aguarda a escrita com ID antes de devolver sucesso", async () => {
+    const crm = crmSimulado();
+    let finish!: (value: { id: string; startsAt: string }) => void;
+    crm.book = () => new Promise((resolve) => { finish = resolve; });
+    let completed = false;
+    const pending = createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda()).then((result) => { completed = true; return result; });
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(completed).toBe(false);
+    finish({ id: "visit-1", startsAt: ESCOLHIDO });
+    expect(await pending).toMatchObject({ ok: true, data: { appointmentId: "visit-1" } });
   });
 
   it("sem a confirmação em voz alta, não escreve nada e pede a confirmação", async () => {

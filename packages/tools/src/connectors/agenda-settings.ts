@@ -5,6 +5,7 @@ import { readSetting } from "../settings";
 import type { AgendaClient } from "./agenda";
 import { createCalcomAgenda } from "./agenda-calcom";
 import { createGoogleAgenda } from "./agenda-google";
+import { serializeAgendaWrites } from "./agenda-reservation";
 
 /** A configuração da agenda da empresa, gravada pela tela de Integrações. */
 export const AGENDA_CONNECTOR_KEY = "agenda.connector";
@@ -80,9 +81,9 @@ export async function agendaFromSettings(q: OrgQuery, secretKey: Buffer, net: Sa
     services: stored.services,
   };
   if (stored.type === "google_service_account") {
-    return createGoogleAgenda({ serviceAccount: { clientEmail: stored.clientEmail, privateKey: decryptSecret(stored.privateKeyEnc, secretKey) }, ...schedule }, net);
+    return serializeAgendaWrites(createGoogleAgenda({ serviceAccount: { clientEmail: stored.clientEmail, privateKey: decryptSecret(stored.privateKeyEnc, secretKey) }, ...schedule }, net), stored.calendarId, q);
   }
-  return createGoogleAgenda(
+  return serializeAgendaWrites(createGoogleAgenda(
     {
       clientId: stored.clientId,
       clientSecret: decryptSecret(stored.clientSecretEnc, secretKey),
@@ -90,5 +91,5 @@ export async function agendaFromSettings(q: OrgQuery, secretKey: Buffer, net: Sa
       ...schedule,
     },
     net,
-  );
+  ), stored.calendarId, q);
 }

@@ -8,6 +8,7 @@ import { withOrg, type Db, type OrgQuery } from "@ozavo/core";
 export function autoCommitOrgQuery(db: Db, organizationId: string): OrgQuery {
   return {
     organizationId,
+    transaction: (fn) => withOrg(db, organizationId, fn),
     many: (sql: string, params?: unknown[]) => withOrg(db, organizationId, (q) => q.many(sql, params)),
     one: (sql: string, params?: unknown[]) => withOrg(db, organizationId, (q) => q.one(sql, params)),
     exec: (sql: string, params?: unknown[]) => withOrg(db, organizationId, (q) => q.exec(sql, params)),

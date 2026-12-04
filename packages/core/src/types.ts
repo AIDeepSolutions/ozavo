@@ -21,6 +21,8 @@ export interface Db {
  * para o punhado de operações que atravessam organizações: login, fila, roteamento de chamada).
  */
 export interface OrgQuery {
+  /** Só no adaptador autocommit: mantém várias consultas na mesma transação com RLS. */
+  transaction?<T>(fn: (q: OrgQuery) => Promise<T>): Promise<T>;
   organizationId: string;
   many<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T[]>;
   one<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T | null>;
