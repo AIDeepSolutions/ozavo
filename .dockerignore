@@ -9,3 +9,5 @@ docs
 *.md
 deploy/app.env
 deploy/migrate.env
+
+!examples/education/colegio-exemplo.md

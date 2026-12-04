@@ -19,6 +19,11 @@ COPY db ./db
 
 FROM base AS routines
 COPY apps/routines ./apps/routines
+# Seed explícito da empresa de demonstração: executado pelo operador, nunca na partida.
+COPY apps/panel/scripts/seed-education-demo.ts ./apps/panel/scripts/
+COPY apps/panel/src/server/education-demo.ts ./apps/panel/src/server/
+COPY apps/panel/src/i18n/pt-BR/agents.ts ./apps/panel/src/i18n/pt-BR/
+COPY examples/education/colegio-exemplo.md ./examples/education/
 # A versão por último: declarada antes, invalidaria o cache da instalação a cada release.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION NODE_ENV=production
