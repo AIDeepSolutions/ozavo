@@ -19,6 +19,7 @@ import { BrandLogo, BrandSignature } from "./brand";
 import { formatDateTime } from "./format";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
+import { profileSeesItem } from "./profile-nav";
 import type { Approval, HealthReport, HealthStatus, Me, PanelNotification } from "./types";
 import { UpdateIndicator } from "./update-indicator";
 
@@ -54,15 +55,6 @@ const PLATFORM_ONLY: ReadonlySet<string> = new Set(["tenants", "platformFinops",
 
 /** Simulador para qualquer papel da plataforma ou da demo. A exceção vem do servidor. */
 const PLATFORM_ANY_ROLE: ReadonlySet<string> = new Set(["platformSimulator"]);
-
-/** As telas de cada perfil da escola; a primeira é a de entrada. A API confere tudo de novo. */
-const PROFILE_NAV: Record<string, readonly string[]> = {
-  manager: ["funnel", "followUps", "approvals", "knowledge"],
-  attendant: ["funnel", "followUps"],
-  finance: ["finops"],
-  auditor: ["audit"],
-  commercial: ["platformSimulator"],
-};
 
 const DOT: Record<HealthStatus, string> = { ok: "bg-ok", warn: "bg-warn", fail: "bg-fail" };
 
@@ -223,7 +215,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   const items = NAV.filter((item) =>
     staff
       ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
-      : (PROFILE_NAV[me.role] ?? []).includes(item.key),
+      : profileSeesItem(me, item.key),
   );
   // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.
   const outside = !staff && !items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));

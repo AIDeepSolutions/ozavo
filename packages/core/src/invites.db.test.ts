@@ -157,8 +157,9 @@ describe("an invite is only as good as the role of whoever created it", () => {
     }
     // A regra em si: dono gere todos, administrador não gere dono, operador e perfis não gerem ninguém.
     expect(TEAM_ROLES.map((actor) => TEAM_ROLES.filter((target) => canManageRole(actor, target)))).toEqual([
-      ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor"],
-      ["admin", "operator", "manager", "attendant", "finance", "auditor"],
+      ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor", "commercial"],
+      ["admin", "operator", "manager", "attendant", "finance", "auditor", "commercial"],
+      [],
       [],
       [],
       [],
