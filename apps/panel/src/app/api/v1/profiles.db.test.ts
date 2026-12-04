@@ -19,7 +19,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const API = import.meta.dirname;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 /** Rotas sem sessão de pessoa: login, convite, saúde, agente de atualização, chave de API e webhook. */
-const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "hooks/[slug]", "connectors/google/callback"];
+const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "hooks/[slug]", "connectors/google/callback", "forms/[slug]"];
 
 /** A matriz (perfil × rota). O que não está aqui é recusado a todos os perfis, inclusive rota nova. */
 const MANAGER_AND_ATTENDANT = ["manager", "attendant"] as const;
@@ -35,6 +35,7 @@ const GRANTS: Record<string, readonly string[]> = {
   "GET knowledge/[id]": ["manager"], "PATCH knowledge/[id]": ["manager"], "DELETE knowledge/[id]": ["manager"],
   "POST knowledge/[id]/reindex": ["manager"], "POST knowledge/[id]/replace": ["manager"],
   "GET agents": ["manager"], "GET agents/[id]": ["manager"], "GET agents/[id]/knowledge": ["manager"], "PUT agents/[id]/knowledge": ["manager"],
+  "GET leads": ["manager"],
   "GET finops/plan": ["finance"],
   "GET audit/events": ["auditor"],
   "POST platform/simulator": ["commercial"],
