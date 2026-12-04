@@ -28,7 +28,8 @@ import { AgendaBookingFieldProblem, type AgendaBookingField, type AgendaClient, 
  *   "Attendee must have at least one contact method (email or phone number)" (validação `RequireEmailOrPhone` em
  *   `packages/platform/types/bookings/2024-08-13/inputs/create-booking.input.ts` do Cal.com, conferido em 2026-12-04).
  *   Uma ligação pelo navegador não tem telefone, e o e-mail não é pedido por voz: para esse caso a empresa pode
- *   cadastrar um e-mail técnico (`fallbackEmail`), e o nome e a falta de telefone vão nas notas da reserva.
+ *   cadastrar um e-mail técnico (`fallbackEmail`). Com telefone, ele só entra depois de uma recusa por falta de
+ *   e-mail. Quando usa o e-mail técnico, a reserva leva o nome e o telefone (se houver) nas notas.
  */
 
 export const CALCOM_API_URL = "https://api.cal.com";
@@ -42,8 +43,8 @@ export interface CalcomConfig {
   /** Tipo de atendimento (como o agente fala) → id do tipo de evento no Cal.com. */
   services: Array<{ name: string; eventTypeId: number }>;
   /**
-   * E-mail técnico da empresa para a reserva sem contato da pessoa: só entra quando a ligação não tem telefone e a
-   * pessoa não deu e-mail (chamada pelo navegador). Com o telefone da ligação, o contato é o telefone.
+   * E-mail técnico da empresa para reservas sem e-mail da pessoa. Com telefone, só entra quando
+   * o Cal.com recusa a primeira tentativa por falta de e-mail.
    */
   fallbackEmail?: string;
   /** Endereço da API; só o teste troca. */
@@ -81,20 +82,16 @@ export function bookingFieldProblemOf(body: string): AgendaBookingFieldProblem |
   return field === undefined ? undefined : new AgendaBookingFieldProblem(field, "missing");
 }
 
-/** O e-mail técnico só vale quando a pessoa não tem outro contato: sem e-mail dela e sem o telefone da ligação. */
-function technicalEmailOf(request: BookRequest, fallbackEmail: string | undefined): string | undefined {
-  return request.attendeeEmail || request.attendeePhone ? undefined : fallbackEmail || undefined;
-}
-
-/** Com o e-mail técnico, a equipe só reconhece a pessoa pelas notas: o nome e o telefone (aqui, a falta dele) vão na frente. */
+/** Com o e-mail técnico, o nome e o telefone de quem ligou vão na frente das notas. */
 function technicalNotes(request: BookRequest): string {
-  const lead = `Reserva por ligação sem e-mail nem telefone da pessoa; o e-mail é o técnico da empresa. Nome: ${request.attendeeName ?? "não informado"}. Telefone: não há (ligação sem número).`;
+  const contact = request.attendeePhone ? "sem e-mail da pessoa" : "sem e-mail nem telefone da pessoa";
+  const phone = request.attendeePhone || "não há (ligação sem número)";
+  const lead = `Reserva por ligação ${contact}; o e-mail é o técnico da empresa. Nome: ${request.attendeeName ?? "não informado"}. Telefone: ${phone}.`;
   return request.notes ? `${lead} ${request.notes}` : lead;
 }
 
 /** Só os dados que a pessoa deu entram; o telefone da ligação, o fuso e o e-mail técnico vêm do sistema. */
-function bookingBody(request: BookRequest, timezone: string, eventTypeId: number, fallbackEmail?: string): object {
-  const technicalEmail = technicalEmailOf(request, fallbackEmail);
+function bookingBody(request: BookRequest, timezone: string, eventTypeId: number, technicalEmail?: string): object {
   const email = request.attendeeEmail || technicalEmail;
   const attendee = {
     name: request.attendeeName ?? "Contato por telefone",
@@ -145,7 +142,7 @@ export function createCalcomAgenda(config: CalcomConfig, net: SafeFetchOptions =
       },
       { ...net, maxBytes: MAX_BYTES },
     );
-    if (response.status === 400 && method === "POST" && path === "/v2/bookings") {
+    if (response.status === 400 && !response.truncated && method === "POST" && path === "/v2/bookings") {
       const problem = bookingFieldProblemOf(response.body);
       if (problem) throw problem;
     }
@@ -181,9 +178,24 @@ export function createCalcomAgenda(config: CalcomConfig, net: SafeFetchOptions =
       return { timezone: config.timezone, slots };
     },
     async book(request) {
+      const eventTypeId = eventTypeOf(request.serviceType);
+      const fallbackEmail = request.attendeeEmail ? undefined : config.fallbackEmail;
       const personal = [request.attendeeName, request.attendeeEmail, request.attendeePhone, request.company, request.process, request.notes, config.fallbackEmail];
-      const parsed = bookingSchema.parse(await call("/v2/bookings", BOOKINGS_VERSION, "POST", bookingBody(request, config.timezone, eventTypeOf(request.serviceType), config.fallbackEmail), personal));
-      return { id: parsed.data.uid, startsAt: parsed.data.start };
+      const bookWith = async (technicalEmail?: string) => {
+        const body = bookingBody(request, config.timezone, eventTypeId, technicalEmail);
+        const parsed = bookingSchema.parse(await call("/v2/bookings", BOOKINGS_VERSION, "POST", body, personal));
+        return { id: parsed.data.uid, startsAt: parsed.data.start };
+      };
+      try {
+        return await bookWith(request.attendeePhone ? undefined : fallbackEmail);
+      } catch (error) {
+        // Só a recusa explícita por falta de e-mail confirma que é seguro repetir a escrita.
+        if (
+          !request.attendeePhone || !fallbackEmail || !(error instanceof AgendaBookingFieldProblem) ||
+          error.field !== "email" || error.kind !== "missing"
+        ) throw error;
+        return bookWith(fallbackEmail);
+      }
     },
     async reschedule(request) {
       const parsed = bookingSchema.parse(

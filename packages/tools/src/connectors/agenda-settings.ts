@@ -20,7 +20,7 @@ export const storedAgendaConnector = z.discriminatedUnion("type", [
     apiKeyEnc: z.string().min(1),
     timezone: z.string().min(1),
     services: z.array(service.extend({ eventTypeId: z.number().int().positive() })).max(30),
-    // E-mail técnico da empresa, para a reserva de quem ligou sem telefone e sem e-mail (chamada pelo navegador).
+    // E-mail técnico da empresa, para reservas sem e-mail da pessoa quando o telefone não basta.
     fallbackEmail: z.string().email().max(254).optional(),
   }),
   z.object({
