@@ -57,6 +57,8 @@ export function createAgendaRemarcar(deps: ToolDeps = {}) {
           startsAt: input.starts_at,
           callId: ctx.callId,
         });
+        // O Cal.com troca o id ao remarcar: o novo passa a ser de quem está na ligação, senão cancelar logo depois seria recusado.
+        ctx.conversation?.rememberAppointment(appointment.id);
         return {
           ok: true,
           message:
