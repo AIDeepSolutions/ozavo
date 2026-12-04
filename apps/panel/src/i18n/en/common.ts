@@ -3,6 +3,7 @@ import type { CommonDictionary } from "../pt-BR/common";
 const common: CommonDictionary = {
   nav: {
     funnel: "Funnel",
+    collection: "Collections (demo)",
     calls: "Calls",
     approvals: "Approvals",
     followUps: "Follow-ups",

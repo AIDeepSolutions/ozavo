@@ -23,6 +23,11 @@ const factories: Record<string, Factory> = {
   funnel_imports: (organization_id, p) => ({ organization_id, content_hash: unique("hash"), actor_user_id: p.users?.id, at, total: 1, imported: 1, rejected: 0 }),
   funnel_opportunities: (organization_id, p) => ({ organization_id, contact_id: p.funnel_contacts?.id, source: "test", created_at: at, updated_at: at }),
   funnel_stage_events: (organization_id, p) => ({ organization_id, opportunity_id: p.funnel_opportunities?.id, actor_user_id: p.users?.id, at, to_stage: "new" }),
+  collection_settings: (organization_id) => ({ organization_id, updated_at: at }),
+  collection_imports: (organization_id, p) => ({ organization_id, actor_user_id: p.users?.id, at, total: 1, created: 1, updated: 0, rejected: 0, divergent: 0 }),
+  collection_debts: (organization_id) => ({ organization_id, reference: unique("ref"), guardian_name: "Fictício", phone_e164: "+5531999990000", due_on: "2026-01-15", amount_cents: 100, status: "open", source_updated_at: at, created_at: at, updated_at: at }),
+  collection_events: (organization_id, p) => ({ organization_id, debt_id: p.collection_debts?.id, kind: "attempt", at }),
+  collection_tasks: (organization_id, p) => ({ organization_id, debt_id: p.collection_debts?.id, reason: "stale", created_at: at, closed_at: at }),
   sessions: (organization_id, p) => ({ organization_id, user_id: p.users?.id, token_hash: unique("token"), expires_at: at }),
   invites: (organization_id, p) => ({ organization_id, email: `${unique("invite")}@example.com`, name: "Invited", role: "operator", token_hash: unique("invite-token"), expires_at: at, created_by: p.users?.id }),
   settings: (organization_id) => ({ organization_id, key: unique("key"), value: { on: true } }),
@@ -106,6 +111,8 @@ const RLS_VIOLATION = "42501";
 // alteração; todas as outras continuam provando que a dona altera e apaga as próprias linhas.
 // Entrada nova precisa de motivo, e o teste de schema reprova lista que não bate com as permissões.
 const APPEND_ONLY_TABLES: Record<string, string> = {
+  collection_events: "histórico dos registros de cobrança; só sai pela cascata do apagamento do débito",
+  collection_imports: "auditoria imutável dos lotes de débitos",
   funnel_imports: "auditoria imutável dos lotes de importação",
   funnel_stage_events: "auditoria imutável das transições do funil",
   organization_events: "auditoria dos direitos de quem ligou (registro 0014): registro que se reescreve não prova nada",

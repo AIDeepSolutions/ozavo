@@ -35,7 +35,7 @@ export interface FunnelPreviewRow { line: number; status: PreviewStatus; data?: 
 export const FUNNEL_CSV_COLUMNS = ["nome", "telefone", "email", "identificador", "origem", "estagio", "interesse", "ultimo_contato", "base_contato", "situacao", "motivo_perda"];
 
 /** RFC 4180: vírgula ou ponto e vírgula, BOM, CRLF e campos entre aspas (inclusive quebras). */
-function csvRecords(input: string): string[][] {
+export function csvRecords(input: string): string[][] {
   if (Buffer.byteLength(input) > 2_000_000) throw new FunnelError("csv_too_large");
   const source = input.replace(/^\uFEFF/, "");
   const delimiter = source.slice(0, source.indexOf("\n") < 0 ? source.length : source.indexOf("\n")).includes(";") ? ";" : ",";

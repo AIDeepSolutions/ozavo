@@ -54,10 +54,21 @@ const RECORD_SQL = `
            json_build_object('type', 'note', 'note', n.id, 'call', n.call_id, 'phone', n.caller_e164, 'text', n.text, 'createdAt', n.created_at)
       from caller_notes n
      where n.caller_e164 = $1
+    union all
+    select b.created_at, null, 5, 0,
+           json_build_object(
+             'type', 'collection_debt', 'reference', b.reference, 'name', b.guardian_name, 'phone', b.phone_e164,
+             'dueOn', b.due_on, 'amountCents', b.amount_cents, 'status', b.status, 'paymentLink', b.payment_link,
+             'sourceUpdatedAt', b.source_updated_at, 'createdAt', b.created_at,
+             'history', (select coalesce(json_agg(json_build_object('kind', e.kind, 'at', e.at, 'promisedOn', e.promised_on, 'amountCents', e.amount_cents) order by e.at), '[]'::json)
+                           from collection_events e where e.debt_id = b.id and e.organization_id = b.organization_id)
+           )
+      from collection_debts b
+     where b.phone_e164 = $1
   )
   select line from record order by sort_at, call_id nulls last, rank, seq`;
 
-type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" } & Record<string, unknown>;
+type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" | "collection_debt" } & Record<string, unknown>;
 
 /**
  * Exporta a ficha de um telefone como NDJSON e registra quem exportou, de qual telefone e quando,
@@ -72,7 +83,7 @@ export const POST = handle({ body: z.object({ phone }), configure: true }, async
     if (line.type === "call") line.recording = await access(recordingPath(deps.recordingsDir, q.organizationId, String(line.call))).then(() => true, () => false);
   }
   const count = (type: Line["type"]): number => lines.filter((line) => line.type === type).length;
-  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note") };
+  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}) };
   await recordOrgEvent(q, "caller_data_exported", { phone: body.phone, ...counts }, now, session.userId);
   return { phone: body.phone, exportedAt: now, counts, content: lines.map((line) => `${JSON.stringify(line)}\n`).join("") };
 });
