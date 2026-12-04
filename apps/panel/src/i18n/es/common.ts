@@ -47,7 +47,7 @@ const common: CommonDictionary = {
     followUpGone: "Pendiente borrado por el plazo de conservación.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Dueño", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atención", finance: "Finanzas", auditor: "Auditor" },
+  roles: { owner: "Dueño", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atención", finance: "Finanzas", auditor: "Auditor", commercial: "Comercial" },
   health: {
     allOk: "Todo funciona",
     attention: "Piden atención: {n}",

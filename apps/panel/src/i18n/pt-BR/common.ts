@@ -45,7 +45,7 @@ const common = {
     followUpGone: "Pendência apagada pelo prazo de guarda.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Dono", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atendimento", finance: "Financeiro", auditor: "Auditor" },
+  roles: { owner: "Dono", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atendimento", finance: "Financeiro", auditor: "Auditor", commercial: "Comercial" },
   health: {
     allOk: "Tudo funcionando",
     attention: "Pedem atenção: {n}",

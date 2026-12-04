@@ -61,6 +61,7 @@ const PROFILE_NAV: Record<string, readonly string[]> = {
   attendant: ["funnel", "followUps"],
   finance: ["finops"],
   auditor: ["audit"],
+  commercial: ["platformSimulator"],
 };
 
 const DOT: Record<HealthStatus, string> = { ok: "bg-ok", warn: "bg-warn", fail: "bg-fail" };

@@ -7,7 +7,7 @@
  * rota (`configure`, `platform`).
  */
 export const STAFF_ROLES = ["owner", "admin", "operator"] as const;
-export const PROFILE_ROLES = ["manager", "attendant", "finance", "auditor"] as const;
+export const PROFILE_ROLES = ["manager", "attendant", "finance", "auditor", "commercial"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export type ProfileRole = (typeof PROFILE_ROLES)[number];
 
@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   "knowledge.write",
   "billing.read",
   "audit.read",
+  "sales.simulate",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -32,6 +33,9 @@ export const PROFILE_CAPABILITIES: Readonly<Record<ProfileRole, readonly Capabil
   // `billing.read` do financeiro ainda depende de a organização habilitar (`FINANCE_PROFILE_SETTING`).
   finance: ["self", "billing.read"],
   auditor: ["self", "audit.read"],
+  // Parceiro comercial: só o que serve para vender (o simulador de venda). Sem custo nosso, motor de
+  // voz, agentes, linha nem nomes de outras pessoas: tudo isso está em rotas que ele não declara.
+  commercial: ["self", "sales.simulate"],
 };
 
 /** Configuração por organização que libera os dados de cobrança ao perfil financeiro. Ausente vale desligado. */

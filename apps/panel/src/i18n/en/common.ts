@@ -47,7 +47,7 @@ const common: CommonDictionary = {
     followUpGone: "Follow-up deleted by the retention period.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Owner", admin: "Administrator", operator: "Operator", manager: "Manager", attendant: "Front desk", finance: "Finance", auditor: "Auditor" },
+  roles: { owner: "Owner", admin: "Administrator", operator: "Operator", manager: "Manager", attendant: "Front desk", finance: "Finance", auditor: "Auditor", commercial: "Sales" },
   health: {
     allOk: "Everything is working",
     attention: "Need attention: {n}",

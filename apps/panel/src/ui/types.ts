@@ -3,7 +3,7 @@ import type { StoredCallAnalysis } from "@ozavo/core";
 import type { EngineVoice, ProcessingLocation } from "@ozavo/voice-engine";
 import type { KeyCheckView } from "../server/engine-key";
 import type { HealthLine, HealthStatus } from "../server/health";
-export type Role = "owner" | "admin" | "operator" | "manager" | "attendant" | "finance" | "auditor";
+export type Role = "owner" | "admin" | "operator" | "manager" | "attendant" | "finance" | "auditor" | "commercial";
 export interface Me {
   name: string;
   email: string;

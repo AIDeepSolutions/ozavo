@@ -11,6 +11,7 @@ const team: TeamDictionary = {
     attendant: "Front desk",
     finance: "Finance",
     auditor: "Auditor",
+    commercial: "Sales",
   },
   roleHelp: {
     owner: "Owner: configures everything and manages the whole team, other owners included.",
@@ -20,6 +21,7 @@ const team: TeamDictionary = {
     attendant: "Front desk: works the funnel opportunities, visits and follow-ups. Does not import lists or configure.",
     finance: "Finance: sees only the plan and its limits, and only with the option below turned on.",
     auditor: "Auditor: only reads the event trail (what, when and who). Sees no phone number or conversation and changes nothing.",
+    commercial: "Sales: uses only the sales simulator. Sees no costs, voice engine, agents, line or other people.",
   },
   financeAccess: "Give the Finance profile access to billing data",
   invite: "Invite a person",

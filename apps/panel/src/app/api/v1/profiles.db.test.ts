@@ -37,6 +37,7 @@ const GRANTS: Record<string, readonly string[]> = {
   "GET agents": ["manager"], "GET agents/[id]": ["manager"], "GET agents/[id]/knowledge": ["manager"], "PUT agents/[id]/knowledge": ["manager"],
   "GET finops/plan": ["finance"],
   "GET audit/events": ["auditor"],
+  "POST platform/simulator": ["commercial"],
 };
 
 const routeNames = (readdirSync(API, { recursive: true }) as string[])
@@ -179,9 +180,9 @@ describe("school plans (RF-13)", () => {
     }
 
     await contract(id, "essencial");
-    // Os quatro perfis podem ser convidados.
+    // Os perfis podem ser convidados (dono + 4 enchem os 5 lugares do Performance).
     await contract(id, "performance");
-    for (const role of PROFILE_ROLES) expect((await invite(`${role}-seat@example.test`, role)).status).toBe(200);
+    for (const role of PROFILE_ROLES.slice(0, 4)) expect((await invite(`${role}-seat@example.test`, role)).status).toBe(200);
     expect((await invite("sixth@example.test")).code).toBe("user_limit");
     // Reconvidar o mesmo e-mail não ocupa outro lugar.
     expect((await invite("manager-seat@example.test", "manager")).status).toBe(200);

@@ -64,5 +64,13 @@ const platformSimulator: typeof ptBR = {
   gaps: { providers: "dollar exchange rate", telephony: "telephony rate for older calls", number_fees: "monthly fee of some number", vps: "VPS cost for the month", asaas: "Asaas fees for the month", minutes: "minutes spoken in the month" },
   internalProvisional: "There is no installation cost measurement yet. Cost and margin show as not provided.",
   forbidden: "This company does not have access to the simulator.",
+  school: {
+    title: "Example: school",
+    lead: "Plans of the education vertical, per unit and per month. Use it to show a school what each plan includes.",
+    columns: { text: "Text AI (credits)", voice: "Voice (minutes)", sends: "Sends", users: "Users" },
+    plans: { essencial: "Essencial", crescimento: "Crescimento", performance: "Performance" },
+    priceTbd: "To be defined",
+    source: "Source: Ozavo Education specification, RF-13. A text credit is a block of up to 8 AI replies per family within 24 h.",
+  },
 };
 export default platformSimulator;

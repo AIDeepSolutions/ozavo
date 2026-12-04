@@ -9,6 +9,7 @@ const team = {
     attendant: "Atendimento",
     finance: "Financeiro",
     auditor: "Auditor",
+    commercial: "Comercial",
   },
   roleHelp: {
     owner: "Dono: configura tudo e gere a equipe inteira, inclusive outros donos.",
@@ -18,6 +19,7 @@ const team = {
     attendant: "Atendimento: trabalha as oportunidades do funil, as visitas e as pendências. Não importa listas nem configura.",
     finance: "Financeiro: vê só o plano e os limites contratados, e apenas com a opção abaixo ligada.",
     auditor: "Auditor: só lê a trilha de eventos (o que, quando e quem). Não vê telefone, conversa nem altera nada.",
+    commercial: "Comercial: usa só o simulador de venda. Não vê custos, motor de voz, agentes, linha nem outras pessoas.",
   },
   financeAccess: "Liberar os dados de cobrança ao perfil Financeiro",
   invite: "Convidar pessoa",

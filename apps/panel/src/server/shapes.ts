@@ -125,7 +125,7 @@ export const CALL_STATUSES = ["ringing", "in_progress", "transferred", "complete
 /** O dono das pendências de um agente é uma pessoa ativa da organização; outra coisa é recusada com motivo. */
 export async function requireActiveOwner(q: OrgQuery, userId: string | null | undefined): Promise<void> {
   if (userId === null || userId === undefined) return;
-  if (!(await q.one("select 1 from users where id = $1 and disabled_at is null and role not in ('finance', 'auditor') for share", [userId]))) {
+  if (!(await q.one("select 1 from users where id = $1 and disabled_at is null and role not in ('finance', 'auditor', 'commercial') for share", [userId]))) {
     throw new ApiError(400, "owner_unavailable", "The follow-up owner must be an active person of this team.");
   }
 }

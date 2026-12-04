@@ -40,7 +40,7 @@ interface Team {
   invites: PendingInvite[];
 }
 
-const ROLES: Role[] = ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor"];
+const ROLES: Role[] = ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor", "commercial"];
 
 /** Habilita os dados de cobrança ao perfil financeiro (RF-11). Nasce desligado. */
 function FinanceAccess({ label }: { label: string }) {

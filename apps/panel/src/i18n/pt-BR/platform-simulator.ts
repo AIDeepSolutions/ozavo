@@ -62,5 +62,13 @@ const platformSimulator = {
   gaps: { providers: "cotação do dólar", telephony: "tarifa de telefonia de chamadas antigas", number_fees: "mensalidade de algum número", vps: "custo da VPS do mês", asaas: "taxas do Asaas do mês", minutes: "minutos falados no mês" },
   internalProvisional: "Ainda não há medição de custo da instalação. Custo e margem aparecem como não informados.",
   forbidden: "Esta empresa não tem acesso ao simulador.",
+  school: {
+    title: "Exemplo: escola",
+    lead: "Planos da vertical de educação, por unidade e por mês. Use para mostrar a uma escola o que cada plano inclui.",
+    columns: { text: "IA por texto (créditos)", voice: "Voz (minutos)", sends: "Envios", users: "Usuários" },
+    plans: { essencial: "Essencial", crescimento: "Crescimento", performance: "Performance" },
+    priceTbd: "A definir",
+    source: "Fonte: especificação Ozavo Educação, RF-13. Um crédito de texto é um bloco de até 8 respostas da IA por família em 24 h.",
+  },
 };
 export default platformSimulator;

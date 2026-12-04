@@ -11,6 +11,7 @@ const team: TeamDictionary = {
     attendant: "Atención",
     finance: "Finanzas",
     auditor: "Auditor",
+    commercial: "Comercial",
   },
   roleHelp: {
     owner: "Dueño: configura todo y gestiona todo el equipo, incluidos otros dueños.",
@@ -20,6 +21,7 @@ const team: TeamDictionary = {
     attendant: "Atención: trabaja las oportunidades del embudo, las visitas y los pendientes. No importa listas ni configura.",
     finance: "Finanzas: ve solo el plan y sus límites, y únicamente con la opción de abajo activada.",
     auditor: "Auditor: solo lee el registro de eventos (qué, cuándo y quién). No ve teléfono ni conversación y no cambia nada.",
+    commercial: "Comercial: usa solo el simulador de venta. No ve costos, motor de voz, agentes, línea ni otras personas.",
   },
   financeAccess: "Dar al perfil Finanzas acceso a los datos de cobro",
   invite: "Invitar a una persona",
