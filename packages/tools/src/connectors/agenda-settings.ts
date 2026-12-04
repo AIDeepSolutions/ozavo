@@ -20,6 +20,8 @@ export const storedAgendaConnector = z.discriminatedUnion("type", [
     apiKeyEnc: z.string().min(1),
     timezone: z.string().min(1),
     services: z.array(service.extend({ eventTypeId: z.number().int().positive() })).max(30),
+    // E-mail técnico da empresa, para a reserva de quem ligou sem telefone e sem e-mail (chamada pelo navegador).
+    fallbackEmail: z.string().email().max(254).optional(),
   }),
   z.object({
     type: z.literal("google_calendar"),
@@ -69,7 +71,10 @@ export async function agendaFromSettings(q: OrgQuery, secretKey: Buffer, net: Sa
   const stored = await readAgendaConnector(q);
   if (!stored || !agendaConnectorReady(stored)) return null;
   if (stored.type === "calcom") {
-    return createCalcomAgenda({ apiKey: decryptSecret(stored.apiKeyEnc, secretKey), timezone: stored.timezone, services: stored.services }, net);
+    return createCalcomAgenda(
+      { apiKey: decryptSecret(stored.apiKeyEnc, secretKey), timezone: stored.timezone, services: stored.services, ...(stored.fallbackEmail && { fallbackEmail: stored.fallbackEmail }) },
+      net,
+    );
   }
   const schedule = {
     calendarId: stored.calendarId,

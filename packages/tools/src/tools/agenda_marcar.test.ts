@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { contextoDaAgenda, crmSimulado } from "../../test/agenda";
 import { AgendaBookingFieldProblem, AgendaSlotTaken } from "../connectors/agenda";
+import { createCalcomAgenda } from "../connectors/agenda-calcom";
 import { toolCalledArgs } from "../run-tool";
 import { createAgendaMarcar } from "./agenda_marcar";
 import { createFollowUp } from "@ozavo/core";
@@ -170,13 +171,26 @@ describe("agenda_marcar", () => {
     expect(crm.pedidos.marcacoes).toEqual([{ serviceType: "Consulta", startsAt: ESCOLHIDO, callId: "call-1", attendeePhone: "+5511988887777" }]);
   });
 
-  it("e-mail que não é e-mail recusa antes de chamar a agenda e pede para soletrar de novo", async () => {
+  it("e-mail que não é e-mail fica de fora, sem pedir de novo por voz: a reserva segue com o telefone da ligação", async () => {
     const crm = crmSimulado();
     const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Consulta", starts_at: ESCOLHIDO, confirmed: true, email: "ana arroba paoquente" }, contextoDaAgenda());
 
+    expect(result).toMatchObject({ ok: true });
+    expect(result.message).not.toContain("soletr");
+    expect(crm.pedidos.marcacoes).toEqual([{ serviceType: "Consulta", startsAt: ESCOLHIDO, callId: "call-1", attendeePhone: "+5511988887777" }]);
+  });
+
+  it("a agenda que exige e-mail não faz o agente pedir e-mail por voz: oferece anotar o pedido", async () => {
+    const crm = crmSimulado();
+    crm.book = async () => {
+      throw new AgendaBookingFieldProblem("email", "missing");
+    };
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Consulta", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+
     expect(result).toMatchObject({ ok: false, noEffect: true });
-    expect(result.message).toContain("soletrar");
-    expect(crm.pedidos.marcacoes).toEqual([]);
+    expect(result.message).toContain("NÃO peça o e-mail");
+    expect(result.message).toContain("create_task");
+    expect(result.message).not.toContain("soletr");
   });
 
   it("a agenda que exige um dado que faltou devolve ao modelo o que perguntar, sem dizer que está marcado nem que caiu", async () => {
@@ -192,17 +206,56 @@ describe("agenda_marcar", () => {
     expect(result.message).not.toContain("não respondeu");
   });
 
-  it("o texto da ferramenta manda perguntar uma coisa por vez, na ordem, e confirmar o e-mail soletrando", () => {
+  it("o texto da ferramenta manda perguntar uma coisa por vez, na ordem, e nunca pedir e-mail por voz", () => {
     const tool = createAgendaMarcar();
     const text = tool.description;
 
     expect(text.indexOf("o nome")).toBeLessThan(text.indexOf("a empresa"));
-    expect(text.indexOf("a empresa")).toBeLessThan(text.indexOf("o e-mail"));
-    expect(text.indexOf("o e-mail")).toBeLessThan(text.indexOf("o processo"));
+    expect(text.indexOf("a empresa")).toBeLessThan(text.indexOf("o processo"));
     expect(text).toContain("UMA coisa por vez");
-    expect(text).toContain("soletre");
+    expect(text).toContain("NÃO peça e-mail por voz");
+    expect(text).not.toContain("soletr");
     // Todos opcionais: agenda que não exige nada (Google, Cal sem campo obrigatório) continua marcando como antes.
     expect(tool.parameters).toMatchObject({ required: ["service_type", "starts_at", "confirmed"] });
+  });
+
+  describe("chamada pelo navegador (sem telefone) no Cal.com", () => {
+    const semTelefone = () => {
+      const ctx = contextoDaAgenda();
+      const one = (async (sql: string) => (sql.includes("as phone from calls") ? { phone: null } : ctx.q.one(sql))) as typeof ctx.q.one;
+      return { ...ctx, q: { ...ctx.q, one } };
+    };
+    const calcom = (answers: Array<{ status: number; body: unknown }>) => {
+      const seen: unknown[] = [];
+      const fetch = (async (_url: string, init: { body?: string }) => {
+        seen.push(init.body ? JSON.parse(init.body) : undefined);
+        const answer = answers.shift() ?? { status: 500, body: {} };
+        return new Response(JSON.stringify(answer.body), { status: answer.status });
+      }) as unknown as typeof globalThis.fetch;
+      return { seen, net: { fetch, lookup: async () => ["93.184.216.34"] } };
+    };
+    const base = { apiKey: "cal_live_teste", timezone: "America/Sao_Paulo", services: [{ name: "Visita", eventTypeId: 7 }] };
+
+    it("com o e-mail técnico da empresa, marca com ele e põe o nome nas notas", async () => {
+      const { seen, net } = calcom([{ status: 201, body: { status: "success", data: { uid: "bk_web", start: "2026-11-18T17:00:00.000Z" } } }]);
+      const agenda = createCalcomAgenda({ ...base, fallbackEmail: "reservas@ozavo.test" }, net);
+      const result = await createAgendaMarcar({ agenda }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true, name: "Carla Teste" }, semTelefone());
+      expect(result).toMatchObject({ ok: true, data: { appointmentId: "bk_web" } });
+      expect(seen[0]).toMatchObject({ attendee: { name: "Carla Teste", email: "reservas@ozavo.test" }, bookingFieldsResponses: { notes: expect.stringContaining("Nome: Carla Teste. Telefone: não há") } });
+    });
+
+    it("sem e-mail técnico e sem e-mail da pessoa, o 400 do Cal.com vira pendência humana com o motivo mascarado no diagnóstico", async () => {
+      const recusa = { status: "error", error: { message: "Attendee must have at least one contact method (email or phone number)", details: { name: "Carla Teste" } } };
+      const { net } = calcom([{ status: 400, body: recusa }]);
+      vi.mocked(createFollowUp).mockClear();
+      const result = await createAgendaMarcar({ agenda: createCalcomAgenda(base, net) }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true, name: "Carla Teste" }, semTelefone());
+      expect(result).toMatchObject({ ok: false, data: { followUpId: "pending-1" } });
+      expect(createFollowUp).toHaveBeenCalledOnce();
+      expect(result.message).not.toContain("e-mail");
+      expect(result.diagnostic).toContain("HTTP 400");
+      expect(result.diagnostic).toContain("at least one contact method");
+      expect(result.diagnostic).not.toContain("Carla");
+    });
   });
 
   it("nome, e-mail, empresa e processo são texto sobre quem ligou: a linha do tempo não os guarda", () => {

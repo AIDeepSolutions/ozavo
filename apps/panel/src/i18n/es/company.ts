@@ -53,6 +53,8 @@ const company: CompanyDictionary = {
   calcomKey: "Clave de API de Cal.com",
   calcomKeyHint: "En Cal.com, Settings > Developer > API Keys.",
   keyKept: "En blanco, mantiene la clave guardada",
+  calcomFallbackEmail: "Correo técnico para reservas sin contacto",
+  calcomFallbackEmailHint: "Opcional. Solo se usa cuando la llamada no tiene teléfono y la persona no dio correo, como en la llamada por el navegador. Use un correo de su empresa: Cal.com envía la confirmación a él, y el nombre de quien llamó va en las notas de la reserva. El agente nunca pide correo por voz.",
   services: "Tipos de atención",
   servicesHint: "El nombre que el agente usa en la conversación. Escriba el mismo nombre en las instrucciones del agente.",
   serviceName: "Nombre",

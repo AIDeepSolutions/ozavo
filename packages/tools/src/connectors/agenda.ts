@@ -60,7 +60,7 @@ export interface BookRequest {
   callId: string;
   /** O nome que a pessoa disse, quando disse. A agenda que exige nome recebe um genérico sem ele. */
   attendeeName?: string;
-  /** O e-mail que a pessoa soletrou e confirmou, já validado pela ferramenta. */
+  /** O e-mail que a pessoa deu por escrito, já validado pela ferramenta. A ligação nunca o pede por voz. */
   attendeeEmail?: string;
   /** O telefone da ligação, em E.164. Nunca vem do modelo. */
   attendeePhone?: string;

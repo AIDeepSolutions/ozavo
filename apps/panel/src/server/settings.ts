@@ -185,7 +185,7 @@ const serviceName = z.string().trim().min(1).max(80);
 // segredo em branco mantém o gravado só para o MESMO destino (a mesma conta do Cal.com, o mesmo
 // cliente OAuth do Google); o token de renovação do Google só vem pela autorização, nunca da tela.
 const agendaConnector = setting<
-  | { type: "calcom"; apiKey?: string; timezone: string; services: Array<{ name: string; eventTypeId: number }> }
+  | { type: "calcom"; apiKey?: string; timezone: string; services: Array<{ name: string; eventTypeId: number }>; fallbackEmail?: string }
   | {
       type: "google_calendar";
       clientId: string;
@@ -218,6 +218,8 @@ const agendaConnector = setting<
       apiKey: z.string().trim().min(1).max(500).optional(),
       timezone: timeZone,
       services: z.array(z.object({ name: serviceName, eventTypeId: z.number().int().positive() })).min(1).max(30),
+      // Opcional: o e-mail técnico da empresa para a reserva sem telefone e sem e-mail da pessoa.
+      fallbackEmail: z.string().trim().toLowerCase().email().max(254).optional(),
     }),
     z.object({
       type: z.literal("google_calendar"),
@@ -250,7 +252,7 @@ const agendaConnector = setting<
     if (value.type === "calcom") {
       const apiKeyEnc = value.apiKey ? encryptSecret(value.apiKey, key) : kept.success && kept.data.type === "calcom" ? kept.data.apiKeyEnc : undefined;
       if (apiKeyEnc === undefined) throw new ApiError(400, "token_required", "Enter the Cal.com API key.");
-      return { type: "calcom", apiKeyEnc, timezone: value.timezone, services: value.services };
+      return { type: "calcom", apiKeyEnc, timezone: value.timezone, services: value.services, ...(value.fallbackEmail && { fallbackEmail: value.fallbackEmail }) };
     }
     if (value.workStart >= value.workEnd) throw new ApiError(400, "validation_error", "workEnd: the working day must end after it starts.");
     if (value.type === "google_service_account") {
