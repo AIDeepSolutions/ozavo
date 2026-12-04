@@ -113,13 +113,37 @@ describe("rodízio de chaves da Cartesia", () => {
     expect(moves(t.callLog)).toEqual(["principal → backup 1 (quota_exceeded)", "backup 1 → backup 2 (quota_exceeded)"]);
   });
 
+  it("quota depois do primeiro PCM encerra a fala sem repetir e deixa a próxima usar a reserva", async () => {
+    const t = await setup([BKP1]);
+    t.tts.speak("turn-1", "Primeira parte.", false);
+    await t.server.waitFor((m) => m.context_id === "turn-1");
+    t.server.send(chunk("turn-1"));
+    await until(() => t.log.audio.length === 1);
+    t.server.send(quota("turn-1"));
+    await until(() => t.callLog.length === 1);
+    expect(t.log.done).toEqual([]);
+
+    t.tts.speak("turn-1", "Trecho final que ainda vinha do modelo.", true);
+    t.tts.speak("turn-2", "Próxima fala.", true);
+    await t.server.waitFor((m) => m.context_id === "turn-2");
+    expect(t.server.unread).toEqual([]);
+    t.server.send(chunk("turn-2"));
+    t.server.send({ type: "done", context_id: "turn-2" });
+    await until(() => t.log.done.includes("turn-2"));
+
+    expect(t.log.done).toEqual(["turn-1", "turn-2"]);
+    expect(t.log.audio).toHaveLength(2);
+    expect(t.log.errors).toEqual([]);
+    expect(t.keyInUse()).toBe(BKP1);
+  });
+
   it("(c) erro que não é de crédito (limite de concorrência, voz inválida) não troca de chave", async () => {
     const t = await setup([BKP1, BKP2]);
     t.tts.speak("turn-1", "Oi.", true);
     await t.server.waitFor((m) => m.context_id === "turn-1");
     t.server.send({ type: "error", status_code: 429, error_code: "concurrency_limited", title: "Too many concurrent requests", message: "You have exceeded your plan's concurrency limit.", context_id: "turn-1" });
-    t.server.send({ type: "error", status_code: 400, error_code: "invalid_voice", title: "Bad request", message: "voice not found", context_id: "turn-1" });
-    t.server.send({ type: "error", status_code: 500, title: "Internal", message: "server error", context_id: "turn-1" });
+    t.server.send({ type: "error", status_code: 400, error_code: "voice_not_found", title: "Bad request", message: "voice quota validation failed", context_id: "turn-1" });
+    t.server.send({ type: "error", status_code: 503, title: "Unavailable", message: "quota service unavailable", context_id: "turn-1" });
     await until(() => t.log.errors.length === 3);
 
     expect(t.log.errors).toEqual(Array(3).fill("Cartesia: o provedor recusou a síntese"));
@@ -217,6 +241,26 @@ describe("rodízio de chaves da Cartesia", () => {
       openCartesiaFailoverTts({ primaryKey: PRIMARY, ring, voiceId: "v", language: "pt-BR", clock: time.clock, url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}` }, handlers),
     ).rejects.toThrow("Cartesia: a conta da chave em uso ficou sem crédito");
   });
+
+  it("handshake recusado da reserva não anuncia que a síntese mudou de chave", async () => {
+    const server = new WebSocketServer({ port: 0, host: "127.0.0.1", verifyClient: (info, done) => done(info.req.headers["x-api-key"] === PRIMARY, 401) });
+    await once(server, "listening");
+    stops.push(() => new Promise((resolve) => server.close(() => resolve())));
+    const connected = once(server, "connection");
+    const time = manualClock();
+    const rotations: CartesiaKeyRotation[] = [];
+    const ring = createCartesiaKeyRing({ clock: time.clock, reserves: [BKP1] });
+    const { handlers, log } = recorder();
+    const tts = await openCartesiaFailoverTts(
+      { primaryKey: PRIMARY, ring, onRotation: (r) => rotations.push(r), voiceId: "v", language: "pt-BR", clock: time.clock, url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}` },
+      handlers,
+    );
+    stops.unshift(() => tts.close());
+    const [socket] = await connected;
+    socket.send(JSON.stringify(quota("turn-1")));
+    await until(() => log.errors.length === 1);
+    expect(rotations).toEqual([]);
+  });
 });
 
 describe("anel de chaves", () => {
@@ -242,16 +286,33 @@ describe("anel de chaves", () => {
     expect(ring.current("sk_car_outra_empresa_FALSA").position).toBe(0);
   });
 
-  it("reservas vazias ou repetidas não contam", () => {
-    const ring = createCartesiaKeyRing({ clock: manualClock().clock, reserves: [PRIMARY, "", undefined, BKP2] });
-    expect(ring.exhausted(PRIMARY, 0)).toEqual({ key: BKP2, position: 1 });
-    expect(ring.exhausted(PRIMARY, 1)).toBeUndefined();
+  it.each([undefined, "", PRIMARY])("BKP2 preserva a posição quando BKP1 é ausente, vazio ou duplicado (%j)", (first) => {
+    const rotations: CartesiaKeyRotation[] = [];
+    const ring = createCartesiaKeyRing({ clock: manualClock().clock, reserves: [first, BKP2], onRotation: (r) => rotations.push(r) });
+    expect(ring.exhausted(PRIMARY, 0)?.position).toBe(2);
+    expect(ring.exhausted(PRIMARY, 2)).toBeUndefined();
+    expect(moves(rotations)).toEqual(["principal → backup 2 (quota_exceeded)", "backup 2 → nenhuma (quota_exceeded)"]);
+  });
+
+  it("uma ligação antiga segue para BKP2 após o reset sem mudar a posição das novas ligações", () => {
+    const time = manualClock();
+    const ring = createCartesiaKeyRing({ clock: time.clock, reserves: [BKP1, BKP2] });
+    expect(ring.exhausted(PRIMARY, 0)?.position).toBe(1);
+    time.advance(CARTESIA_RETRY_PRIMARY_MS);
+    expect(ring.current(PRIMARY).position).toBe(0);
+    expect(ring.exhausted(PRIMARY, 1)?.position).toBe(2);
+    expect(ring.current(PRIMARY).position).toBe(0);
   });
 
   it("só crédito/cota é falta de crédito", () => {
     expect(isCartesiaQuotaError({ error_code: "quota_exceeded", status_code: 429 })).toBe(true);
     expect(isCartesiaQuotaError({ status_code: 402 })).toBe(true);
-    expect(isCartesiaQuotaError({ message: "Insufficient credits to complete this request" })).toBe(true);
+    expect(isCartesiaQuotaError({ status_code: 402, error_code: null })).toBe(true);
+    expect(isCartesiaQuotaError({ message: "Insufficient credits to complete this request" })).toBe(false);
+    expect(isCartesiaQuotaError({ status_code: 503, message: "quota service unavailable" })).toBe(false);
+    expect(isCartesiaQuotaError({ status_code: 503, error_code: "quota_exceeded" })).toBe(false);
+    expect(isCartesiaQuotaError({ status_code: 400, error_code: "voice_not_found", message: "voice quota validation failed" })).toBe(false);
+    expect(isCartesiaQuotaError({ status_code: 402, error_code: "voice_not_found" })).toBe(false);
     expect(isCartesiaQuotaError({ error_code: "concurrency_limited", status_code: 429, message: "quota" })).toBe(false);
     expect(isCartesiaQuotaError({ status_code: 429, message: "concurrency limit of 2" })).toBe(false);
     expect(isCartesiaQuotaError({ status_code: 500, message: "server error" })).toBe(false);

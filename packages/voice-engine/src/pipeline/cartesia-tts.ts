@@ -77,6 +77,12 @@ export interface TtsHandlers {
   error(error: Error): void;
   /** A conexão caiu sem ninguém pedir. */
   failed(error: Error): void;
+  /**
+   * Só no rodízio de chaves: o contexto já recebeu PCM e a conexão vai ser trocada. Devolve `true` se
+   * esse PCM ainda não tocou e foi descartado (a fala pode sair inteira de novo); `false` ou ausente:
+   * o áudio já é som, e o contexto não é sintetizado de novo.
+   */
+  restart?(contextId: string): boolean;
 }
 
 export interface CartesiaTts {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { BridgeStore, sharedBridgeStore } from "../pipeline/bridge";
 import { encodePipelineKey, InvalidPipelineKeyError, parsePipelineKey, pipelineCredentials } from "../pipeline/credentials";
 import type { TurnMetrics } from "../pipeline/session";
-import { pcm16ToUlaw } from "../resample";
+import { pcm16ToUlaw, ulawToPcm16 } from "../resample";
 import { expireAtOnce, startFakeHttp } from "../testing/fake-http";
 import { manualClock, startFakeSse, startFakeWs, textChunk, toolChunk, until, usageChunk, type SseReply } from "../testing/fake-pipeline";
 import type { LlmCallInfo, ProviderKeyRotation, ToolSpec, VoiceSession } from "../types";
@@ -258,6 +259,26 @@ describe("motor deepgram-openrouter-cartesia (contrato com servidores falsos)", 
     expect(t.log.events).toEqual([]);
     expect(rotations).toEqual([{ provider: "cartesia", from: "principal", to: "backup 1", reason: "quota_exceeded" }]);
     expect(JSON.stringify(rotations)).not.toContain("sk_car");
+  });
+
+  it("quota no meio da frase de ponte descarta o PCM parcial e guarda só a síntese completa da reserva", async () => {
+    const voiceId = "voz-teste-ponte-rodizio";
+    const bridgeKey = BridgeStore.keyOf(voiceId, "pt");
+    const ring = createCartesiaKeyRing({ clock: manualClock().clock, reserves: ["reserva-ponte-falsa"] });
+    const t = await setup({ voiceId, extra: { cartesiaKeys: ring } });
+    const original = await t.cartesia.waitFor((m) => m.context_id === "bridge-1");
+    t.cartesia.send({ type: "chunk", data: ulawOf(160), context_id: "bridge-1" });
+    t.cartesia.send({ type: "error", status_code: 402, error_code: "quota_exceeded", context_id: "bridge-1" });
+    await until(() => t.cartesia.request.headers["x-api-key"] === "reserva-ponte-falsa");
+    expect(await t.cartesia.waitFor((m) => m.context_id === "bridge-1")).toMatchObject({ transcript: original.transcript });
+    const complete = ulawOf(320);
+    t.cartesia.send({ type: "chunk", data: complete, context_id: "bridge-1" });
+    t.cartesia.send({ type: "done", context_id: "bridge-1" });
+    await t.cartesia.waitFor((m) => m.context_id === "bridge-2");
+
+    expect(sharedBridgeStore.get(bridgeKey).at(0)?.pcm).toEqual(ulawToPcm16(Buffer.from(complete, "base64")));
+    expect(t.log.audio).toEqual([]);
+    expect(t.log.events).toEqual([]);
   });
 
   it("sem crédito e sem reserva: `error` seguido de `closed`, como antes do rodízio", async () => {
