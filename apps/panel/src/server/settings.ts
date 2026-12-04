@@ -2,6 +2,7 @@ import { createPrivateKey } from "node:crypto";
 import {
   DEFAULT_INBOUND_LIMIT,
   DEFAULT_VOICEMAIL_MAX_SECONDS,
+  FINANCE_PROFILE_SETTING,
   INBOUND_LIMIT_SETTING,
   PLAN_ALERT_WEBHOOK_SETTING,
   PLAN_ALERT_WHATSAPP_SETTING,
@@ -314,6 +315,8 @@ export async function settingDefinition(key: string): Promise<Setting | undefine
   const definitions: Record<string, Setting> = {
     "engine.default": plain(z.string().refine((id) => engines.some((engine) => engine.id === id), "unknown voice engine")),
     "whatsapp.connector": connector,
+    // Ausente vale `false`: o perfil financeiro não vê cobrança até a organização habilitar.
+    [FINANCE_PROFILE_SETTING]: plain(z.boolean()),
     // Ausente vale `false`: o envio para quem ligou pede confirmação humana (o número exibido é forjável).
     "whatsapp.trust_caller_id": plain(z.boolean()),
     // Ausente vale `false`: o aviso de fim de ligação pelo WhatsApp nasce desligado.

@@ -1,4 +1,4 @@
-import { decryptSecret, encryptSecret, withOrg } from "@ozavo/core";
+import { decryptSecret, encryptSecret, isStaffRole, withOrg } from "@ozavo/core";
 import { AGENDA_CONNECTOR_KEY, exchangeGoogleCode, storedAgendaConnector } from "@ozavo/tools/agenda";
 import { findSession, readCookie, serverDeps, SESSION_COOKIE } from "../../../../../../server/context";
 import { googleRedirectUri, readOAuthState } from "../../../../../../server/oauth-state";
@@ -18,7 +18,7 @@ export async function GET(request: Request): Promise<Response> {
   if (url.searchParams.get("error")) return back("failed&reason=denied");
   if (!code || !state) return back("failed&reason=invalid_state");
   const session = await findSession(deps, readCookie(request, SESSION_COOKIE));
-  if (!session || session.organizationId !== state.organizationId || session.userId !== state.userId) return back("failed&reason=session");
+  if (!session || !isStaffRole(session.role) || session.organizationId !== state.organizationId || session.userId !== state.userId) return back("failed&reason=session");
 
   const stored = await withOrg(deps.db, state.organizationId, async (q) => storedAgendaConnector.safeParse((await q.one<{ value: unknown }>("select value from settings where key = $1", [AGENDA_CONNECTOR_KEY]))?.value));
   if (!stored.success || stored.data.type !== "google_calendar") return back("failed&reason=not_google");

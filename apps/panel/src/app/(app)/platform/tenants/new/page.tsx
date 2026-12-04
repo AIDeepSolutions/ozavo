@@ -11,7 +11,7 @@ import { Button, Field, Notice, PageHeader, Panel, Select, TextInput } from "../
 import { reaisToCents, wholeNumber } from "../../../../../ui/platform-tenants";
 import { InviteLinkCard, useTenantsDict, useTenantsError } from "../shared";
 
-const PLANS = ["starter", "pro", "growth", "scale", "custom"] as const;
+const PLANS = ["starter", "pro", "growth", "scale", "essencial", "crescimento", "performance", "custom"] as const;
 type Plan = (typeof PLANS)[number];
 type Status = "active" | "suspended";
 

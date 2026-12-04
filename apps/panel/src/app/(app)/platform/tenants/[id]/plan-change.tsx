@@ -11,7 +11,7 @@ import { Button, Field, Notice, Panel, Select, TextInput } from "../../../../../
 import { centsToReais, reaisToCents, wholeNumber, type TenantDetail } from "../../../../../ui/platform-tenants";
 import { useTenantsDict, useTenantsError } from "../shared";
 
-const PLANS = ["starter", "pro", "growth", "scale", "custom"] as const;
+const PLANS = ["starter", "pro", "growth", "scale", "essencial", "crescimento", "performance", "custom"] as const;
 type Plan = (typeof PLANS)[number];
 type Rule = "pause_outbound" | "bill_overage";
 type Invalid = Partial<Record<"price" | "minutes" | "channels" | "overagePrice", true>>;

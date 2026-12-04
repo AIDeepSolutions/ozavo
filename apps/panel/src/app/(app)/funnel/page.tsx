@@ -8,7 +8,7 @@ import { useDict } from "../../../i18n/provider";
 import { api, useApi } from "../../../ui/api";
 import { useAction, useErrorText } from "../../../ui/errors";
 import { Button, Field, Notice, PageHeader, Panel, Select, TextArea, TextInput } from "../../../ui/kit";
-import { useCanConfigure } from "../../../ui/me";
+import { useCan } from "../../../ui/me";
 interface Report {
   items: FunnelOpportunity[]; contacts: number; enrolled: number; losses: Record<string, number>; csv: string;
   stages: { stage: FunnelStage; count: number; reached: number; conversion: number | null }[];
@@ -19,7 +19,7 @@ function download(csv: string, name: string) {
   const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
 }
 export default function FunnelPage() {
-  const t = useDict(ptBR,en,es); const errors = useErrorText(); const canConfigure = useCanConfigure();
+  const t = useDict(ptBR,en,es); const errors = useErrorText(); const canConfigure = useCan("funnel.import");
   const [from,setFrom] = useState(""); const [until,setUntil] = useState(""); const [source,setSource] = useState("");
   const query = new URLSearchParams(); if (from) query.set("from",from); if (until) query.set("until",until); if (source) query.set("source",source);
   const report = useApi<Report>(`/funnel?${query}`);

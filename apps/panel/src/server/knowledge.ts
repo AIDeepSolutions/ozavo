@@ -141,6 +141,7 @@ export function handleUpload<R>(fn: (args: UploadArgs) => Promise<R>, after?: (r
     return handle<z.ZodType<undefined>, R>(
       {
         configure: true,
+        capability: "knowledge.write",
         before: async ({ request: incoming }) => {
           upload = await readKnowledgeUpload(incoming);
         },

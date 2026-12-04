@@ -1,4 +1,4 @@
-import { appRoleBypassesRls, dbTransport, queueHealth, withOrg, withSystem, type OrgQuery } from "@ozavo/core";
+import { appRoleBypassesRls, dbTransport, isStaffRole, queueHealth, withOrg, withSystem, type OrgQuery } from "@ozavo/core";
 import { ApiError, SESSION_COOKIE, findSession, handlePublic, readCookie, type Session } from "../../../../../server/context";
 import { keyCheckSetting, readKeyCheck } from "../../../../../server/engine-key";
 import { agentLine, anonymousEngineLine, databaseLine, engineLine, healthReport, panelLine, routinesLine, telephonyLine, trunkLine, voiceLine, whatsappCallsLine, whatsappLine, type EngineKeys, type HealthCheck, type HealthId } from "../../../../../server/health";
@@ -46,7 +46,9 @@ const report = handlePublic({}, async ({ request, deps }) => {
     bypassesRls = await appRoleBypassesRls(deps.db);
     // A sessão vem antes do motor: com ela, as chaves e os testes são só da organização dela; sem
     // ela, a soma da instalação, que a linha pública mostra sem detalhe.
-    session = await findSession(deps, token);
+    // Perfil da escola vê a saúde como quem não entrou: as linhas da organização são da equipe.
+    const found = await findSession(deps, token);
+    session = found && isStaffRole(found.role) ? found : null;
     const organizationId = session?.organizationId;
     engineKeys = organizationId ? await withOrg(deps.db, organizationId, readEngineKeys) : await withSystem(deps.db, readEngineKeys);
   } catch (error) {

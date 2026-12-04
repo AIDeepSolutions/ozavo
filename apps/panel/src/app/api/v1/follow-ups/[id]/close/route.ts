@@ -6,7 +6,7 @@ import { followUpsFor, requireFollowUpAccess } from "../../../../../../server/fo
 const body = z.object({ status: z.enum(["done", "canceled"]), note: z.string().trim().min(1).max(FOLLOW_UP_NOTE_MAX) });
 
 /** Fecha a pendência (feita, ou cancelada com motivo). Grava `follow_up_closed` na ligação de origem, sem a nota. */
-export const POST = handle({ body }, async ({ q, params, body: close, session, deps }) => {
+export const POST = handle({ capability: "followups.work", body }, async ({ q, params, body: close, session, deps }) => {
   const id = params.id ?? "";
   await requireFollowUpAccess(q, id, session);
   const result = await closeFollowUp(q, id, { status: close.status, note: close.note, closedBy: session.userId }, deps.clock.now());

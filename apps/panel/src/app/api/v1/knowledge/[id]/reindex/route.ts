@@ -4,7 +4,7 @@ import { translated } from "../../../../../../server/knowledge";
 
 /** Indexa de novo o texto já extraído, sem novo envio. A versão atual segue respondendo até a nova ficar pronta. */
 export const POST = handle(
-  { configure: true },
+  { configure: true, capability: "knowledge.write" },
   translated(async ({ q, params, session, deps }: HandlerArgs<undefined>) => {
     const now = deps.clock.now();
     const result = await reindexKnowledgeSource(q, params.id ?? "", session.userId, now);

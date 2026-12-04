@@ -1,4 +1,4 @@
-import { PLAN_CATALOG, getPlanSubscription, isPlatformOrganization, localDay, planSubscriptionInput, setPlanSubscription } from "@ozavo/core";
+import { PLAN_CATALOG, RECOVERY_ADDON, SCHOOL_PLAN_CATALOG, getPeriodUsage, getPlanSubscription, getSeatUsage, isPlatformOrganization, localDay, planSubscriptionInput, setPlanSubscription } from "@ozavo/core";
 import { handle } from "../../../../../server/context";
 
 /**
@@ -6,9 +6,12 @@ import { handle } from "../../../../../server/context";
  * `platform` diz se quem pede pode gravar: organização da plataforma e papel de plataforma `admin`
  * (MT-15). A tela de uma empresa cliente, ou de quem não tem o papel, fica só de leitura.
  */
-export const GET = handle({}, async ({ q, session }) => ({
+export const GET = handle({ capability: "billing.read" }, async ({ q, session, deps }) => ({
   subscription: await getPlanSubscription(q),
   catalog: PLAN_CATALOG,
+  school: { catalog: SCHOOL_PLAN_CATALOG, recoveryAddon: RECOVERY_ADDON },
+  seats: await getSeatUsage(q, deps.clock.now()),
+  consumedSeconds: (await getPeriodUsage(q, deps.clock.now()))?.consumedSeconds ?? 0,
   platform: session.platformRole === "admin" && (await isPlatformOrganization(q)),
 }));
 

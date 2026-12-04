@@ -3,7 +3,7 @@ import type { StoredCallAnalysis } from "@ozavo/core";
 import type { EngineVoice, ProcessingLocation } from "@ozavo/voice-engine";
 import type { KeyCheckView } from "../server/engine-key";
 import type { HealthLine, HealthStatus } from "../server/health";
-export type Role = "owner" | "admin" | "operator";
+export type Role = "owner" | "admin" | "operator" | "manager" | "attendant" | "finance" | "auditor" | "commercial";
 export interface Me {
   name: string;
   email: string;
@@ -288,7 +288,8 @@ export interface Setting<T> {
   value: T | null;
 }
 
-export type PlanId = "starter" | "pro" | "growth" | "scale" | "custom";
+export type SchoolPlanId = "essencial" | "crescimento" | "performance";
+export type PlanId = "starter" | "pro" | "growth" | "scale" | "custom" | SchoolPlanId;
 export type OverageRule = "pause_outbound" | "bill_overage";
 
 export interface PlanSubscription {
@@ -299,13 +300,27 @@ export interface PlanSubscription {
   overagePriceCentsPerMinute: number;
   maxConcurrentCalls: number;
   cycleStartedOn: string;
+  includedTextCredits: number | null;
+  includedSends: number | null;
+  maxUsers: number | null;
+}
+
+interface SchoolPlanView {
+  monthlyPriceCents: number | null;
+  includedTextCredits: number;
+  includedMinutes: number;
+  includedSends: number;
+  maxUsers: number;
 }
 
 export interface PlanState {
   subscription: PlanSubscription | null;
   /** Esta organização administra a instalação: só ela grava plano e limites. */
   platform: boolean;
-  catalog: Record<Exclude<PlanId, "custom">, { monthlyPriceCents: number; includedMinutes: number; maxConcurrentCalls: number }>;
+  school: { catalog: Record<SchoolPlanId, SchoolPlanView>; recoveryAddon: { includedTextCredits: number; includedMinutes: number; includedSends: number } };
+  seats: { used: number; max: number | null };
+  consumedSeconds: number;
+  catalog: Record<Exclude<PlanId, "custom" | SchoolPlanId>, { monthlyPriceCents: number; includedMinutes: number; maxConcurrentCalls: number }>;
 }
 
 export interface OperationSettings {

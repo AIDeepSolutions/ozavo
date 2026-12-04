@@ -1,6 +1,6 @@
 "use client";
 
-import type { InternalView, SaleSimulation } from "@ozavo/core";
+import type { InternalView, SaleSimulation, SchoolPlanDefinition, SchoolPlanId } from "@ozavo/core";
 import { useState, type FormEvent } from "react";
 import en from "../../../../i18n/en/platform-simulator";
 import es from "../../../../i18n/es/platform-simulator";
@@ -67,7 +67,51 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-export default function PlatformSimulatorPage() {
+/**
+ * Exemplo de escola: os planos da especificação "Ozavo Educação" (RF-13), como estão no catálogo.
+ * Sem preço na especificação, a mensalidade aparece "a definir"; nada aqui é inventado.
+ */
+function SchoolExample({ plans }: { plans: Readonly<Record<SchoolPlanId, SchoolPlanDefinition>> }) {
+  const t = useDict(ptBR, en, es);
+  const locale = useLocale();
+  const number = (value: number): string => value.toLocaleString(locale);
+  return (
+    <div className="min-w-0">
+      <Panel title={t.school.title} description={t.school.lead}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[0.92rem]">
+            <caption className="sr-only">{t.school.title}</caption>
+            <thead className="text-[0.87rem] font-bold text-muted">
+              <tr>
+                <th scope="col" className="py-2 pr-4">{t.columns.plan}</th>
+                <th scope="col" className="py-2 pr-4">{t.school.columns.text}</th>
+                <th scope="col" className="py-2 pr-4">{t.school.columns.voice}</th>
+                <th scope="col" className="py-2 pr-4">{t.school.columns.sends}</th>
+                <th scope="col" className="py-2 pr-4">{t.school.columns.users}</th>
+                <th scope="col" className="py-2">{t.columns.price}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {(Object.keys(plans) as SchoolPlanId[]).map((id) => (
+                <tr key={id}>
+                  <th scope="row" className="py-3 pr-4">{t.school.plans[id]}</th>
+                  <td className="data py-3 pr-4">{number(plans[id].includedTextCredits)}</td>
+                  <td className="data py-3 pr-4">{number(plans[id].includedMinutes)}</td>
+                  <td className="data py-3 pr-4">{number(plans[id].includedSends)}</td>
+                  <td className="data py-3 pr-4">{number(plans[id].maxUsers)}</td>
+                  <td className="py-3">{plans[id].monthlyPriceCents === null ? t.school.priceTbd : formatBrl(plans[id].monthlyPriceCents, locale)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[0.87rem] text-muted">{t.school.source}</p>
+      </Panel>
+    </div>
+  );
+}
+
+export default function PlatformSimulatorPage({ schoolPlans }: { schoolPlans: Readonly<Record<SchoolPlanId, SchoolPlanDefinition>> }) {
   const t = useDict(ptBR, en, es);
   const locale = useLocale();
   const errorText = useErrorText();
@@ -124,6 +168,8 @@ export default function PlatformSimulatorPage() {
           {error ? <Notice tone="fail">{error}</Notice> : null}
         </form>
       </Panel>
+
+      <SchoolExample plans={schoolPlans} />
 
       {sim ? (
         <>

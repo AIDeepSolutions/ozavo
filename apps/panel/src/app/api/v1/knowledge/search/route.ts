@@ -25,6 +25,7 @@ export const POST = handle<typeof body, Plan>(
   {
     body,
     configure: true,
+    capability: "knowledge.write",
     after: async (plan, { body: input, org, deps }) => {
       const started = performance.now();
       if (plan.sourceIds.length === 0) return { hits: [], ms: 0, tokens: 0, costMicrocents: 0 };

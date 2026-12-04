@@ -7,7 +7,7 @@ const platformTenants = {
   listAlert: { usage: "Franquia em {n}%", breaker: "Disjuntor em {n} linha(s)", none: "Nenhum" },
   status: { active: "Ativa", suspended: "Suspensa", cancelled: "Cancelada" },
   origin: { asaas: "Asaas", panel: "Manual, pelo painel", api: "API ({source})", unknown: "Manual" },
-  plans: { starter: "Starter", pro: "Pro", growth: "Growth", scale: "Scale", custom: "Personalizado" },
+  plans: { starter: "Starter", pro: "Pro", growth: "Growth", scale: "Scale", custom: "Personalizado", essencial: "Essencial", crescimento: "Crescimento", performance: "Performance" },
   noPlan: "Sem plano",
   usageOf: "{used} de {total} min",
   minutes: "{n} min",

@@ -1,6 +1,7 @@
 const common = {
   nav: {
     funnel: "Funil",
+    collection: "Cobrança (demo)",
     calls: "Chamadas",
     approvals: "Aprovações",
     followUps: "Pendências",
@@ -15,6 +16,7 @@ const common = {
     platformFinops: "FinOps das empresas",
     platformAudit: "Trilha da plataforma",
     platformSimulator: "Simulador de venda",
+    audit: "Trilha de eventos",
     settings: "Configurações",
   },
   actions: {
@@ -44,7 +46,7 @@ const common = {
     followUpGone: "Pendência apagada pelo prazo de guarda.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Dono", admin: "Administrador", operator: "Operador" },
+  roles: { owner: "Dono", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atendimento", finance: "Financeiro", auditor: "Auditor", commercial: "Comercial" },
   health: {
     allOk: "Tudo funcionando",
     attention: "Pedem atenção: {n}",
@@ -65,6 +67,8 @@ const common = {
   noAgent: "Sem agente",
   readOnly: "Seu papel é de operador: você acompanha chamadas e responde aprovações. Para alterar esta tela, fale com um dono ou administrador.",
   errors: {
+    user_limit: "O plano não tem vaga para mais uma pessoa. Desative alguém ou revogue um convite.",
+    profile_disabled: "O perfil financeiro não está habilitado nesta organização.",
     invalid_csv: "CSV inválido: confira aspas e separadores.",
     invalid_csv_columns: "Use as colunas do modelo CSV, sem repetir ou omitir cabeçalhos.",
     csv_too_large: "O arquivo excede 2 MB.",

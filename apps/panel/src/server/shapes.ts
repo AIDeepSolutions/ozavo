@@ -1,4 +1,4 @@
-import { checkVocabulary, callerDisplayNameSchema, toE164, type OrgQuery } from "@ozavo/core";
+import { TEAM_ROLES, checkVocabulary, callerDisplayNameSchema, toE164, type OrgQuery } from "@ozavo/core";
 import { z } from "zod";
 import { DEFAULT_LLM_PROFILE, LLM_PROFILE_IDS } from "@ozavo/voice-engine/llm-profile";
 import { ApiError } from "./context";
@@ -125,7 +125,7 @@ export const CALL_STATUSES = ["ringing", "in_progress", "transferred", "complete
 /** O dono das pendências de um agente é uma pessoa ativa da organização; outra coisa é recusada com motivo. */
 export async function requireActiveOwner(q: OrgQuery, userId: string | null | undefined): Promise<void> {
   if (userId === null || userId === undefined) return;
-  if (!(await q.one("select 1 from users where id = $1 and disabled_at is null for share", [userId]))) {
+  if (!(await q.one("select 1 from users where id = $1 and disabled_at is null and role not in ('finance', 'auditor', 'commercial') for share", [userId]))) {
     throw new ApiError(400, "owner_unavailable", "The follow-up owner must be an active person of this team.");
   }
 }
@@ -136,4 +136,4 @@ export async function requireAgent(q: OrgQuery, agentId: string): Promise<void> 
 
 /** Mesma regra do comando que cria o primeiro dono (`create-owner`): no mínimo 10 caracteres. */
 export const newPassword = z.string().min(10).max(1000);
-export const roleName = z.enum(["owner", "admin", "operator"]);
+export const roleName = z.enum(TEAM_ROLES);

@@ -145,9 +145,9 @@ describe("an invite is only as good as whoever created it", () => {
 });
 
 describe("an invite is only as good as the role of whoever created it", () => {
-  it("the query agrees with canManageRole on all nine pairs of creator role and invite role", async () => {
+  it("the query agrees with canManageRole on every pair of creator role and invite role", async () => {
     const pairs = TEAM_ROLES.flatMap((creatorRole) => TEAM_ROLES.map((inviteRole) => ({ creatorRole, inviteRole })));
-    expect(pairs).toHaveLength(9);
+    expect(pairs).toHaveLength(TEAM_ROLES.length ** 2);
     for (const { creatorRole, inviteRole } of pairs) {
       const created = await invite(orgA, { created_by: await member(orgA, creatorRole), role: inviteRole });
       const expected = canManageRole(creatorRole, inviteRole);
@@ -155,8 +155,17 @@ describe("an invite is only as good as the role of whoever created it", () => {
       const accepted = (await acceptInvite(app, created.token, { name: "Par", passwordHash: "h" }, now)).ok;
       expect({ creatorRole, inviteRole, found, accepted }).toEqual({ creatorRole, inviteRole, found: expected, accepted: expected });
     }
-    // A regra em si: dono gere todos, administrador não gere dono, operador não gere ninguém.
-    expect(TEAM_ROLES.map((actor) => TEAM_ROLES.filter((target) => canManageRole(actor, target)))).toEqual([["owner", "admin", "operator"], ["admin", "operator"], []]);
+    // A regra em si: dono gere todos, administrador não gere dono, operador e perfis não gerem ninguém.
+    expect(TEAM_ROLES.map((actor) => TEAM_ROLES.filter((target) => canManageRole(actor, target)))).toEqual([
+      ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor", "commercial"],
+      ["admin", "operator", "manager", "attendant", "finance", "auditor", "commercial"],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
   });
 
   // Estado montado direto no banco, SEM revogar: a recusa vem do core, não da revogação do painel.

@@ -3,6 +3,7 @@ import type { CommonDictionary } from "../pt-BR/common";
 const common: CommonDictionary = {
   nav: {
     funnel: "Funnel",
+    collection: "Collections (demo)",
     calls: "Calls",
     approvals: "Approvals",
     followUps: "Follow-ups",
@@ -17,6 +18,7 @@ const common: CommonDictionary = {
     platformFinops: "Companies FinOps",
     platformAudit: "Platform audit trail",
     platformSimulator: "Sales simulator",
+    audit: "Event trail",
     settings: "Settings",
   },
   actions: {
@@ -46,7 +48,7 @@ const common: CommonDictionary = {
     followUpGone: "Follow-up deleted by the retention period.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Owner", admin: "Administrator", operator: "Operator" },
+  roles: { owner: "Owner", admin: "Administrator", operator: "Operator", manager: "Manager", attendant: "Front desk", finance: "Finance", auditor: "Auditor", commercial: "Sales" },
   health: {
     allOk: "Everything is working",
     attention: "Need attention: {n}",
@@ -67,6 +69,8 @@ const common: CommonDictionary = {
   noAgent: "No agent",
   readOnly: "Your role is operator: you follow calls and answer approvals. To change this screen, talk to an owner or administrator.",
   errors: {
+    user_limit: "The plan has no seat for another person. Disable someone or revoke an invite.",
+    profile_disabled: "The finance profile is not enabled for this organization.",
     invalid_csv: "Invalid CSV: check quotes and delimiters.",
     invalid_csv_columns: "Use the CSV template columns without duplicate or missing headers.",
     csv_too_large: "The file exceeds 2 MB.",

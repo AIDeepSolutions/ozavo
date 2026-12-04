@@ -1,6 +1,7 @@
 "use client";
 
-import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { isStaffRole, roleAllows } from "@ozavo/core/profiles";
+import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,9 +16,11 @@ import { useDict, useLocale } from "../i18n/provider";
 import { api, useApi } from "./api";
 import { APPROVALS_CHANGED, ApprovalCard, isWaiting } from "./approval";
 import { BrandLogo, BrandSignature } from "./brand";
+import { canUseCollection } from "./collection-access";
 import { formatDateTime } from "./format";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
+import { profileSeesItem } from "./profile-nav";
 import type { Approval, HealthReport, HealthStatus, Me, PanelNotification } from "./types";
 import { UpdateIndicator } from "./update-indicator";
 
@@ -32,6 +35,7 @@ const NAV = [
   { href: "/calls", key: "calls", icon: PhoneCall },
   { href: "/approvals", key: "approvals", icon: SealQuestion },
   { href: "/funnel", key: "funnel", icon: ChartLineUp },
+  { href: "/collection", key: "collection", icon: Receipt },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },
@@ -40,6 +44,7 @@ const NAV = [
   { href: "/costs", key: "costs", icon: ChartBar },
   { href: "/finops", key: "finops", icon: Gauge },
   { href: "/team", key: "team", icon: UsersThree },
+  { href: "/audit", key: "audit", icon: ClockCounterClockwise },
   { href: "/platform/tenants", key: "tenants", icon: Buildings },
   { href: "/platform/finops", key: "platformFinops", icon: ChartLineUp },
   { href: "/platform/audit", key: "platformAudit", icon: ClockCounterClockwise },
@@ -208,7 +213,21 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   const tApprovals = useDict(ptBRApprovals, enApprovals, esApprovals);
   const pathname = usePathname();
   const now = useNow();
-  const approvals = useApi<Approval[]>("/approvals?status=pending");
+  const staff = isStaffRole(me.role);
+  const items = NAV.filter((item) =>
+    staff
+      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || canUseCollection(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
+      : profileSeesItem(me, item.key),
+  );
+  // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.
+  const outside = !staff && !items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const home = items[0]?.href;
+  const router = useRouter();
+  useEffect(() => {
+    if (outside && home) router.replace(home);
+  }, [outside, home, router]);
+  const notified = roleAllows(me.role, "notifications");
+  const approvals = useApi<Approval[]>(roleAllows(me.role, "approvals.decide") ? "/approvals?status=pending" : null);
   useLive(approvals.reload);
   useEffect(() => {
     window.addEventListener(APPROVALS_CHANGED, approvals.reload);
@@ -222,7 +241,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
     <nav aria-label={t.shell.mainNav} className="flex gap-1 overflow-x-auto lg:grid lg:overflow-visible">
       {/* Equipe só aparece para quem pode gerir. Empresas exige papel de plataforma (MT-15);
           o simulador comercial também atende a demo e operadores da plataforma. */}
-      {NAV.filter((item) => (item.key !== "team" || me.role !== "operator") && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || (me.salesSimulator === true || me.platform === true))).map(({ href, key, icon: Icon }) => {
+      {items.map(({ href, key, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
@@ -269,12 +288,12 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
         <div className="sticky top-0 flex h-dvh flex-col gap-6 px-3 py-5">
         <div className="flex items-center justify-between pr-1 pl-3">
           <Brand />
-          <NotificationBell align="left-0" />
+          {notified ? <NotificationBell align="left-0" /> : null}
         </div>
         {nav}
         <div className="mt-auto grid gap-3">
-          <UpdateIndicator />
-          <HealthIndicator />
+          {staff ? <UpdateIndicator /> : null}
+          {staff ? <HealthIndicator /> : null}
           <div className="border-t border-line pt-3 pl-2">{account}</div>
           <BrandSignature className="pl-2" />
         </div>
@@ -286,9 +305,9 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
           <div className="mr-auto">
             <Brand />
           </div>
-          <UpdateIndicator showVersion={false} />
-          <HealthIndicator />
-          <NotificationBell align="right-0" />
+          {staff ? <UpdateIndicator showVersion={false} /> : null}
+          {staff ? <HealthIndicator /> : null}
+          {notified ? <NotificationBell align="right-0" /> : null}
         </div>
         {nav}
       </header>
@@ -309,7 +328,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
             </div>
           </div>
         ) : null}
-        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{children}</main>
+        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{outside ? null : children}</main>
         <footer className="grid gap-3 border-t border-line px-4 py-3 lg:hidden">
           {account}
           <BrandSignature />

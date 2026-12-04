@@ -10,13 +10,14 @@ import { api, useApi } from "../../../ui/api";
 import { ActionStatus, ReadOnlyNotice, useAction, useErrorText } from "../../../ui/errors";
 import { formatBrl, formatDay, formatMoney, formatPhone } from "../../../ui/format";
 import { Badge, Button, Field, Notice, PageHeader, Panel, Select, Skeleton, Switch, TextInput } from "../../../ui/kit";
-import { useCanConfigure } from "../../../ui/me";
+import { useCanConfigure, useMe } from "../../../ui/me";
+import { BillingView, PlanLimits, isSchoolPlanId } from "./plan-limits";
 import type { Finops, OperationSettings, OverageRule, PlanId, PlanState } from "../../../ui/types";
 import { ConsolidatedPanel } from "./consolidated-panel";
 import { TalkSharePanel } from "./talk-share-panel";
 import { AlertDeliveryPanel } from "./alert-delivery-panel";
 
-const PLAN_ORDER: PlanId[] = ["starter", "pro", "growth", "scale", "custom"];
+const PLAN_ORDER: PlanId[] = ["starter", "pro", "growth", "scale", "essencial", "crescimento", "performance", "custom"];
 const RULES: OverageRule[] = ["pause_outbound", "bill_overage"];
 
 interface PlanDraft {
@@ -82,6 +83,10 @@ function Line({ label, value, strong, hint }: { label: string; value: string; st
 }
 
 export default function FinopsPage() {
+  return useMe()?.role === "finance" ? <BillingView /> : <FinopsOverview />;
+}
+
+function FinopsOverview() {
   const t = useDict(ptBR, en, es);
   const locale = useLocale();
   const errorText = useErrorText();
@@ -285,6 +290,8 @@ export default function FinopsPage() {
         </Panel>
       </div>
 
+      {plan.data.subscription && isSchoolPlanId(plan.data.subscription.plan) ? <PlanLimits state={plan.data} /> : null}
+
       <Panel title={t.planTitle} description={t.planLead}>
         <form
           className="grid gap-5"
@@ -300,6 +307,8 @@ export default function FinopsPage() {
                   <option key={id} value={id}>
                     {id === "custom"
                       ? t.plans.custom
+                      : isSchoolPlanId(id)
+                      ? fill(t.planOption, { name: t.plans[id], minutes: plan.data?.school.catalog[id].includedMinutes ?? 0, price: t.school.pending })
                       : fill(t.planOption, { name: t.plans[id], minutes: plan.data?.catalog[id].includedMinutes ?? 0, price: formatBrl(plan.data?.catalog[id].monthlyPriceCents ?? 0, locale) })}
                   </option>
                 ))}

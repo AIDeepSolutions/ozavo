@@ -17,14 +17,14 @@ describe("catálogo de planos", () => {
   it("plano do catálogo ignora valores mandados; o Personalizado exige os três", () => {
     const base = { overageRule: "pause_outbound" as const, overagePriceCentsPerMinute: 0 };
     const pro = planSubscriptionInput.parse({ ...base, plan: "pro", monthlyPriceCents: 1, includedMinutes: 1, maxConcurrentCalls: 99 });
-    expect(resolvePlan(pro)).toEqual(PLAN_CATALOG.pro);
+    expect(resolvePlan(pro)).toEqual({ ...PLAN_CATALOG.pro, includedTextCredits: null, includedSends: null, maxUsers: null });
 
     const missing = planSubscriptionInput.safeParse({ ...base, plan: "custom", monthlyPriceCents: 250_000 });
     expect(missing.success).toBe(false);
     expect(missing.error?.issues.map((issue) => issue.path.join("."))).toEqual(["includedMinutes", "maxConcurrentCalls"]);
 
     const custom = planSubscriptionInput.parse({ ...base, plan: "custom", monthlyPriceCents: 250_000, includedMinutes: 4000, maxConcurrentCalls: 20 });
-    expect(resolvePlan(custom)).toEqual({ monthlyPriceCents: 250_000, includedMinutes: 4000, maxConcurrentCalls: 20 });
+    expect(resolvePlan(custom)).toEqual({ monthlyPriceCents: 250_000, includedMinutes: 4000, maxConcurrentCalls: 20, includedTextCredits: null, includedSends: null, maxUsers: null });
   });
 });
 

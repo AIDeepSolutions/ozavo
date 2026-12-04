@@ -1,0 +1,2 @@
+import { enqueueTask } from "./queue";
+export const send = (q: never) => enqueueTask(q, { kind: "send" } as never);
