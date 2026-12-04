@@ -9,9 +9,12 @@ import type { OrgQuery } from "./types";
  *
  * Dinheiro em centavos de real.
  */
-export const PLAN_IDS = ["starter", "pro", "growth", "scale", "custom"] as const;
+/** Os planos da vertical de educação (RF-13). */
+export const SCHOOL_PLAN_IDS = ["essencial", "crescimento", "performance"] as const;
+export type SchoolPlanId = (typeof SCHOOL_PLAN_IDS)[number];
+export const PLAN_IDS = ["starter", "pro", "growth", "scale", "custom", ...SCHOOL_PLAN_IDS] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
-export type CatalogPlanId = Exclude<PlanId, "custom">;
+export type CatalogPlanId = Exclude<PlanId, "custom" | SchoolPlanId>;
 
 export const OVERAGE_RULES = ["pause_outbound", "bill_overage"] as const;
 export type OverageRule = (typeof OVERAGE_RULES)[number];
@@ -35,7 +38,43 @@ export const PLAN_CATALOG: Readonly<Record<CatalogPlanId, PlanDefinition>> = {
   scale: { monthlyPriceCents: 199_700, includedMinutes: 2_500, maxConcurrentCalls: 8 },
 };
 
-export interface PlanSubscription {
+export interface SchoolPlanDefinition {
+  /** A especificação não traz preço: `null` é "a definir", e a plataforma informa o negociado ao contratar. */
+  monthlyPriceCents: number | null;
+  /** Créditos de IA textual por mês. O canal de texto ainda não existe: o limite não é medido. */
+  includedTextCredits: number;
+  includedMinutes: number;
+  /** Envios ativos automatizados por mês. O canal ainda não existe: o limite não é medido. */
+  includedSends: number;
+  maxUsers: number;
+}
+
+/** Especificação "Ozavo Educação V2", RF-13 (página 5): uma unidade, por mês. */
+export const SCHOOL_PLAN_CATALOG: Readonly<Record<SchoolPlanId, SchoolPlanDefinition>> = {
+  essencial: { monthlyPriceCents: null, includedTextCredits: 250, includedMinutes: 0, includedSends: 750, maxUsers: 2 },
+  crescimento: { monthlyPriceCents: null, includedTextCredits: 500, includedMinutes: 400, includedSends: 2_000, maxUsers: 3 },
+  performance: { monthlyPriceCents: null, includedTextCredits: 900, includedMinutes: 750, includedSends: 4_000, maxUsers: 5 },
+};
+
+/**
+ * Adicional Recupera (RF-13): soma à franquia e herda os usuários. Não é contratável: o módulo
+ * financeiro depende do gate jurídico (página 6) e não se vende antes do aceite.
+ */
+export const RECOVERY_ADDON = { includedTextCredits: 200, includedMinutes: 150, includedSends: 750 } as const;
+
+/** A especificação não diz quantas chamadas simultâneas: vale o menor do catálogo até haver decisão. */
+export const SCHOOL_PLAN_CONCURRENT_CALLS = 2;
+
+export const isSchoolPlan = (plan: string): plan is SchoolPlanId => (SCHOOL_PLAN_IDS as readonly string[]).includes(plan);
+
+/** Os limites que só os planos de escola têm; `null` é "sem este limite". */
+export interface PlanLimits {
+  includedTextCredits: number | null;
+  includedSends: number | null;
+  maxUsers: number | null;
+}
+
+export interface PlanSubscription extends PlanLimits {
   plan: PlanId;
   monthlyPriceCents: number;
   includedMinutes: number;
@@ -72,9 +111,16 @@ export const planSubscriptionInput = z
 export type PlanSubscriptionInput = z.output<typeof planSubscriptionInput>;
 
 /** Os valores que valem para o pedido: os do catálogo, ou os informados no Personalizado. */
-export function resolvePlan(input: PlanSubscriptionInput): PlanDefinition {
-  if (input.plan !== "custom") return PLAN_CATALOG[input.plan];
+export function resolvePlan(input: PlanSubscriptionInput): PlanDefinition & PlanLimits {
+  const none = { includedTextCredits: null, includedSends: null, maxUsers: null };
+  if (isSchoolPlan(input.plan)) {
+    const plan = SCHOOL_PLAN_CATALOG[input.plan];
+    // Zero no preço gravado de um plano de escola é "a definir"; a tela não mostra como grátis.
+    return { ...plan, monthlyPriceCents: input.monthlyPriceCents ?? 0, maxConcurrentCalls: input.maxConcurrentCalls ?? SCHOOL_PLAN_CONCURRENT_CALLS };
+  }
+  if (input.plan !== "custom") return { ...PLAN_CATALOG[input.plan], ...none };
   return {
+    ...none,
     monthlyPriceCents: input.monthlyPriceCents ?? 0,
     includedMinutes: input.includedMinutes ?? 0,
     maxConcurrentCalls: input.maxConcurrentCalls ?? 1,
@@ -83,7 +129,8 @@ export function resolvePlan(input: PlanSubscriptionInput): PlanDefinition {
 
 const COLUMNS = `plan, monthly_price_cents as "monthlyPriceCents", included_minutes as "includedMinutes", overage_rule as "overageRule",
   overage_price_cents_per_minute as "overagePriceCentsPerMinute", max_concurrent_calls as "maxConcurrentCalls",
-  to_char(cycle_started_on, 'YYYY-MM-DD') as "cycleStartedOn"`;
+  to_char(cycle_started_on, 'YYYY-MM-DD') as "cycleStartedOn",
+  included_text_credits as "includedTextCredits", included_sends as "includedSends", max_users as "maxUsers"`;
 
 /** O plano da organização, ou `null` quando ela não tem plano (nada é limitado nem alertado). */
 export function getPlanSubscription(q: OrgQuery): Promise<PlanSubscription | null> {
@@ -110,18 +157,48 @@ export async function setPlanSubscription(
   const previous = await getPlanSubscription(q);
   const cycleStartedOn = input.cycleStartedOn ?? previous?.cycleStartedOn ?? today;
   const saved = await q.one<PlanSubscription>(
-    `insert into plan_subscriptions (organization_id, plan, monthly_price_cents, included_minutes, overage_rule, overage_price_cents_per_minute, max_concurrent_calls, cycle_started_on, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `insert into plan_subscriptions (organization_id, plan, monthly_price_cents, included_minutes, overage_rule, overage_price_cents_per_minute, max_concurrent_calls, cycle_started_on, updated_at, included_text_credits, included_sends, max_users)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict (organization_id) do update set plan = excluded.plan, monthly_price_cents = excluded.monthly_price_cents,
        included_minutes = excluded.included_minutes, overage_rule = excluded.overage_rule,
        overage_price_cents_per_minute = excluded.overage_price_cents_per_minute, max_concurrent_calls = excluded.max_concurrent_calls,
-       cycle_started_on = excluded.cycle_started_on, updated_at = excluded.updated_at
+       cycle_started_on = excluded.cycle_started_on, updated_at = excluded.updated_at, included_text_credits = excluded.included_text_credits,
+       included_sends = excluded.included_sends, max_users = excluded.max_users
      returning ${COLUMNS}`,
-    [q.organizationId, input.plan, values.monthlyPriceCents, values.includedMinutes, input.overageRule, input.overagePriceCentsPerMinute, values.maxConcurrentCalls, cycleStartedOn, at],
+    [q.organizationId, input.plan, values.monthlyPriceCents, values.includedMinutes, input.overageRule, input.overagePriceCentsPerMinute, values.maxConcurrentCalls, cycleStartedOn, at, values.includedTextCredits, values.includedSends, values.maxUsers],
   );
   if (!saved) throw new Error("Plan subscription was not saved");
   await recordOrgEvent(q, "plan_changed", { from: previous?.plan ?? null, to: saved.plan, includedMinutes: saved.includedMinutes, overageRule: saved.overageRule, ...context }, at, actorUserId);
   return saved;
+}
+
+export interface SeatUsage {
+  /** Pessoas ativas mais convites pendentes ainda válidos. */
+  used: number;
+  /** `null`: sem plano, ou plano sem limite de usuários (todos os anteriores aos de escola). */
+  max: number | null;
+}
+
+/**
+ * Os lugares ocupados na organização. `exceptEmail` não conta o convite pendente que vai ser
+ * substituído. Com `lock`, a linha do plano fica presa até o fim da transação, para dois convites
+ * simultâneos não passarem juntos pelo último lugar.
+ */
+export async function getSeatUsage(q: OrgQuery, now: Date, options: { exceptEmail?: string; lock?: boolean } = {}): Promise<SeatUsage> {
+  const plan = await q.one<{ max: number | null }>(`select max_users as max from plan_subscriptions where organization_id = $1${options.lock ? " for update" : ""}`, [q.organizationId]);
+  const row = await q.one<{ used: number }>(
+    `select ((select count(*) from users where organization_id = $1 and disabled_at is null)
+           + (select count(*) from invites where organization_id = $1 and accepted_at is null and revoked_at is null and expires_at > $2
+                and ($3::text is null or email <> $3::citext)))::int as used`,
+    [q.organizationId, now, options.exceptEmail ?? null],
+  );
+  return { used: row?.used ?? 0, max: plan?.max ?? null };
+}
+
+/** Se cabe mais uma pessoa. Chamar na mesma transação que vai convidar ou reativar. */
+export async function hasFreeSeat(q: OrgQuery, now: Date, exceptEmail?: string): Promise<boolean> {
+  const seats = await getSeatUsage(q, now, { ...(exceptEmail !== undefined && { exceptEmail }), lock: true });
+  return seats.max === null || seats.used < seats.max;
 }
 
 const pad = (value: number): string => String(value).padStart(2, "0");

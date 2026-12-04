@@ -17,6 +17,7 @@ const common: CommonDictionary = {
     platformFinops: "FinOps de empresas",
     platformAudit: "Registro de la plataforma",
     platformSimulator: "Simulador de venta",
+    audit: "Registro de eventos",
     settings: "Configuración",
   },
   actions: {
@@ -46,7 +47,7 @@ const common: CommonDictionary = {
     followUpGone: "Pendiente borrado por el plazo de conservación.",
     signature: "Ozavo — Uma solução AI Deep Solutions",
   },
-  roles: { owner: "Dueño", admin: "Administrador", operator: "Operador" },
+  roles: { owner: "Dueño", admin: "Administrador", operator: "Operador", manager: "Gestor", attendant: "Atención", finance: "Finanzas", auditor: "Auditor" },
   health: {
     allOk: "Todo funciona",
     attention: "Piden atención: {n}",
@@ -67,6 +68,8 @@ const common: CommonDictionary = {
   noAgent: "Sin agente",
   readOnly: "Tu rol es de operador: sigues las llamadas y respondes aprobaciones. Para cambiar esta pantalla, habla con un dueño o administrador.",
   errors: {
+    user_limit: "El plan no tiene lugar para otra persona. Desactive a alguien o revoque una invitación.",
+    profile_disabled: "El perfil financiero no está habilitado en esta organización.",
     invalid_csv: "CSV inválido: revise comillas y separadores.",
     invalid_csv_columns: "Use las columnas del modelo CSV, sin encabezados repetidos o ausentes.",
     csv_too_large: "El archivo supera 2 MB.",

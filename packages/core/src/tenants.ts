@@ -3,7 +3,7 @@ import { recordOrgEvent } from "./events";
 import { localDay } from "./metering";
 import { PROVISIONED_INVITE_DAYS } from "./invites";
 import { hashToken } from "./password";
-import { PLAN_CATALOG, setPlanSubscription, type CatalogPlanId } from "./plans";
+import { PLAN_CATALOG, isSchoolPlan, setPlanSubscription, type CatalogPlanId, type SchoolPlanId } from "./plans";
 import type { Db, OrgQuery } from "./types";
 import { withSystem } from "./with-org";
 
@@ -276,10 +276,10 @@ export async function provisionTenant(db: Db, input: ProvisionInput, now: Date, 
       // os alertas de 80% e 100%. A franquia esgotada pausa as ligações de saída, que é o padrão; quem
       // prefere tarifar o excedente troca na tela de FinOps. Um código fora do catálogo fica só como
       // vínculo: sem preço conhecido não há o que contratar, e a empresa segue sem limite.
-      if (Object.hasOwn(PLAN_CATALOG, input.plan.code)) {
+      if (Object.hasOwn(PLAN_CATALOG, input.plan.code) || isSchoolPlan(input.plan.code)) {
         const scoped = { ...q, organizationId };
         const { day } = await localDay(scoped, now);
-        await setPlanSubscription(scoped, { plan: input.plan.code as CatalogPlanId, overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 }, now, day);
+        await setPlanSubscription(scoped, { plan: input.plan.code as CatalogPlanId | SchoolPlanId, overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 }, now, day);
       }
       return { created: true as const, organizationId, ownerUserId: null, agentId, ownerInvite };
     });

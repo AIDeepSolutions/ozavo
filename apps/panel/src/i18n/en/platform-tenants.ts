@@ -9,7 +9,7 @@ const platformTenants: typeof ptBR = {
   listAlert: { usage: "Allowance at {n}%", breaker: "Breaker on {n} line(s)", none: "None" },
   status: { active: "Active", suspended: "Suspended", cancelled: "Cancelled" },
   origin: { asaas: "Asaas", panel: "Manual, from the panel", api: "API ({source})", unknown: "Manual" },
-  plans: { starter: "Starter", pro: "Pro", growth: "Growth", scale: "Scale", custom: "Custom" },
+  plans: { starter: "Starter", pro: "Pro", growth: "Growth", scale: "Scale", custom: "Custom", essencial: "Essencial", crescimento: "Crescimento", performance: "Performance" },
   noPlan: "No plan",
   usageOf: "{used} of {total} min",
   minutes: "{n} min",

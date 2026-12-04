@@ -2,7 +2,7 @@ import { ApiError, handle } from "../../../../server/context";
 
 const STATUSES = ["pending", "approved", "denied", "expired"];
 
-export const GET = handle({}, ({ q, url }) => {
+export const GET = handle({ capability: "approvals.decide" }, ({ q, url }) => {
   const status = url.searchParams.get("status");
   if (status !== null && !STATUSES.includes(status)) throw new ApiError(400, "validation_error", `status: unknown approval status "${status}"`);
   return q.many(

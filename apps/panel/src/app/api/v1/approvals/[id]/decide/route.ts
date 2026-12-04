@@ -3,7 +3,7 @@ import { ApiError, handle, notFound } from "../../../../../../server/context";
 
 const body = z.object({ decision: z.enum(["approved", "denied"]) });
 
-export const POST = handle({ body }, async ({ q, params, body, session, deps }) => {
+export const POST = handle({ capability: "approvals.decide", body }, async ({ q, params, body, session, deps }) => {
   const now = deps.clock.now();
   // Atualização condicional: de dois cliques simultâneos, só um encontra o pedido pendente. A troca
   // de estado avisa o canal `approvals`, que é o que solta a ferramenta parada na ligação.

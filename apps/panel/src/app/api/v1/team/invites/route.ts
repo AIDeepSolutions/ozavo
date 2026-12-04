@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { hashToken } from "@ozavo/core";
+import { hasFreeSeat, hashToken } from "@ozavo/core";
 import { z } from "zod";
 import { ApiError, handle, type Role } from "../../../../../server/context";
 import { roleName } from "../../../../../server/shapes";
@@ -17,6 +17,7 @@ export const POST = handle({ body, configure: true }, async ({ q, session, body,
   // reconvidando como operador, o convite de dono que outra pessoa fez.
   const pending = await q.one<{ id: string; role: Role }>("select id, role from invites where email = $1 and accepted_at is null and revoked_at is null for update", [body.email]);
   requireOwnerToManage(session, body.role, pending?.role);
+  if (!(await hasFreeSeat(q, now, body.email))) throw new ApiError(409, "user_limit", "The plan has no free user seat. Disable someone or revoke an invite.");
   if (pending) await q.exec("update invites set revoked_at = $2 where id = $1", [pending.id, now]);
   const token = randomBytes(32).toString("base64url");
   const invite = await q.one<{ id: string }>(

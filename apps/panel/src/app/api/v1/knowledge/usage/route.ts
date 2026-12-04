@@ -5,7 +5,7 @@ import { handle } from "../../../../../server/context";
  * Quanto a empresa tem indexado contra os tetos, e o que a base custou no mês corrente (UTC): indexação
  * e buscas de teste. A busca durante a ligação está no extrato da própria ligação.
  */
-export const GET = handle({}, async ({ q, deps }) => {
+export const GET = handle({ capability: "knowledge.read" }, async ({ q, deps }) => {
   const now = deps.clock.now();
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));

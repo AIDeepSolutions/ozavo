@@ -3,7 +3,7 @@ import { handle } from "../../../../server/context";
 import { handleUpload } from "../../../../server/knowledge";
 
 /** As fontes da base de conhecimento da empresa, com o estado de cada uma. Qualquer papel lê. */
-export const GET = handle({}, async ({ q }) => ({ sources: await listKnowledgeSources(q) }));
+export const GET = handle({ capability: "knowledge.read" }, async ({ q }) => ({ sources: await listKnowledgeSources(q) }));
 
 /**
  * Cria uma fonte e enfileira a indexação, que roda em segundo plano (`index_knowledge`): a resposta sai

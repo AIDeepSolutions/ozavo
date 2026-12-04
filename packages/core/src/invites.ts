@@ -1,13 +1,14 @@
 import { hashToken } from "./password";
+import { PROFILE_ROLES, STAFF_ROLES } from "./profiles";
 import type { Db } from "./types";
 import { withSystem } from "./with-org";
 
-export const TEAM_ROLES = ["owner", "admin", "operator"] as const;
+export const TEAM_ROLES = [...STAFF_ROLES, ...PROFILE_ROLES] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
 /**
  * Quem gere quem na equipe: a única fonte dessa regra. Dono gere todos; administrador gere
- * administrador e operador; operador não gere ninguém. "Gerir" vale para convidar, alterar,
+ * os demais papéis (menos dono); operador e os perfis da escola não gerem ninguém. "Gerir" vale para convidar, alterar,
  * desativar e remover, e também para manter vivo um convite já criado.
  */
 export function canManageRole(actor: TeamRole, target: TeamRole): boolean {

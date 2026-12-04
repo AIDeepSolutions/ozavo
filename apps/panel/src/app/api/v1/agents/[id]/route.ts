@@ -2,7 +2,7 @@ import { handle, notFound } from "../../../../../server/context";
 import { AGENT_COLUMNS, agentPatch, requireActiveOwner, type AgentValues } from "../../../../../server/shapes";
 import { updateAgent } from "../store";
 
-export const GET = handle({}, async ({ q, params }) => {
+export const GET = handle({ capability: "knowledge.read" }, async ({ q, params }) => {
   const agent = await q.one(`select ${AGENT_COLUMNS} from agents where id = $1`, [params.id]);
   if (!agent) throw notFound();
   return agent;

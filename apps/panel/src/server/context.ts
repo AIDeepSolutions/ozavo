@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { DEFAULT_RECORDINGS_DIR, PlatformOnlyError, createDb, hashToken, isPlatformOrganization, loadConfig, systemClock, verifyPassword, withOrg, withSystem, type Clock, type Db, type OrgQuery } from "@ozavo/core";
+import { DEFAULT_RECORDINGS_DIR, FINANCE_PROFILE_SETTING, PlatformOnlyError, createDb, hashToken, isPlatformOrganization, isStaffRole, loadConfig, roleAllows, systemClock, verifyPassword, withOrg, withSystem, type Capability, type Clock, type Db, type OrgQuery, type ProfileRole, type StaffRole } from "@ozavo/core";
 import { wahaFromEnv, type WahaOptions } from "@ozavo/tools/waha";
 import type { z, ZodType } from "zod";
 import { trustedProxyHops } from "./client-ip";
 
-export type Role = "owner" | "admin" | "operator";
+export type Role = StaffRole | ProfileRole;
 /**
  * Papel na área de plataforma, separado do papel na organização (MT-15). `admin` lê e escreve,
  * `support` só lê, `null` não entra. Só o papel de sistema o concede (gatilho no banco).
@@ -175,9 +175,14 @@ export async function findSession(deps: ServerDeps, token: string | undefined): 
   );
 }
 
-export async function requireSession(request: Request, deps: ServerDeps = serverDeps()): Promise<Session> {
+/**
+ * A porta de toda rota autenticada. Perfil da escola é negado por padrão: só passa quando a rota
+ * declara em `capability` algo que o perfil tem (`PROFILE_CAPABILITIES`, no core).
+ */
+export async function requireSession(request: Request, deps: ServerDeps = serverDeps(), capability?: Capability): Promise<Session> {
   const session = await findSession(deps, readCookie(request, SESSION_COOKIE));
   if (!session) throw new ApiError(401, "unauthenticated", "Sign in to continue.");
+  if (!roleAllows(session.role, capability)) throw new ApiError(403, "forbidden", "Your role does not have access to this.");
   return session;
 }
 
@@ -218,8 +223,10 @@ export interface AfterArgs<B> extends Base<B> {
 
 interface HandleOptions<S extends ZodType, R> {
   body?: S;
-  /** Rota que altera configuração: só `owner` e `admin`. */
+  /** Rota que altera configuração: só `owner` e `admin` (ou o perfil que tem `capability`). */
   configure?: boolean;
+  /** O que libera a rota para um perfil da escola. Sem isto, nenhum perfil entra. */
+  capability?: Capability;
   /**
    * Rota comercial (plano, franquia, limites da conta compartilhada): só a organização que
    * administra a instalação (`organizations.platform`) e, nela, só quem tem papel de plataforma
@@ -248,8 +255,9 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
   return async (request, context) => {
     try {
       const deps = serverDeps();
-      const session = await requireSession(request, deps);
-      if (options.configure) requireRole(session);
+      const session = await requireSession(request, deps, options.capability);
+      // O perfil já passou pela matriz em `requireSession`; `configure` é a regra da equipe.
+      if (options.configure && isStaffRole(session.role)) requireRole(session);
       const params = (await context.params) ?? {};
       // Id malformado nunca chega ao banco: para quem chama, é só um registro que não existe.
       if (params.id !== undefined && !UUID.test(params.id)) throw new ApiError(404, "not_found", "Not found.");
@@ -262,6 +270,11 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
         }
         if (options.platform && !canUsePlatform(session.platformRole, request.method)) {
           throw new ApiError(403, "platform_role", "Your platform role does not allow this. Ask a platform admin.");
+        }
+        // O financeiro só vê cobrança quando a organização habilitou.
+        if (session.role === "finance" && options.capability === "billing.read") {
+          const enabled = await q.one<{ value: unknown }>("select value from settings where key = $1", [FINANCE_PROFILE_SETTING]);
+          if (enabled?.value !== true) throw new ApiError(403, "profile_disabled", "The finance profile is not enabled for this organization.");
         }
         return fn({ ...base, q });
       });

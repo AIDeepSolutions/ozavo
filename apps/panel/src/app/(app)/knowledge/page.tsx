@@ -10,7 +10,7 @@ import { useApi } from "../../../ui/api";
 import { ReadOnlyNotice, useErrorText } from "../../../ui/errors";
 import { KNOWLEDGE_POLL_MS, hasPendingSource, type KnowledgeSourceView, type KnowledgeUsageView } from "../../../ui/knowledge";
 import { EmptyState, Notice, PageHeader, Skeleton } from "../../../ui/kit";
-import { useCanConfigure } from "../../../ui/me";
+import { useCan } from "../../../ui/me";
 import { AddPanel } from "./add-panel";
 import { LimitsPanel } from "./limits-panel";
 import { SearchPanel } from "./search-panel";
@@ -19,7 +19,7 @@ import { SourceRow } from "./source-row";
 export default function KnowledgePage() {
   const t = useDict(ptBR, en, es);
   const errorText = useErrorText();
-  const canConfigure = useCanConfigure();
+  const canConfigure = useCan("knowledge.write");
   const list = useApi<{ sources: KnowledgeSourceView[] }>("/knowledge");
   const usage = useApi<KnowledgeUsageView>("/knowledge/usage");
   const sources = list.data?.sources;
@@ -48,7 +48,7 @@ export default function KnowledgePage() {
   return (
     <>
       <PageHeader title={t.title} lead={t.lead} />
-      <ReadOnlyNotice />
+      {canConfigure ? null : <ReadOnlyNotice />}
       {list.error && !list.data ? <Notice tone="fail">{errorText(list.error)}</Notice> : null}
       <LimitsPanel usage={usage.data} />
       <AddPanel canConfigure={canConfigure} maxFileBytes={usage.data?.limits.maxFileBytes} onAdded={reloadAll} />

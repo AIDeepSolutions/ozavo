@@ -20,7 +20,7 @@ const VIEW_QUERY: Record<View, (userId: string, now: Date) => [string, unknown[]
  * de uma ligação (`callId`), que é como a linha do tempo lê o título pelo id. Junto vai o prazo de
  * guarda, para a tela marcar a aberta há mais tempo que ele.
  */
-export const GET = handle({}, async ({ q, url, session, deps }) => {
+export const GET = handle({ capability: "followups.work" }, async ({ q, url, session, deps }) => {
   const callId = url.searchParams.get("callId");
   const view = (url.searchParams.get("view") ?? "open") as View;
   if (callId !== null && !UUID.test(callId)) throw new ApiError(400, "validation_error", "callId: must be a call id");

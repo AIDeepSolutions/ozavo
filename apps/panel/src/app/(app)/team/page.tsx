@@ -40,7 +40,30 @@ interface Team {
   invites: PendingInvite[];
 }
 
-const ROLES: Role[] = ["owner", "admin", "operator"];
+const ROLES: Role[] = ["owner", "admin", "operator", "manager", "attendant", "finance", "auditor"];
+
+/** Habilita os dados de cobrança ao perfil financeiro (RF-11). Nasce desligado. */
+function FinanceAccess({ label }: { label: string }) {
+  const setting = useApi<{ value: unknown }>("/settings/profile.finance_enabled");
+  const action = useAction();
+  return (
+    <label className="flex items-center gap-2">
+      <input
+        type="checkbox"
+        checked={setting.data?.value === true}
+        disabled={!setting.data || action.busy}
+        onChange={(event) => {
+          const value = event.target.checked;
+          void action.run(async () => {
+            await api("/settings/profile.finance_enabled", { method: "PUT", body: { value } });
+            setting.reload();
+          });
+        }}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
 const ICON_BUTTON = "grid size-9 cursor-pointer place-items-center rounded-xs text-muted hover:bg-sunken hover:text-fail";
 
 /** Uma pessoa da equipe. O que a tela oferece segue as mesmas regras da API, que confere de novo. */
@@ -263,6 +286,8 @@ export default function TeamPage() {
           </ul>
         </EmptyState>
       ) : null}
+
+      <FinanceAccess label={t.financeAccess} />
 
       {team.data ? (
         <Panel title={t.peopleTitle}>

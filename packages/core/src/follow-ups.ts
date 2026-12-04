@@ -45,7 +45,7 @@ const eventOf = (id: string, row: Snapshot, extra: object = {}): object => ({
  * pendência. Se a desativação veio antes, a releitura já vê a pessoa desativada.
  */
 async function activePerson(q: OrgQuery, userId: string): Promise<string | null> {
-  return (await q.one<{ id: string }>("select id from users where id = $1 and disabled_at is null for share", [userId]))?.id ?? null;
+  return (await q.one<{ id: string }>("select id from users where id = $1 and disabled_at is null and role not in ('finance', 'auditor') for share", [userId]))?.id ?? null;
 }
 
 /**

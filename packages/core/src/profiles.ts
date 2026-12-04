@@ -1,0 +1,47 @@
+/**
+ * Perfis da organização além de dono, administrador e operador (RF-11), e o que cada um pode.
+ * Módulo puro (sem banco): o servidor decide com ele e a tela esconde com ele.
+ *
+ * A regra é negar por padrão: um perfil só passa numa rota que declara uma capacidade que ele tem.
+ * Dono, administrador e operador não são regidos por esta matriz: continuam com as regras de cada
+ * rota (`configure`, `platform`).
+ */
+export const STAFF_ROLES = ["owner", "admin", "operator"] as const;
+export const PROFILE_ROLES = ["manager", "attendant", "finance", "auditor"] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+export type ProfileRole = (typeof PROFILE_ROLES)[number];
+
+export const CAPABILITIES = [
+  "self",
+  "notifications",
+  "funnel.read",
+  "funnel.work",
+  "funnel.import",
+  "followups.work",
+  "approvals.decide",
+  "knowledge.read",
+  "knowledge.write",
+  "billing.read",
+  "audit.read",
+] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+
+export const PROFILE_CAPABILITIES: Readonly<Record<ProfileRole, readonly Capability[]>> = {
+  manager: ["self", "notifications", "funnel.read", "funnel.work", "funnel.import", "followups.work", "approvals.decide", "knowledge.read", "knowledge.write"],
+  attendant: ["self", "notifications", "funnel.read", "funnel.work", "followups.work"],
+  // `billing.read` do financeiro ainda depende de a organização habilitar (`FINANCE_PROFILE_SETTING`).
+  finance: ["self", "billing.read"],
+  auditor: ["self", "audit.read"],
+};
+
+/** Configuração por organização que libera os dados de cobrança ao perfil financeiro. Ausente vale desligado. */
+export const FINANCE_PROFILE_SETTING = "profile.finance_enabled";
+
+export const isStaffRole = (role: string): role is StaffRole => (STAFF_ROLES as readonly string[]).includes(role);
+
+/** Se o papel passa pela porta de perfil. Equipe sempre passa (a rota decide o resto); papel desconhecido nunca. */
+export function roleAllows(role: string, capability: Capability | undefined): boolean {
+  if (isStaffRole(role)) return true;
+  if (capability === undefined || !Object.hasOwn(PROFILE_CAPABILITIES, role)) return false;
+  return PROFILE_CAPABILITIES[role as ProfileRole].includes(capability);
+}
