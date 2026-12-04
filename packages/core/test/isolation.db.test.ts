@@ -19,6 +19,10 @@ const factories: Record<string, Factory> = {
   asaas_subscriptions: (organization_id) => ({ organization_id, environment: "sandbox", subscription_id: unique("sub"), tenant_id: organization_id }),
   asaas_payments: (organization_id) => ({ organization_id, environment: "sandbox", subscription_id: unique("sub"), payment_id: unique("pay"), status: "paid" }),
   users: (organization_id) => ({ organization_id, email: `${unique("user")}@example.com`, name: "User", password_hash: "x", role: "owner" }),
+  funnel_contacts: (organization_id) => ({ organization_id, name: "Fictício", phone_e164: "+5531999990000", source: "test", contact_basis: "consent", created_at: at }),
+  funnel_imports: (organization_id, p) => ({ organization_id, content_hash: unique("hash"), actor_user_id: p.users?.id, at, total: 1, imported: 1, rejected: 0 }),
+  funnel_opportunities: (organization_id, p) => ({ organization_id, contact_id: p.funnel_contacts?.id, source: "test", created_at: at, updated_at: at }),
+  funnel_stage_events: (organization_id, p) => ({ organization_id, opportunity_id: p.funnel_opportunities?.id, actor_user_id: p.users?.id, at, to_stage: "new" }),
   sessions: (organization_id, p) => ({ organization_id, user_id: p.users?.id, token_hash: unique("token"), expires_at: at }),
   invites: (organization_id, p) => ({ organization_id, email: `${unique("invite")}@example.com`, name: "Invited", role: "operator", token_hash: unique("invite-token"), expires_at: at, created_by: p.users?.id }),
   settings: (organization_id) => ({ organization_id, key: unique("key"), value: { on: true } }),
@@ -102,6 +106,8 @@ const RLS_VIOLATION = "42501";
 // alteração; todas as outras continuam provando que a dona altera e apaga as próprias linhas.
 // Entrada nova precisa de motivo, e o teste de schema reprova lista que não bate com as permissões.
 const APPEND_ONLY_TABLES: Record<string, string> = {
+  funnel_imports: "auditoria imutável dos lotes de importação",
+  funnel_stage_events: "auditoria imutável das transições do funil",
   organization_events: "auditoria dos direitos de quem ligou (registro 0014): registro que se reescreve não prova nada",
 };
 const isAppendOnly = (table: string): boolean => Object.hasOwn(APPEND_ONLY_TABLES, table);

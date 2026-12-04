@@ -1,5 +1,6 @@
 const common = {
   nav: {
+    funnel: "Funil",
     calls: "Chamadas",
     approvals: "Aprovações",
     followUps: "Pendências",
@@ -64,6 +65,16 @@ const common = {
   noAgent: "Sem agente",
   readOnly: "Seu papel é de operador: você acompanha chamadas e responde aprovações. Para alterar esta tela, fale com um dono ou administrador.",
   errors: {
+    invalid_csv: "CSV inválido: confira aspas e separadores.",
+    invalid_csv_columns: "Use as colunas do modelo CSV, sem repetir ou omitir cabeçalhos.",
+    csv_too_large: "O arquivo excede 2 MB.",
+    csv_too_many_rows: "Importe no máximo 1.500 linhas por lote.",
+    empty_csv: "O CSV não tem linhas de contatos.",
+    invalid_transition: "Esta mudança de etapa não é permitida. Confira o histórico.",
+    invalid_reversal: "A reversão exige a última alteração e uma justificativa. Opt-out não é reversível aqui.",
+    loss_reason_required: "Informe o motivo da perda.",
+    contact_excluded: "Contato protegido por opt-out ou pela lista de não ligar.",
+
     invalid_rcd_logo: "A imagem não pôde ser convertida. Envie PNG, JPEG ou BMP com até 8 MB.",
     https_required: "O endereço do webhook precisa começar com https://.",
     destination_refused: "Esse endereço aponta para uma rede interna ou não pública, e o Ozavo não entrega nele.",

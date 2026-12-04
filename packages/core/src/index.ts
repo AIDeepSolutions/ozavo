@@ -59,3 +59,4 @@ export * from "./platform-fixed-costs";
 export * from "./telephony-allocation";
 
 export * from "./privacy-policy";
+export * from "./funnel";
