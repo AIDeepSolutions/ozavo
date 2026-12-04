@@ -135,6 +135,7 @@ const common: CommonDictionary = {
     whatsapp_not_connected: "WhatsApp is not connected. Connect the number in Settings → WhatsApp before sending.",
     whatsapp_number_not_found: "Your saved number is not on WhatsApp. Check the number in My contact, under Settings → Your account.",
     whatsapp_contact_required: "Save your WhatsApp in My contact, under Settings → Your account, to receive the test message.",
+    whatsapp_send_blocked: "The test message was not sent: your number is on the do-not-contact list or opted out of messages. Remove the number from the list to test.",
     whatsapp_connector_refused: "The configured WhatsApp connector refused the test message. Check the connector address and token; the technical detail is in the panel log.",
     whatsapp_connected: "A WhatsApp number is connected by QR code. Disconnect the number before saving another connector or removing the service.",
     owner_unavailable: "This person is not active in the team. Pick someone else, or leave it with the team.",

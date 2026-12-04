@@ -133,6 +133,7 @@ const common = {
     whatsapp_not_connected: "O WhatsApp não está conectado. Conecte o número em Configurações → WhatsApp antes de enviar.",
     whatsapp_number_not_found: "O seu número cadastrado não tem WhatsApp. Confira o número em Meu contato, em Configurações → Sua conta.",
     whatsapp_contact_required: "Cadastre o seu WhatsApp em Meu contato, em Configurações → Sua conta, para receber a mensagem de teste.",
+    whatsapp_send_blocked: "A mensagem de teste não foi enviada: o seu número está na lista de não contatar ou pediu para não receber mensagens. Tire o número da lista para testar.",
     whatsapp_connector_refused: "O conector de WhatsApp configurado recusou a mensagem de teste. Confira o endereço e o token do conector; o detalhe técnico fica no registro do painel.",
     whatsapp_connected: "Há um número de WhatsApp conectado por QR Code. Desconecte o número antes de salvar outro conector ou de remover o serviço.",
     owner_unavailable: "Essa pessoa não está ativa na equipe. Escolha outra, ou deixe com a equipe.",

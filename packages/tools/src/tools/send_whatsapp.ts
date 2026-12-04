@@ -1,4 +1,4 @@
-import { toE164 } from "@ozavo/core";
+import { checkSendAllowed, toE164, type SendRefusalCode } from "@ozavo/core";
 import { z } from "zod";
 import { askApproval } from "../approval";
 import { WahaError } from "../connectors/waha";
@@ -84,6 +84,14 @@ async function isTeamNumber(ctx: ToolContext, e164: string): Promise<boolean> {
 
 const refused = (message: string): ToolResult => ({ ok: false, message });
 
+/** O que o modelo diz à pessoa quando o portão de envio recusa. Sem telefone e sem o texto. */
+const GATE_REFUSAL: Record<SendRefusalCode, string> = {
+  opted_out: "Nada foi enviado: este número pediu para não receber mensagens desta empresa. Não insista no envio; passe a informação por voz.",
+  do_not_call: "Nada foi enviado: este número está na lista de não contatar desta empresa. Não insista no envio; passe a informação por voz.",
+  outside_window: "Nada foi enviado: está fora do horário permitido para mensagens a contatos. Passe a informação por voz ou anote para a equipe enviar depois (create_task).",
+  invalid_phone: "Nada foi enviado: o número de destino não é um telefone válido. Passe a informação por voz.",
+};
+
 export function createSendWhatsApp(deps: ToolDeps = {}) {
   return defineTool({
     name: "send_whatsapp",
@@ -125,6 +133,11 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
         if (Math.max(Number(recorded?.count ?? 0), sends.sent) >= MAX_WHATSAPP_PER_CALL) {
           return refused(`Nada foi enviado: o limite de ${MAX_WHATSAPP_PER_CALL} mensagens por ligação já foi atingido. Passe o restante por voz ou anote para a equipe enviar depois (create_task).`);
         }
+
+        // Portão único de envio: opt-out, lista de não contatar e horário local, antes até de pedir
+        // confirmação a alguém. Recusa volta ao modelo como erro, com o código no `data` para o log.
+        const gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+        if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
 
         const connector = await loadWhatsAppConnector(ctx.q, (deps.secretKey ?? configSecretKey)());
         if (connector === null) {
@@ -169,7 +182,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
 
         let addressVerified: boolean;
         try {
-          ({ addressVerified } = await sendWhatsApp(connector, { to, text: input.text, callId: ctx.callId }, deps));
+          ({ addressVerified } = await sendWhatsApp(connector, { to, text: input.text, callId: ctx.callId }, gate.permit, deps));
         } catch (error) {
           // Número sem WhatsApp tem uma fala própria para quem está na linha. As outras falhas (sessão
           // desconectada, WAHA fora do ar) seguem para o `runTool`, que grava o motivo no evento.

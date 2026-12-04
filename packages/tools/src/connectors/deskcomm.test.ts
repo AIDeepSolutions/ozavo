@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeFetch, fakeLookup } from "../../test/helpers";
+import { fakeFetch, fakeLookup, permitFor } from "../../test/helpers";
 import { sendWhatsApp, type WhatsAppConnector, type WhatsAppMessage } from "./whatsapp";
 
 const TOKEN = "token-do-conector";
@@ -8,7 +8,7 @@ const WEBHOOK: WhatsAppConnector = { type: "webhook", url: "https://hooks.exampl
 
 function enviar(connector: WhatsAppConnector, message: WhatsAppMessage, status = 200) {
   const net = fakeFetch(() => new Response("{}", { status }));
-  const run = sendWhatsApp(connector, message, { fetch: net.fetch, lookup: fakeLookup() });
+  const run = permitFor(message.to).then((permit) => sendWhatsApp(connector, message, permit, { fetch: net.fetch, lookup: fakeLookup() }));
   return { net, run };
 }
 

@@ -1,4 +1,4 @@
-import { decryptSecret, type OrgQuery } from "@ozavo/core";
+import { assertSendPermit, decryptSecret, type OrgQuery, type SendPermit } from "@ozavo/core";
 import { z } from "zod";
 import { safeFetch, type SafeFetchOptions, type SafeResponse } from "../net/safe-fetch";
 import { connectorBody, connectorHeaders } from "./http-request";
@@ -57,8 +57,12 @@ export async function loadWhatsAppConnector(q: OrgQuery, secretKey: Buffer): Pro
  * Envia a mensagem pelo conector. Lança erro se o destino recusar: quem chama decide o que dizer.
  * `addressVerified: false` só acontece no número conectado por QR Code, quando o WhatsApp não pôde
  * confirmar o endereço do número antes do envio.
+ *
+ * `permit` vem de `checkSendAllowed` (opt-out, lista de não ligar, horário local) para este mesmo
+ * destino: é o único caminho de envio de WhatsApp, e sem o passe nada sai.
  */
-export async function sendWhatsApp(connector: WhatsAppConnector, message: WhatsAppMessage, net: WhatsAppDeps = {}): Promise<{ addressVerified: boolean }> {
+export async function sendWhatsApp(connector: WhatsAppConnector, message: WhatsAppMessage, permit: SendPermit, net: WhatsAppDeps = {}): Promise<{ addressVerified: boolean }> {
+  assertSendPermit(permit, "whatsapp", message.to);
   if (connector.type === "waha") return sendViaWaha(net.waha ?? wahaFromEnv(), connector.session, message);
   const response = connector.type === "deskcomm" ? await sendViaDeskcomm(connector, message, net) : await sendViaWebhook(connector, message, net);
   if (!response.ok) throw new Error(`WhatsApp connector (${connector.type}) answered HTTP ${response.status}`);

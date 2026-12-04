@@ -407,3 +407,50 @@ describe("send_whatsapp pelo número conectado por QR Code (conector waha)", () 
   });
 });
 
+describe("send_whatsapp: portão de envio (t838)", () => {
+  it("contato com opted_out: nada sai, nem o pedido de confirmação, e o modelo recebe erro claro", async () => {
+    const ctx = await fixture("gate opt-out");
+    await withSystem(app, (q) =>
+      q.exec("insert into funnel_contacts (organization_id, name, phone_e164, source, contact_basis, opted_out, created_at) values ($1, 'Contato', $2, 'teste', 'formulário', true, $3)", [ctx.organizationId, CALLER, t0]),
+    );
+    const net = fakeFetch();
+    const result = await runTool(tool(net), { text: "Oi" }, ctx);
+    expect(result).toMatchObject({ ok: false, data: { refused: "opted_out" } });
+    expect(result.message).toMatch(/^Nada foi enviado: este número pediu para não receber/);
+    expect(result.message).not.toContain(CALLER);
+    expect(net.requests).toEqual([]);
+    expect(await approvalsOf(ctx)).toEqual([]);
+  });
+
+  it("telefone em do_not_call: nada sai", async () => {
+    const ctx = await fixture("gate dnc", { trust: true });
+    await withSystem(app, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'pediu')", [ctx.organizationId, CALLER]));
+    const net = fakeFetch();
+    expect(await runTool(tool(net), { text: "Oi" }, ctx)).toMatchObject({ ok: false, data: { refused: "do_not_call" } });
+    expect(net.requests).toEqual([]);
+  });
+
+  it("fora do horário local: nada sai para o contato, e o envio à equipe continua", async () => {
+    const ctx = await fixture("gate janela", { trust: true });
+    await createUser(app, ctx.organizationId, "+5531988887777");
+    ctx.advance(12 * 60 * 60_000); // 00:00 em Brasília
+    const net = fakeFetch();
+    expect(await runTool(tool(net), { text: "Oi" }, ctx)).toMatchObject({ ok: false, data: { refused: "outside_window" } });
+    expect(net.requests).toEqual([]);
+    expect(await runTool(tool(net), { to: "+5531988887777", text: "Cliente aguardando." }, ctx)).toMatchObject({ ok: true });
+    expect(net.requests).toHaveLength(1);
+  });
+
+  it("pelo número conectado (WAHA): opt-out também barra, e nada chega ao WAHA", async () => {
+    const ctx = await fixture("gate waha", { connector: null, trust: true });
+    await putSetting(app, ctx.organizationId, "whatsapp.connector", { type: "waha" }, false);
+    waha.connect(wahaSessionName(ctx.organizationId), "553133330000");
+    await withSystem(app, (q) =>
+      q.exec("insert into funnel_contacts (organization_id, name, phone_e164, source, contact_basis, opted_out, created_at) values ($1, 'Contato', $2, 'teste', 'formulário', true, $3)", [ctx.organizationId, CALLER, t0]),
+    );
+    const sendWaha = createSendWhatsApp({ fetch: fakeFetch().fetch, lookup: fakeLookup(), secretKey: () => secretKey, waha: waha.options });
+    const before = waha.sent.length;
+    expect(await runTool(sendWaha, { text: "Oi" }, ctx)).toMatchObject({ ok: false, data: { refused: "opted_out" } });
+    expect(waha.sent.length).toBe(before);
+  });
+});
