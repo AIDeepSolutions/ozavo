@@ -13,20 +13,21 @@ const PHONE = "+5531999990400";
 const later = (hours: number): string => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
 const visit = (phone = PHONE) => ({ guardianName: "Responsável Fictícia", phone, startsAt: later(48) });
 const bearer = (token: string, key?: string): Record<string, string> => ({ authorization: `Bearer ${token}`, ...(key ? { "idempotency-key": key } : {}) });
-let owner: string; let admin: string; let manager: string; let outsider: string; let org: string;
+let owner: string; let admin: string; let manager: string; let attendant: string; let outsider: string; let org: string;
 const denied: Record<string, string> = {};
 beforeAll(async () => {
   org = await createOrganization(panel.app, "Visits API");
   owner = (await createUser(panel.app, org, "owner")).cookie;
   admin = (await createUser(panel.app, org, "admin")).cookie;
   manager = (await createUser(panel.app, org, "manager")).cookie;
-  for (const role of ["operator", "attendant", "finance", "auditor", "commercial"] as const) denied[role] = (await createUser(panel.app, org, role)).cookie;
+  attendant = (await createUser(panel.app, org, "attendant")).cookie;
+  for (const role of ["operator", "finance", "auditor", "commercial"] as const) denied[role] = (await createUser(panel.app, org, role)).cookie;
   outsider = (await createUser(panel.app, await createOrganization(panel.app, "Other school"), "owner")).cookie;
 });
 afterAll(() => panel.close());
 
 describe("visits API: roles (C3)", () => {
-  it("lets owner and admin configure, the manager operate, and refuses every other role with 403", async () => {
+  it("lets owner and admin configure, the manager and the attendant operate, and refuses every other role with 403", async () => {
     expect((await call(overview)).status).toBe(401);
     for (const [role, cookie] of Object.entries(denied)) {
       expect([role, (await call(overview, { cookie })).status]).toEqual([role, 403]);
@@ -37,6 +38,8 @@ describe("visits API: roles (C3)", () => {
     expect((await call(overview, { cookie: manager })).data).toMatchObject({ settings: { enabled: false }, visits: [], messages: [] });
     expect((await call(create, { method: "POST", cookie: owner, body: visit() })).code).toBe("module_disabled");
     expect((await call(settings, { method: "PUT", cookie: manager, body: { enabled: true } })).status).toBe(403);
+    expect((await call(overview, { cookie: attendant })).status).toBe(200);
+    expect((await call(settings, { method: "PUT", cookie: attendant, body: { enabled: true } })).status).toBe(403);
     expect((await call(settings, { method: "PUT", cookie: admin, body: { enabled: true, reminderHours: 24 } })).status).toBe(200);
   });
 });
@@ -54,6 +57,12 @@ describe("visits API: school reports, panel and API key (C2)", () => {
     expect(queue.messages.map((m) => `${m.kind}:${m.status}`).sort()).toEqual(["confirmation:simulated", "post_visit_objection:simulated", "reminder:simulated"]);
     // Outra empresa (com o módulo desligado) não alcança a visita.
     expect((await call(report, { method: "POST", cookie: outsider, params: { id }, body: { status: "enrolled" } })).code).toBe("module_disabled");
+    // O atendimento registra, informa a situação e remarca.
+    const byAttendant = await call(create, { method: "POST", cookie: attendant, body: visit("+5531999990402"), headers: { "idempotency-key": "panel-attendant-1" } });
+    expect(byAttendant.status).toBe(200);
+    const other = (byAttendant.data as { visit: { id: string } }).visit.id;
+    expect((await call(report, { method: "POST", cookie: attendant, params: { id: other }, body: { status: "confirmed" } })).data).toMatchObject({ visit: { status: "confirmed" } });
+    expect((await call(report, { method: "POST", cookie: attendant, params: { id: other }, body: { status: "scheduled", startsAt: later(96) } })).data).toMatchObject({ visit: { status: "scheduled", startsAt: later(96) } });
     panel.clock.at = NOW;
     expect(panel.voice.requests).toEqual([]);
   });

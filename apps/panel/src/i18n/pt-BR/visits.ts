@@ -1,7 +1,7 @@
 const visits = {
   title: "Visitas", lead: "Visitas marcadas, presença e matrícula informadas pela escola, e o follow-up que seria feito.",
   disclaimer: "Modo teste com dados fictícios: nenhuma mensagem, ligação ou e-mail sai daqui. A fila abaixo mostra o que seria mandado, quando e por quê.",
-  noAccess: "Só dono, administrador ou gestor usa as visitas.",
+  noAccess: "Só dono, administrador, gestor ou atendimento usa as visitas.",
   offTitle: "Módulo desligado nesta empresa", offHint: "Ligue para registrar visitas e ver a fila simulada. Só dono ou administrador liga.",
   enable: "Ligar visitas (modo teste)", disable: "Desligar visitas",
   settingsTitle: "Lembrete", reminderHours: "Mandar o lembrete quantas horas antes da visita", save: "Salvar",

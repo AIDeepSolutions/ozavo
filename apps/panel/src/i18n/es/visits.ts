@@ -3,7 +3,7 @@ import type ptBR from "../pt-BR/visits";
 const visits: typeof ptBR = {
   title: "Visitas", lead: "Visitas agendadas, asistencia y matrícula informadas por la escuela, y el seguimiento que se haría.",
   disclaimer: "Modo de prueba con datos ficticios: ningún mensaje, llamada o correo sale de aquí. La cola de abajo muestra qué se enviaría, cuándo y por qué.",
-  noAccess: "Solo el dueño, el administrador o el gestor usa las visitas.",
+  noAccess: "Solo el dueño, el administrador, el gestor o la atención usa las visitas.",
   offTitle: "Módulo apagado en esta empresa", offHint: "Enciéndalo para registrar visitas y ver la cola simulada. Solo el dueño o el administrador lo enciende.",
   enable: "Encender visitas (modo de prueba)", disable: "Apagar visitas",
   settingsTitle: "Recordatorio", reminderHours: "Enviar el recordatorio cuántas horas antes de la visita", save: "Guardar",

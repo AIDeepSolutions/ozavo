@@ -3,7 +3,7 @@ import type { Me } from "./types";
 /** As telas de cada perfil da escola; a primeira é a de entrada. A API confere tudo de novo. */
 export const PROFILE_NAV: Record<string, readonly string[]> = {
   manager: ["funnel", "visits", "followUps", "approvals", "knowledge"],
-  attendant: ["funnel", "followUps"],
+  attendant: ["funnel", "visits", "followUps"],
   finance: ["finops"],
   auditor: ["audit"],
   commercial: ["platformSimulator"],

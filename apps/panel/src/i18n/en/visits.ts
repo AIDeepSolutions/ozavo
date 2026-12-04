@@ -3,7 +3,7 @@ import type ptBR from "../pt-BR/visits";
 const visits: typeof ptBR = {
   title: "Visits", lead: "Booked visits, attendance and enrollment reported by the school, and the follow-up that would be done.",
   disclaimer: "Test mode with fictitious data: no message, call or email leaves from here. The queue below shows what would be sent, when and why.",
-  noAccess: "Only an owner, admin or manager uses visits.",
+  noAccess: "Only an owner, admin, manager or attendant uses visits.",
   offTitle: "Module off for this company", offHint: "Turn it on to record visits and see the simulated queue. Only an owner or admin turns it on.",
   enable: "Turn visits on (test mode)", disable: "Turn visits off",
   settingsTitle: "Reminder", reminderHours: "Send the reminder how many hours before the visit", save: "Save",

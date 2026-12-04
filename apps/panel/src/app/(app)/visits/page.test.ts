@@ -39,7 +39,7 @@ describe("visits screen", () => {
     expect(html).not.toContain(ptBR.reminderHours);
   });
   it("offers nothing to other roles", () => {
-    for (const role of ["operator", "attendant", "finance", "auditor", "commercial"]) {
+    for (const role of ["operator", "finance", "auditor", "commercial"]) {
       state.role = role; state.enabled = true;
       const html = render();
       expect(html).toContain(ptBR.noAccess);
@@ -47,8 +47,8 @@ describe("visits screen", () => {
     }
   });
   it("decides access by an inclusion list", () => {
-    expect(["owner", "admin", "manager", "operator", "attendant", "finance", "auditor", "commercial"].filter((r) => canUseVisits(r as never))).toEqual(["owner", "admin", "manager"]);
-    expect(["owner", "admin", "manager"].filter((r) => canConfigureVisits(r as never))).toEqual(["owner", "admin"]);
+    expect(["owner", "admin", "manager", "operator", "attendant", "finance", "auditor", "commercial"].filter((r) => canUseVisits(r as never))).toEqual(["owner", "admin", "manager", "attendant"]);
+    expect(["owner", "admin", "manager", "attendant"].filter((r) => canConfigureVisits(r as never))).toEqual(["owner", "admin"]);
     expect(canUseVisits(undefined)).toBe(false);
   });
   it("keeps the messages to the guardian free of the student's data and of any guess about the family", () => {
