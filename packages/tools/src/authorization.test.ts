@@ -321,6 +321,50 @@ describe("autorização das escritas da agenda", () => {
     expect(crm.pedidos.marcacoes).toHaveLength(1);
   });
 
+  it("t803: remarcar troca o id (Cal.com) e cancelar logo depois, na mesma ligação, vale para o id NOVO e não mais para o antigo conhecido por engano", async () => {
+    const crm = crmSimulado();
+    // O Cal.com devolve outro id ao remarcar: o compromisso antigo some e o novo passa a existir.
+    const remarcarComoCal = crm.reschedule;
+    crm.reschedule = async (pedido) => {
+      await remarcarComoCal(pedido);
+      crm.compromissos.delete(pedido.appointmentId);
+      const novo = { id: `${pedido.appointmentId}-remarcado`, startsAt: pedido.startsAt };
+      crm.compromissos.set(novo.id, novo);
+      return novo;
+    };
+    const marcado = await crm.book({ serviceType: "Consulta", startsAt: "2026-11-18T09:00:00-03:00", callId: "call-1" });
+    const conversation = conversa([["agent", "Confirmo: trocar para quarta às 14 horas?"], ["user", "Sim, pode."]], { known: [marcado.id] });
+    const ctx = { ...contextoDaAgenda(), conversation };
+    const quatorze = "2026-11-18T14:00:00-03:00";
+
+    const remarcado = await createAgendaRemarcar({ agenda: crm }).run({ appointment_id: marcado.id, starts_at: quatorze, confirmed: true }, ctx);
+    expect(remarcado).toMatchObject({ ok: true, data: { appointmentId: `${marcado.id}-remarcado` } });
+    const novoId = `${marcado.id}-remarcado`;
+    expect(novoId).not.toBe(marcado.id);
+
+    conversation.push("agent", "Pronto, remarquei para quarta às 14 horas. Quer que eu cancele esse horário de quarta às 14 horas?");
+    conversation.push("user", "Sim, pode cancelar.");
+    const cancelar = (appointment_id: string) =>
+      createAgendaCancelar({ agenda: crm }).run({ appointment_id, appointment_starts_at: quatorze, confirmed: true }, ctx);
+
+    // Id desconhecido segue recusado, sem tocar a agenda.
+    const desconhecido = await cancelar("apt-que-ninguem-marcou");
+    expect(desconhecido).toMatchObject({ ok: false, noEffect: true });
+    expect(desconhecido.message).toContain("não está entre os que esta ligação conhece");
+    expect(crm.pedidos.cancelamentos).toEqual([]);
+
+    // O id novo passa pela autorização real e cancela.
+    const cancelado = await cancelar(novoId);
+    expect(cancelado).toMatchObject({ ok: true, data: { appointmentId: novoId, cancelled: true } });
+    expect(crm.pedidos.cancelamentos).toEqual([{ appointmentId: novoId, callId: "call-1" }]);
+    expect(crm.compromissos.has(novoId)).toBe(false);
+
+    // O id antigo continua conhecido da ligação (a pessoa o conhecia): a autorização não o nega; quem responde é a agenda, que não o tem mais.
+    expect(conversation.ownsAppointment(marcado.id)).toBe(true);
+    const antigo = await cancelar(marcado.id);
+    expect(antigo.message ?? "").not.toContain("não está entre os que esta ligação conhece");
+  });
+
   it("sem conversation no contexto (canal que não declara), a trava não age", () => {
     expect(checkWriteAuthorization(undefined, { verb: "marcar", startsAt: horario })).toEqual({ ok: true });
     expect(AGORA.getTime()).toBeGreaterThan(0);
