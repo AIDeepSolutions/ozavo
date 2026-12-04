@@ -501,6 +501,15 @@ export function Timeline({
           ),
         };
       }
+      case "provider_key_rotated": {
+        const to = text(p.to);
+        return {
+          ...base,
+          tone: to ? "neutral" : "fail",
+          icon: Coins,
+          body: <Quiet>{to ? fill(e.provider_key_rotated, { from: text(p.from), to }) : fill(e.provider_key_exhausted, { from: text(p.from) })}</Quiet>,
+        };
+      }
       case "webhook_queue_failed":
         return { ...base, tone: "fail", body: <Quiet>{fill(e.webhook_queue_failed, { error: String(p.error ?? "") })}</Quiet> };
       default:

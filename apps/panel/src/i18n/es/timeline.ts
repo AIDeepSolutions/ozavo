@@ -217,6 +217,8 @@ const timeline: TimelineDictionary = {
       endpoint_key_missing: "el endpoint de la clasificación no tiene su clave guardada",
     },
     webhook_queue_failed: "No se pudo avisar a los webhooks de la empresa de este fin de llamada ({error}). La llamada terminó con normalidad.",
+    provider_key_rotated: "La clave {from} de Cartesia se quedó sin crédito; la síntesis de voz pasó a la clave {to} sin cortar la llamada.",
+    provider_key_exhausted: "La clave {from} de Cartesia se quedó sin crédito y no había otra clave de respaldo con crédito.",
     turn_latency: "El agente empezó a responder {rtt} ms después de que quien llamó dejó de hablar (modelo: {llm} ms; síntesis de voz: {ttfb} ms).",
     turn_latency_stages: "El agente empezó a responder {rtt} ms después de que quien llamó dejó de hablar. Fin de turno: {endpoint} ms; modelo: {model} ms; primera frase: {sentence} ms; síntesis de voz: {ttfb} ms.{notes}",
     turn_latency_note_provider: " Proveedor del modelo: {provider}.",

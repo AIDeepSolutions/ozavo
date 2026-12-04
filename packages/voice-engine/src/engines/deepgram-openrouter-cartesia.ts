@@ -31,7 +31,9 @@
  */
 import { embedTexts, systemClock, type Clock } from "@ozavo/core";
 import { checkKeyOverHttp } from "../key-check";
-import { CARTESIA_API_URL, CARTESIA_MODEL, CARTESIA_VERSION, openCartesiaTts } from "../pipeline/cartesia-tts";
+import { CARTESIA_API_URL, CARTESIA_MODEL, CARTESIA_VERSION } from "../pipeline/cartesia-tts";
+import { openCartesiaFailoverTts } from "../pipeline/cartesia-failover";
+import { processCartesiaKeyRing, type CartesiaKeyRing } from "../pipeline/cartesia-keys";
 import { InvalidPipelineKeyError, parsePipelineKey, type PipelineCredentials } from "../pipeline/credentials";
 import { DEEPGRAM_API_URL, DEEPGRAM_MODEL, openDeepgramStt } from "../pipeline/deepgram-stt";
 import { llmProfileOf } from "../pipeline/llm-profile";
@@ -56,6 +58,8 @@ export interface PipelineConnectOptions extends ConnectOptions {
   onMetrics?(metrics: TurnMetrics): void;
   /** `false` desliga a detecção de caixa postal. */
   amd?: AmdOptions | false;
+  /** Rodízio das chaves da Cartesia (testes passam o seu; produção usa o do processo, com as reservas da partida). */
+  cartesiaKeys?: CartesiaKeyRing;
 }
 
 export class InvalidVoiceError extends Error {
@@ -108,8 +112,23 @@ export async function connectPipeline(config: VoiceSessionConfig, apiKey: string
         },
         handlers,
       ),
+    // A chave da Cartesia é a do motor; sem crédito nela, o rodízio passa às reservas do processo (cartesia-keys.ts).
     openTts: (handlers) =>
-      openCartesiaTts({ apiKey: keys.cartesia, voiceId, language: config.language, clock, url: options.urls?.tts, timeout }, handlers),
+      openCartesiaFailoverTts(
+        {
+          primaryKey: keys.cartesia,
+          ring: options.cartesiaKeys ?? processCartesiaKeyRing(clock),
+          onRotation: (rotation) => {
+            if (rotation.reason === "quota_exceeded") options.onProviderKeyRotation?.({ provider: "cartesia", from: rotation.fromLabel, to: rotation.toLabel ?? null, reason: "quota_exceeded" });
+          },
+          voiceId,
+          language: config.language,
+          clock,
+          url: options.urls?.tts,
+          timeout,
+        },
+        handlers,
+      ),
     chat: async function* (messages, tools, signal) {
       // Depois do primeiro 4xx por reasoning/cache_control, o resto da ligação já pede sem eles (uma repetição só, não a cada turno).
       for await (const event of streamChatResilient({ apiKey: keys.openrouter, messages, tools, signal, model: options.model, profile, plain, circuit, baseUrl: options.urls?.llm, fetch: options.fetch })) {

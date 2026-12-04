@@ -1,8 +1,8 @@
 import { createDb, loadConfig, systemClock } from "@ozavo/core";
 import { loadTools } from "@ozavo/tools";
-import { loadEngines } from "@ozavo/voice-engine";
+import { configureCartesiaKeyRing, loadEngines } from "@ozavo/voice-engine";
 import { createAriClient } from "./ari";
-import { createLogger, messageOf } from "./log";
+import { createLogger, logCartesiaKeyRotation, messageOf } from "./log";
 import { startVoiceServer } from "./server";
 import { DEFAULT_TRUNKS_FILE, parseUdpOnlyHosts } from "./trunks";
 import { DEFAULT_RECORDINGS_DIR } from "@ozavo/core";
@@ -12,6 +12,13 @@ const log = createLogger(systemClock);
 const config = loadConfig(process.env);
 const db = createDb(config.databaseUrl, config.systemDatabaseUrl);
 const [engines, tools] = await Promise.all([loadEngines(), loadTools()]);
+// Reservas da Cartesia (opcionais; vazias = só a chave do motor, como antes). Sem crédito na chave em uso, a síntese passa à
+// seguinte sem derrubar a ligação. A linha de log é o aviso: nunca leva a chave, só a posição (principal, backup 1, backup 2).
+configureCartesiaKeyRing({
+  clock: systemClock,
+  reserves: [process.env.CARTESIA_API_KEY_BKP1 ?? "", process.env.CARTESIA_API_KEY_BKP2 ?? ""],
+  onRotation: logCartesiaKeyRotation(log),
+});
 
 const ari = createAriClient({ url: config.ariUrl, app: config.ariApp, username: config.ariUsername, password: config.ariPassword, log });
 const server = await startVoiceServer({

@@ -10,6 +10,16 @@ const timer = (options: Pick<ConnectOptions, "schedule">, fn: () => void, delayM
   return () => clearTimeout(handle);
 };
 
+/** A conexão não abriu. `httpStatus` é o status do handshake quando o provedor respondeu com um (402: sem crédito). */
+export class ProviderConnectError extends Error {
+  constructor(
+    message: string,
+    readonly httpStatus?: number,
+  ) {
+    super(message);
+  }
+}
+
 export interface ProviderSocket {
   send(message: object): void;
   /** Quadro binário (áudio cru), para o provedor que recebe áudio fora do JSON (a Deepgram). */
@@ -101,7 +111,9 @@ export function openProviderSocket(options: ProviderSocketOptions): Promise<Prov
       if (timedOut) return;
       const detail = options.privateErrors ? `código ${code}` : [lastError?.message, `código ${code}`, reason.toString()].filter(Boolean).join("; ");
       if (!opened) {
-        reject(new Error(`${label}: não foi possível conectar (${detail})`));
+        // O `ws` descreve a recusa do handshake como "Unexpected server response: NNN"; só o número sai daqui.
+        const status = /Unexpected server response: (\d{3})/.exec(lastError?.message ?? "")?.[1];
+        reject(new ProviderConnectError(`${label}: não foi possível conectar (${detail})`, status === undefined ? undefined : Number(status)));
         return;
       }
       options.onClosed?.();

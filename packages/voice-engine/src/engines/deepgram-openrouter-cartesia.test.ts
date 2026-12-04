@@ -4,8 +4,9 @@ import type { TurnMetrics } from "../pipeline/session";
 import { pcm16ToUlaw } from "../resample";
 import { expireAtOnce, startFakeHttp } from "../testing/fake-http";
 import { manualClock, startFakeSse, startFakeWs, textChunk, toolChunk, until, usageChunk, type SseReply } from "../testing/fake-pipeline";
-import type { LlmCallInfo, ToolSpec, VoiceSession } from "../types";
-import engine, { CARTESIA_DEFAULT_VOICE, connectPipeline, InvalidVoiceError, worstKeyCheck } from "./deepgram-openrouter-cartesia";
+import type { LlmCallInfo, ProviderKeyRotation, ToolSpec, VoiceSession } from "../types";
+import { createCartesiaKeyRing } from "../pipeline/cartesia-keys";
+import engine, { CARTESIA_DEFAULT_VOICE, connectPipeline, InvalidVoiceError, worstKeyCheck, type PipelineConnectOptions } from "./deepgram-openrouter-cartesia";
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -28,7 +29,7 @@ const results = (transcript: string, speechFinal: boolean) => ({
   channel: { alternatives: [{ transcript }] },
 });
 
-async function setup(options: { greeting?: string; voiceId?: string; llmProfile?: "a" | "b" | "c" | "d" | "e"; warmup?: boolean } = {}) {
+async function setup(options: { greeting?: string; voiceId?: string; llmProfile?: "a" | "b" | "c" | "d" | "e"; warmup?: boolean; extra?: PipelineConnectOptions } = {}) {
   const deepgram = await startFakeWs();
   const cartesia = await startFakeWs();
   const replies: SseReply[] = [];
@@ -39,7 +40,7 @@ async function setup(options: { greeting?: string; voiceId?: string; llmProfile?
   const session = await connectPipeline(
     { instructions: "Você é a recepcionista.", language: "pt-BR", tools: TOOLS, greeting: options.greeting, voiceId: options.voiceId, llmProfile: options.llmProfile, latency: { warmup: options.warmup ?? false } },
     KEY,
-    { urls: { stt: deepgram.url, tts: cartesia.url, llm: openrouter.url }, clock: time.clock, onMetrics: (m) => metrics.push(m) },
+    { urls: { stt: deepgram.url, tts: cartesia.url, llm: openrouter.url }, clock: time.clock, onMetrics: (m) => metrics.push(m), ...options.extra },
   );
   stops.unshift(() => session.close());
   const log = record(session);
@@ -241,6 +242,31 @@ describe("motor deepgram-openrouter-cartesia (contrato com servidores falsos)", 
     await until(() => t.log.events.includes("closed:socket_closed"));
     expect(t.log.events[0]).toMatch(/^error:Deepgram/);
     expect(t.log.events.at(-1)).toBe("closed:socket_closed");
+  });
+
+  it("sem crédito na chave da Cartesia: a síntese passa à reserva, a saudação sai inteira e a ligação não cai", async () => {
+    const rotations: ProviderKeyRotation[] = [];
+    const ring = createCartesiaKeyRing({ clock: manualClock().clock, reserves: ["sk_car_reserva_FALSA"] });
+    const t = await setup({ greeting: "Clínica Exemplo, bom dia.", extra: { cartesiaKeys: ring, onProviderKeyRotation: (r) => rotations.push(r) } });
+    await t.cartesia.waitFor((m) => m.context_id === "say-1");
+    t.cartesia.send({ type: "error", status_code: 402, error_code: "quota_exceeded", title: "Quota exceeded", message: "The account has exceeded quota.", context_id: "say-1" });
+    await until(() => t.cartesia.request.headers["x-api-key"] === "sk_car_reserva_FALSA");
+    expect(await t.cartesia.waitFor((m) => m.context_id === "say-1")).toMatchObject({ transcript: "Clínica Exemplo, bom dia." });
+    t.cartesia.send({ type: "chunk", data: ulawOf(160), context_id: "say-1" });
+    t.cartesia.send({ type: "done", context_id: "say-1" });
+    await until(() => t.log.audio.length === 1);
+    expect(t.log.events).toEqual([]);
+    expect(rotations).toEqual([{ provider: "cartesia", from: "principal", to: "backup 1", reason: "quota_exceeded" }]);
+    expect(JSON.stringify(rotations)).not.toContain("sk_car");
+  });
+
+  it("sem crédito e sem reserva: `error` seguido de `closed`, como antes do rodízio", async () => {
+    const ring = createCartesiaKeyRing({ clock: manualClock().clock });
+    const t = await setup({ greeting: "Clínica Exemplo, bom dia.", extra: { cartesiaKeys: ring } });
+    await t.cartesia.waitFor((m) => m.context_id === "say-1");
+    t.cartesia.send({ type: "error", status_code: 402, error_code: "quota_exceeded", title: "Quota exceeded", message: "The account has exceeded quota.", context_id: "say-1" });
+    await until(() => t.log.events.includes("closed:socket_closed"));
+    expect(t.log.events).toEqual(["error:Cartesia: a conta da chave em uso ficou sem crédito", "closed:socket_closed"]);
   });
 
   it("close() duas vezes não gera erro", async () => {

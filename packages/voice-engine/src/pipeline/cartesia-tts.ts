@@ -28,6 +28,7 @@
 import type { Clock } from "@ozavo/core";
 import { z } from "zod";
 import { SessionEmitter } from "../emitter";
+import { CartesiaQuotaError, isCartesiaQuotaError } from "./cartesia-keys";
 import { openProviderSocket, type ProviderSocket } from "../provider-socket";
 import { ulawToPcm16 } from "../resample";
 import type { ConnectOptions } from "../types";
@@ -49,6 +50,8 @@ const serverMessage = z.discriminatedUnion("type", [
     title: z.string().optional(),
     message: z.string().optional(),
     status_code: z.number().optional(),
+    // Desde a versão 2026-03-01: o código estável do erro (`quota_exceeded` = sem crédito). Ver cartesia-keys.ts.
+    error_code: z.string().nullable().optional(),
   }),
 ]);
 
@@ -116,7 +119,8 @@ export async function openCartesiaTts(options: CartesiaTtsOptions, handlers: Tts
     const message = parsed.data;
     if (message.type === "error") {
       if (message.context_id && cancelled.has(message.context_id)) return;
-      handlers.error(new Error("Cartesia: o provedor recusou a síntese"));
+      // Sem crédito é um erro próprio: o rodízio de chaves (cartesia-failover.ts) troca de chave só por ele.
+      handlers.error(isCartesiaQuotaError(message) ? new CartesiaQuotaError() : new Error("Cartesia: o provedor recusou a síntese"));
       return;
     }
     const contextId = message.context_id;
