@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { contextoDaAgenda, crmSimulado } from "../../test/agenda";
-import { AgendaBookingFieldProblem } from "../connectors/agenda";
+import { AgendaBookingFieldProblem, AgendaSlotTaken } from "../connectors/agenda";
 import { toolCalledArgs } from "../run-tool";
 import { createAgendaMarcar } from "./agenda_marcar";
 import { createFollowUp } from "@ozavo/core";
@@ -45,6 +45,28 @@ describe("agenda_marcar", () => {
     expect(result).toMatchObject({ ok: false, data: { followUpId: "pending-1", taskId: "task-1" } });
     expect(crm.pedidos.marcacoes).toHaveLength(1);
     expect(createFollowUp).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ callId: "call-1", agentId: "agent-1", details: expect.stringContaining("não repita") }), expect.any(Date));
+  });
+
+  it("horário ocupado antes de gravar não cria pendência e manda oferecer outro horário (R2)", async () => {
+    const crm = crmSimulado();
+    crm.book = async () => { throw new AgendaSlotTaken(); };
+    vi.mocked(createFollowUp).mockClear();
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, noEffect: true });
+    expect(result.message).toContain("acabou de ser ocupado");
+    expect(result.message).toContain("agenda_horarios_livres");
+    expect(result.data).toBeUndefined();
+    expect(createFollowUp).not.toHaveBeenCalled();
+  });
+
+  it("erro depois do POST segue criando pendência (escrita incerta, R2)", async () => {
+    const crm = crmSimulado();
+    crm.book = async () => { throw new Error("Google answered HTTP 503"); };
+    vi.mocked(createFollowUp).mockClear();
+    const result = await createAgendaMarcar({ agenda: crm }).run({ service_type: "Visita", starts_at: ESCOLHIDO, confirmed: true }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, data: { followUpId: "pending-1" } });
+    expect(result.noEffect).toBeUndefined();
+    expect(createFollowUp).toHaveBeenCalledOnce();
   });
 
   it("se a pendência também falha, não afirma que ficou registrada", async () => {

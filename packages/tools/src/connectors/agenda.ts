@@ -89,6 +89,16 @@ export class AgendaBookingFieldProblem extends Error {
   }
 }
 
+/**
+ * O horário já estava ocupado quando a agenda conferiu, antes de gravar: nada foi escrito. A ferramenta
+ * oferece outro horário em vez de abrir pendência; pendência é só para escrita que pode ter acontecido.
+ */
+export class AgendaSlotTaken extends Error {
+  constructor() {
+    super("The agenda slot was taken before the booking was written");
+  }
+}
+
 /** Um tipo de atendimento que a agenda conhece, para o agente usar o nome certo. */
 export interface AgendaService {
   name: string;

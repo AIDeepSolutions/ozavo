@@ -130,8 +130,12 @@ const TOOL_CRASH_MESSAGE = "Não consegui concluir isso agora. Diga a quem está
  * é ordenada pelo id do evento, e os eventos de uma chamada nascem de vários lugares ao mesmo
  * tempo (transcrição, ferramenta em espera, medição de custo): sem a fila, a ordem gravada
  * dependeria de qual conexão do pool respondesse primeiro.
+ *
+ * `transaction` é repassada direto ao `inner`, fora da fila: a reserva da agenda segura a trava no
+ * banco durante o HTTP do Google, e na fila isso pararia os eventos da chamada até o Google
+ * responder. O que roda dentro dela usa a própria conexão da transação, sem disputar a ordem.
  */
-function serialQuery(inner: OrgQuery): OrgQuery {
+export function serialQuery(inner: OrgQuery): OrgQuery {
   let tail: Promise<unknown> = Promise.resolve();
   const next = <T>(run: () => Promise<T>): Promise<T> => {
     const result = tail.then(run);
@@ -145,6 +149,7 @@ function serialQuery(inner: OrgQuery): OrgQuery {
     many: ((sql: string, params?: unknown[]) => next(() => inner.many(sql, params))) as OrgQuery["many"],
     one: ((sql: string, params?: unknown[]) => next(() => inner.one(sql, params))) as OrgQuery["one"],
     exec: (sql, params) => next(() => inner.exec(sql, params)),
+    ...(inner.transaction && { transaction: inner.transaction.bind(inner) }),
   };
 }
 

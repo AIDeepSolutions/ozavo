@@ -3,7 +3,7 @@ import { createFollowUp } from "@ozavo/core";
 import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
 import { defineTool } from "../define-tool";
-import { AgendaBookingFieldProblem, type AgendaBookingField } from "../connectors/agenda";
+import { AgendaBookingFieldProblem, AgendaSlotTaken, type AgendaBookingField } from "../connectors/agenda";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
 const FIELD_QUESTION: Record<AgendaBookingField, string> = {
@@ -31,7 +31,7 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
       "Adapte a coleta ao atendimento: em visita escolar, pergunte o nome do responsável adulto, série e turno de interesse (em notes), sem dados sensíveis do aluno. Empresa e processo só para atendimento empresarial ou exigência da agenda. ANTES de chamar, colete os dados necessários PARA A EQUIPE, perguntando UMA coisa por vez; em atendimento empresarial, nesta ordem: o nome, a empresa, o e-mail, o processo que ela quer melhorar e, por fim, o melhor horário (que você já oferece com os horários livres de agenda_horarios_livres, sem perguntar o horário duas vezes). " +
       "O e-mail tem de ser confirmado: peça que a pessoa soletre, repita de volta letra por letra (\"arroba\", \"ponto\") e só use depois do sim dela; escreva no argumento já em forma de e-mail (fulano@empresa.com.br), nunca por extenso. " +
       "Mande só o que a pessoa disse: se ela não quis dar um dado, deixe o campo de fora, nunca invente nem preencha com palavra solta. Se a agenda exigir um dado que faltou, a resposta diz qual, e você pergunta e chama de novo. " +
-      "Só diga que está confirmado depois de ok=true com appointmentId válido na resposta. Erro de escrita ou resposta sem ID gera pendência humana; não repita uma reserva incerta. " +
+      "Só diga que está confirmado depois de ok=true com appointmentId válido na resposta. Horário ocupado na hora de gravar não marca nada: ofereça outro. Erro de escrita ou resposta sem ID gera pendência humana; não repita uma reserva incerta. " +
       "NÃO use para trocar um horário já marcado (use agenda_remarcar), nem para marcar sem a confirmação da pessoa, nem para um horário que já passou. NÃO chame duas vezes para o mesmo pedido.",
     inputSchema: z.object({
       name: z.string().trim().max(120).optional().describe("O nome da pessoa, como ela disse. Pergunte primeiro. Não invente."),
@@ -115,6 +115,16 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
         };
       } catch (error) {
         if (error instanceof AgendaBookingFieldProblem) return { ok: false, noEffect: true, message: fieldProblemSpeech(error) };
+        // Conflito visto antes de gravar: nada foi escrito, então não há o que conferir. Pendência só
+        // quando a escrita pode ter acontecido (timeout, erro depois do POST, resposta sem ID).
+        if (error instanceof AgendaSlotTaken) {
+          return {
+            ok: false,
+            noEffect: true,
+            message:
+              "Nada foi marcado: o horário acabou de ser ocupado. Diga isso à pessoa, consulte agenda_horarios_livres e ofereça outro horário. NÃO diga que está marcado nem que ficou pendente.",
+          };
+        }
         const diagnostic = agendaFailureDiagnostic(error);
         try {
           const now = ctx.clock.now();
