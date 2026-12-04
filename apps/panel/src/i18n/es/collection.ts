@@ -3,7 +3,9 @@ import type ptBR from "../pt-BR/collection";
 const collection: typeof ptBR = {
   title: "Cobranza", lead: "Deudas importadas, vista previa de la secuencia e indicadores. No se envía, llama ni cobra nada.",
   disclaimer: "Demostración con datos de prueba — depende de aprobación jurídica y de privacidad.",
-  noAccess: "Solo el dueño o un administrador usa la cobranza.",
+  noAccess: "Solo el dueño, un administrador o el perfil financiero habilitado ve la cobranza.",
+  readOnly: "Solo lectura: finanzas ve deudas, tareas e indicadores. Activar, importar, reglas y registros quedan con el dueño o un administrador.",
+  offReadOnly: "La cobranza está apagada. Solo el dueño o un administrador puede activarla.",
   offTitle: "Módulo apagado en esta empresa", accept: "Leí el aviso: usaré solo datos de prueba, y el uso real depende de aprobación jurídica y de privacidad.",
   enable: "Activar demostración", disable: "Desactivar demostración",
   importTitle: "Importar deudas", importHint: "Hasta 1.500 filas. situacao: aberto, pago o contestado. vencimento en dd/mm/aaaa o aaaa-mm-dd. atualizado_em en ISO 8601. Enlace https. Use solo datos ficticios.",

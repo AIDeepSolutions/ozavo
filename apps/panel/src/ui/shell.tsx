@@ -16,7 +16,7 @@ import { useDict, useLocale } from "../i18n/provider";
 import { api, useApi } from "./api";
 import { APPROVALS_CHANGED, ApprovalCard, isWaiting } from "./approval";
 import { BrandLogo, BrandSignature } from "./brand";
-import { canUseCollection } from "./collection-access";
+import { seesCollection } from "./collection-access";
 import { formatDateTime } from "./format";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
@@ -216,7 +216,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   const staff = isStaffRole(me.role);
   const items = NAV.filter((item) =>
     staff
-      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || canUseCollection(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
+      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || seesCollection(me)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
       : profileSeesItem(me, item.key),
   );
   // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.

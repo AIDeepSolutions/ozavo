@@ -36,6 +36,7 @@ const GRANTS: Record<string, readonly string[]> = {
   "POST knowledge/[id]/reindex": ["manager"], "POST knowledge/[id]/replace": ["manager"],
   "GET agents": ["manager"], "GET agents/[id]": ["manager"], "GET agents/[id]/knowledge": ["manager"], "PUT agents/[id]/knowledge": ["manager"],
   "GET finops/plan": ["finance"],
+  "GET collection": ["finance"], "GET collection/indicators": ["finance"],
   "GET audit/events": ["auditor"],
   "POST platform/simulator": ["commercial"],
 };
