@@ -218,7 +218,7 @@ const agendaConnector = setting<
       apiKey: z.string().trim().min(1).max(500).optional(),
       timezone: timeZone,
       services: z.array(z.object({ name: serviceName, eventTypeId: z.number().int().positive() })).min(1).max(30),
-      // Opcional: o e-mail técnico da empresa para a reserva sem telefone e sem e-mail da pessoa.
+      // Opcional: o e-mail técnico da empresa para a reserva sem e-mail da pessoa (ligação sem telefone, ou tipo de evento que exige e-mail).
       fallbackEmail: z.string().trim().toLowerCase().email().max(254).optional(),
     }),
     z.object({

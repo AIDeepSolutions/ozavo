@@ -27,9 +27,10 @@ import { AgendaBookingFieldProblem, type AgendaBookingField, type AgendaClient, 
  * - O participante precisa de um contato: sem `attendee.email` e sem `attendee.phoneNumber`, o Cal.com recusa com `400`
  *   "Attendee must have at least one contact method (email or phone number)" (validação `RequireEmailOrPhone` em
  *   `packages/platform/types/bookings/2024-08-13/inputs/create-booking.input.ts` do Cal.com, conferido em 2026-12-04).
- *   Uma ligação pelo navegador não tem telefone, e o e-mail não é pedido por voz: para esse caso a empresa pode
- *   cadastrar um e-mail técnico (`fallbackEmail`). Com telefone, ele só entra depois de uma recusa por falta de
- *   e-mail. Quando usa o e-mail técnico, a reserva leva o nome e o telefone (se houver) nas notas.
+ *   O e-mail não é pedido por voz. A empresa pode cadastrar um e-mail técnico (`fallbackEmail`) para a reserva sem
+ *   e-mail da pessoa: entra direto quando a ligação não tem telefone (chamada pelo navegador) e, com telefone, depois
+ *   de uma recusa porque o tipo de evento exige e-mail. Quando usa o e-mail técnico, a reserva leva o nome e o
+ *   telefone (se houver) nas notas.
  */
 
 export const CALCOM_API_URL = "https://api.cal.com";
