@@ -1,0 +1,32 @@
+const visits = {
+  title: "Visitas", lead: "Visitas marcadas, presença e matrícula informadas pela escola, e o follow-up que seria feito.",
+  disclaimer: "Modo teste com dados fictícios: nenhuma mensagem, ligação ou e-mail sai daqui. A fila abaixo mostra o que seria mandado, quando e por quê.",
+  noAccess: "Só dono, administrador ou gestor usa as visitas.",
+  offTitle: "Módulo desligado nesta empresa", offHint: "Ligue para registrar visitas e ver a fila simulada. Só dono ou administrador liga.",
+  enable: "Ligar visitas (modo teste)", disable: "Desligar visitas",
+  settingsTitle: "Lembrete", reminderHours: "Mandar o lembrete quantas horas antes da visita", save: "Salvar",
+  newTitle: "Registrar visita marcada", newHint: "Nome do responsável adulto e telefone. Nada sobre o aluno. Se o telefone tiver uma oportunidade aberta no funil, a visita se liga a ela.",
+  guardianName: "Responsável", phone: "Telefone", startsAt: "Dia e hora", appointmentRef: "ID na agenda (opcional)", create: "Registrar",
+  listTitle: "Visitas", empty: "Nenhuma visita registrada.", funnelLinked: "ligada ao funil",
+  report: "Informar", reschedule: "Novo horário", rescheduleButton: "Remarcar",
+  statuses: { scheduled: "Marcada", confirmed: "Confirmada pelo responsável", attended: "Compareceu", no_show: "Não compareceu", enrolled: "Matriculou", declined: "Recusou", negotiating: "Negociação com a equipe", human_task: "Tarefa para a equipe", closed: "Encerrada", canceled: "Cancelada" },
+  queueTitle: "Fila simulada", queueHint: "Nada aqui é enviado. Quando a hora chega, o item passa a \"seria enviado\".", queueEmpty: "Nada na fila.",
+  when: "Quando", kind: "O quê", reason: "Por quê", state: "Situação", text: "Texto que seria mandado",
+  kinds: { confirmation: "Confirmação da visita", reminder: "Lembrete", no_show_invite: "Convite para novo horário", post_visit_objection: "Pergunta pós-visita", human_task: "Tarefa para a equipe" },
+  reasons: { scheduled: "Visita marcada", rescheduled: "Visita remarcada", reminder_window: "Horas antes da visita, como configurado", no_show: "Falta confirmada pela escola", attended: "Compareceu e ainda não matriculou", negotiating: "Pediu negociação: segue com uma pessoa", human_task: "Precisa de uma pessoa" },
+  states: { pending: "Aguardando a hora", simulated: "Seria enviado (simulado)", blocked: "Bloqueado: pediu para não ser contatado", canceled: "Cancelado: a visita mudou antes" },
+  messages: {
+    confirmation: "Olá, {name}. Sua visita à escola está marcada para {date}. Pode confirmar se virá? Se precisar, escolhemos outro horário.",
+    reminder: "Olá, {name}. Lembrando da sua visita à escola em {date}. Podemos contar com você? Se precisar, escolhemos outro horário.",
+    no_show_invite: "Olá, {name}. Sentimos sua falta na visita de {date}. Quer escolher um novo horário?",
+    post_visit_objection: "Olá, {name}. Obrigado pela visita. Ficou alguma dúvida ou algo que impeça a matrícula? Podemos ajudar com o próximo passo.",
+    human_task: "Interno, não vai ao responsável: alguém da equipe precisa assumir esta visita.",
+  },
+  errors: {
+    module_disabled: "O módulo está desligado nesta empresa.", invalid_transition: "Essa situação não vale a partir da atual.",
+    visit_not_started: "Presença e matrícula só depois do horário da visita.", starts_in_the_past: "O novo horário já passou.",
+    idempotency_conflict: "Essa chave de pedido já foi usada para outro pedido.", guardian_required: "Informe o responsável e o telefone.",
+    opportunity_not_found: "Oportunidade não encontrada.", opportunity_phone_mismatch: "O telefone não é o da oportunidade.", not_found: "Visita não encontrada.",
+  },
+};
+export default visits;

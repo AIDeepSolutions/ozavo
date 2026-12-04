@@ -4,6 +4,7 @@ const common: CommonDictionary = {
   nav: {
     funnel: "Funnel",
     collection: "Collections (demo)",
+    visits: "Visits (test)",
     calls: "Calls",
     approvals: "Approvals",
     followUps: "Follow-ups",
