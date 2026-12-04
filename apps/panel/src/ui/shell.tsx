@@ -31,6 +31,7 @@ const setCookie = (name: string, value: string): void => {
 const NAV = [
   { href: "/calls", key: "calls", icon: PhoneCall },
   { href: "/approvals", key: "approvals", icon: SealQuestion },
+  { href: "/funnel", key: "funnel", icon: ChartLineUp },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },

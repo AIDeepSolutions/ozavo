@@ -2,6 +2,7 @@ import type { CommonDictionary } from "../pt-BR/common";
 
 const common: CommonDictionary = {
   nav: {
+    funnel: "Embudo",
     calls: "Llamadas",
     approvals: "Aprobaciones",
     followUps: "Pendientes",
@@ -66,6 +67,16 @@ const common: CommonDictionary = {
   noAgent: "Sin agente",
   readOnly: "Tu rol es de operador: sigues las llamadas y respondes aprobaciones. Para cambiar esta pantalla, habla con un dueño o administrador.",
   errors: {
+    invalid_csv: "CSV inválido: revise comillas y separadores.",
+    invalid_csv_columns: "Use las columnas del modelo CSV, sin encabezados repetidos o ausentes.",
+    csv_too_large: "El archivo supera 2 MB.",
+    csv_too_many_rows: "Importe como máximo 1.500 filas por lote.",
+    empty_csv: "El CSV no tiene filas de contactos.",
+    invalid_transition: "Este cambio de etapa no está permitido. Revise el historial.",
+    invalid_reversal: "La reversión requiere el último cambio y una justificación. Opt-out no se revierte aquí.",
+    loss_reason_required: "Indique el motivo de pérdida.",
+    contact_excluded: "Contacto protegido por opt-out o la lista de no llamar.",
+
     invalid_rcd_logo: "No se pudo convertir la imagen. Envía PNG, JPEG o BMP de hasta 8 MB.",
     https_required: "La dirección del webhook debe empezar con https://.",
     destination_refused: "Esa dirección apunta a una red interna o no pública, y Ozavo no entrega allí.",
