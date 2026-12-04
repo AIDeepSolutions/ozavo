@@ -49,7 +49,7 @@ describe("plano e franquia", () => {
     const org = await createOrganization(app, "finops plano");
     await withOrg(app, org, async (q) => {
       const first = await setPlanSubscription(q, starter, at(5), "2030-05-05");
-      expect(first).toEqual({ plan: "starter", monthlyPriceCents: 49_700, includedMinutes: 300, overageRule: "pause_outbound", overagePriceCentsPerMinute: 0, maxConcurrentCalls: 2, cycleStartedOn: "2030-05-05" });
+      expect(first).toEqual({ plan: "starter", monthlyPriceCents: 49_700, includedMinutes: 300, overageRule: "pause_outbound", overagePriceCentsPerMinute: 0, maxConcurrentCalls: 2, includedTextCredits: null, includedSends: null, maxUsers: null, cycleStartedOn: "2030-05-05" });
       const second = await setPlanSubscription(q, { ...starter, plan: "pro", overageRule: "bill_overage", overagePriceCentsPerMinute: 150 }, at(20), "2030-05-20");
       expect(second).toMatchObject({ plan: "pro", includedMinutes: 750, cycleStartedOn: "2030-05-05", overageRule: "bill_overage" });
     });
@@ -274,6 +274,9 @@ describe("provisionamento", () => {
       overageRule: "pause_outbound",
       overagePriceCentsPerMinute: 0,
       maxConcurrentCalls: 3,
+      includedTextCredits: null,
+      includedSends: null,
+      maxUsers: null,
       cycleStartedOn: "2030-05-07",
     });
     const other = await provisionTenant(app, input("prov-outro", "enterprise-2030"), at(7));
