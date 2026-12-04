@@ -271,6 +271,18 @@ export interface ConnectOptions {
   readyTimeoutMs?: number;
   /** Agendador do prazo (`setTimeout` por padrão). Devolve como cancelar. */
   schedule?: (fn: () => void, delayMs: number) => () => void;
+  /** A chave de um provedor ficou sem crédito e o motor passou à reserva seguinte (só o pipeline troca, na Cartesia). */
+  onProviderKeyRotation?(rotation: ProviderKeyRotation): void;
+}
+
+/** Uma troca de chave por falta de crédito, por posição. Nunca carrega a chave nem parte dela. */
+export interface ProviderKeyRotation {
+  provider: "cartesia";
+  /** `principal`, `backup 1` ou `backup 2`. */
+  from: string;
+  /** A próxima posição; `null` quando não havia outra (todas sem crédito). */
+  to: string | null;
+  reason: "quota_exceeded";
 }
 
 /**

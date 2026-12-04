@@ -67,6 +67,8 @@ export const CALL_EVENT_KINDS = [
   "llm_call",
   "knowledge_loaded",
   "webhook_queue_failed",
+  // A chave de um provedor ficou sem crédito e o motor passou à reserva seguinte (só posições, nunca a chave).
+  "provider_key_rotated",
 ] as const;
 
 export type CallEventKind = (typeof CALL_EVENT_KINDS)[number];

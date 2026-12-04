@@ -990,6 +990,13 @@ export async function createPipelineSession(deps: PipelineSessionDeps): Promise<
     firstAudio(contextId, ttfbMs) {
       if (turn && turn.contextId === contextId) turn.ttfbMs = ttfbMs;
     },
+    restart(contextId) {
+      // Só a frase de ponte em síntese ainda não tocou: o PCM parcial sai do acúmulo e ela recomeça.
+      const collecting = bridgeSynth.get(contextId);
+      if (!collecting) return false;
+      collecting.chunks = [];
+      return true;
+    },
     done(contextId) {
       const collecting = bridgeSynth.get(contextId);
       if (collecting) {

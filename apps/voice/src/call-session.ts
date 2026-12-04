@@ -590,6 +590,18 @@ export function startCallSession(deps: CallSessionDeps, input: CallSessionInput)
           latency: { bridge: agent.latency_bridge, speculation: agent.latency_speculation },
         },
         apiKey,
+        {
+          // Sem crédito na chave do provedor, o motor passou à reserva (só posições, nunca a chave): fica na linha do tempo e
+          // vira aviso no painel, porque a conta precisa de recarga mesmo com a ligação seguindo.
+          onProviderKeyRotation: (rotation) => {
+            void event("provider_key_rotated", { ...rotation }).catch(logFailure("could not record a provider key rotation"));
+            const notice =
+              rotation.to === null
+                ? `A chave ${rotation.from} da Cartesia ficou sem crédito e não há outra chave de reserva com crédito: a síntese de voz do agente ${agent?.name ?? ""} parou. Recarregue a conta da Cartesia ou cadastre uma chave com crédito.`
+                : `A chave ${rotation.from} da Cartesia ficou sem crédito, e a síntese de voz do agente ${agent?.name ?? ""} passou para a chave ${rotation.to} sem derrubar a ligação. Recarregue a conta da chave ${rotation.from}.`;
+            void panelNotice(q, clock, callId, notice).catch(logFailure("could not leave a provider key rotation notice"));
+          },
+        },
       );
       let cancelDeadline: () => void = () => undefined;
       const deadline = new Promise<never>((_, reject) => {

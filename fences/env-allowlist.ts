@@ -66,4 +66,9 @@ export const ENV_ALLOWLIST: Record<string, "generated" | "default"> = {
   // Exceção t509 autorizada no brief; vazio não libera nenhuma empresa. Só o simulador.
   SALES_SIMULATOR_DEMO_ORGANIZATION_ID: "default",
   NODE_ENV: "default",
+  // TEMPORÁRIO (t769, 04/12/2026, pedido do dono): chaves de reserva da Cartesia no processo de voz, para a demo não
+  // ficar muda quando acaba o crédito da chave do motor. Vazias (o padrão) = só a chave do motor, como antes.
+  // Revisar em 2027-01-15: virar campo da chave do motor, com tela, e sair daqui.
+  CARTESIA_API_KEY_BKP1: "default",
+  CARTESIA_API_KEY_BKP2: "default",
 };

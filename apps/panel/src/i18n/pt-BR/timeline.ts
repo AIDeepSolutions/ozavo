@@ -218,6 +218,8 @@ const timeline = {
       endpoint_key_missing: "o endpoint da classificação não tem a chave dele cadastrada",
     } as Record<string, string>,
     webhook_queue_failed: "Não foi possível avisar os webhooks da empresa deste fim de chamada ({error}). A chamada terminou normalmente.",
+    provider_key_rotated: "A chave {from} da Cartesia ficou sem crédito; a síntese de voz passou para a chave {to} sem derrubar a ligação.",
+    provider_key_exhausted: "A chave {from} da Cartesia ficou sem crédito e não havia outra chave de reserva com crédito.",
     turn_latency: "O agente começou a responder {rtt} ms depois de quem ligou parar de falar (modelo: {llm} ms; síntese de voz: {ttfb} ms).",
     turn_latency_stages: "O agente começou a responder {rtt} ms depois de quem ligou parar de falar. Fim de turno: {endpoint} ms; modelo: {model} ms; primeira frase: {sentence} ms; síntese de voz: {ttfb} ms.{notes}",
     turn_latency_note_provider: " Provedor do modelo: {provider}.",

@@ -217,6 +217,8 @@ const timeline: TimelineDictionary = {
       endpoint_key_missing: "the classification endpoint has no key saved",
     },
     webhook_queue_failed: "The company webhooks could not be notified of this call ending ({error}). The call ended normally.",
+    provider_key_rotated: "The Cartesia key {from} ran out of credit; speech synthesis moved to the key {to} without dropping the call.",
+    provider_key_exhausted: "The Cartesia key {from} ran out of credit and no other backup key had credit.",
     turn_latency: "The agent started answering {rtt} ms after the caller stopped speaking (model: {llm} ms; speech synthesis: {ttfb} ms).",
     turn_latency_stages: "The agent started answering {rtt} ms after the caller stopped speaking. End of turn: {endpoint} ms; model: {model} ms; first sentence: {sentence} ms; speech synthesis: {ttfb} ms.{notes}",
     turn_latency_note_provider: " Model provider: {provider}.",

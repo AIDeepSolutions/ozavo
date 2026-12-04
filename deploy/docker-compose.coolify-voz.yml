@@ -48,6 +48,9 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
       PUBLIC_IP: ${PUBLIC_IP}
       OZAVO_UDP_ONLY_HOSTS: ${OZAVO_UDP_ONLY_HOSTS}
+      # Reservas da Cartesia (t769), em ordem: a chave do motor (no banco) é a principal. Vazias = sem reserva.
+      CARTESIA_API_KEY_BKP1: ${CARTESIA_API_KEY_BKP1:-}
+      CARTESIA_API_KEY_BKP2: ${CARTESIA_API_KEY_BKP2:-}
       RECORDINGS_DIR: /recordings
       SUPABASE_CA_B64: ${SUPABASE_CA_B64}
     # A URL do banco aponta para /etc/ssl/ozavo/supabase-prod-ca-2021.crt (sslmode=verify-full).
