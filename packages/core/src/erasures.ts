@@ -30,6 +30,8 @@ export interface ErasureCounts {
   notes: number;
   /** Arquivos de gravação que existiam e saem pela tarefa `erase_recordings`, depois do commit. */
   recordings: number;
+  /** Débitos de cobrança (`collection_debts`) do telefone. Só aparece quando há algum. */
+  debts?: number;
 }
 
 const ERASED = `'{"erased": true}'::jsonb`;
@@ -152,6 +154,7 @@ export async function countCallerData(q: OrgQuery, options: { dir: string; phone
     notes: await count(`select count(*) as n from caller_notes where ${NOTES_WHERE}`, [phoneE164, ids]),
     recordings: await countRecordings(dir, q.organizationId, ids),
     live: await hasLiveCall(q, phoneE164),
+    ...debtsField(await count("select count(*) as n from collection_debts where phone_e164 = $1", [phoneE164])),
   };
 }
 
@@ -181,8 +184,13 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
   if (await hasLiveCall(q, phoneE164)) return "live_call";
 
   const ids = await callsOfCaller(q, phoneE164);
-  return eraseSelectedCalls(q, { dir, phoneE164, now, ids, wholeCaller: true });
+  // Cobrança: a linha inteira sai (nome, telefone, referência, link, valores), e a cascata leva o
+  // histórico e as tarefas dela. Vale com o módulo desligado também.
+  const debts = await q.exec("delete from collection_debts where phone_e164 = $1", [phoneE164]);
+  return { ...(await eraseSelectedCalls(q, { dir, phoneE164, now, ids, wholeCaller: true })), ...debtsField(debts) };
 }
+
+const debtsField = (debts: number): { debts?: number } => (debts > 0 ? { debts } : {});
 
 /** Expurgo por idade: só chamadas encerradas vencidas, nunca as recentes do mesmo telefone. */
 export async function eraseRetainedCalls(q: OrgQuery, options: { dir: string; before: Date; now: Date }): Promise<number> {

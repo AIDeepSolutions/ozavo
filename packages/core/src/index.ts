@@ -60,3 +60,5 @@ export * from "./telephony-allocation";
 
 export * from "./privacy-policy";
 export * from "./funnel";
+export * from "./collection-rules";
+export * from "./collection";

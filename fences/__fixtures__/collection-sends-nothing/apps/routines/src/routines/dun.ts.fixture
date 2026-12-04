@@ -1,0 +1,1 @@
+export const run = (q: { many(sql: string): unknown }) => q.many("select phone_e164 from collection_debts");

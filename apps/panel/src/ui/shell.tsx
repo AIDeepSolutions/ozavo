@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,6 +15,7 @@ import { useDict, useLocale } from "../i18n/provider";
 import { api, useApi } from "./api";
 import { APPROVALS_CHANGED, ApprovalCard, isWaiting } from "./approval";
 import { BrandLogo, BrandSignature } from "./brand";
+import { canUseCollection } from "./collection-access";
 import { formatDateTime } from "./format";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
@@ -32,6 +33,7 @@ const NAV = [
   { href: "/calls", key: "calls", icon: PhoneCall },
   { href: "/approvals", key: "approvals", icon: SealQuestion },
   { href: "/funnel", key: "funnel", icon: ChartLineUp },
+  { href: "/collection", key: "collection", icon: Receipt },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },
@@ -222,7 +224,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
     <nav aria-label={t.shell.mainNav} className="flex gap-1 overflow-x-auto lg:grid lg:overflow-visible">
       {/* Equipe só aparece para quem pode gerir. Empresas exige papel de plataforma (MT-15);
           o simulador comercial também atende a demo e operadores da plataforma. */}
-      {NAV.filter((item) => (item.key !== "team" || me.role !== "operator") && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || (me.salesSimulator === true || me.platform === true))).map(({ href, key, icon: Icon }) => {
+      {NAV.filter((item) => (item.key !== "team" || me.role !== "operator") && (item.key !== "collection" || canUseCollection(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || (me.salesSimulator === true || me.platform === true))).map(({ href, key, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link

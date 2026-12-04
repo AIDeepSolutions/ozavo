@@ -76,6 +76,7 @@ const privacy: PrivacyDictionary = {
   erasurePhoneHint: "La búsqueda es por número. Si la persona llamó desde otro teléfono, borre cada uno.",
   erasurePreview: "Ver lo que saldría",
   erasureCounts: "Llamadas: {calls}. Eventos: {events}. Pendientes: {followUps}. Avisos: {notifications}. Aprobaciones: {approvals}. Notas del agente: {notes}. Grabaciones: {recordings}.",
+  erasureDebts: "Deudas de cobranza (demostración): {debts}.",
   erasureEmpty: "Esta organización no tiene nada que borrar de {phone}.",
   erasureLive: "Hay una llamada en curso con {phone}. Mientras dure, la conversación se sigue registrando. Espere a que termine y vea la vista previa de nuevo.",
   erasureConfirmTitle: "¿Borrar lo que esta organización guarda de {phone}?",
