@@ -76,7 +76,7 @@ create table contact_feedback (
 );
 create index contact_feedback_contact_idx on contact_feedback(organization_id, contact_id, created_at);
 
--- Tarefa humana: o sinal vira um item para a escola agir, com resumo e motivo. Nada é enviado.
+-- Tarefa humana: o sinal vira um item para a escola agir, com motivo, nota e o comentário do responsável. Nada é enviado.
 create table retention_tasks (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id),
@@ -84,7 +84,10 @@ create table retention_tasks (
   feedback_id uuid not null,
   kind text not null check (kind in ('leaving_intent', 'dissatisfaction')),
   reason text not null check (reason in ('stated_leaving', 'low_rating', 'manual')),
-  summary text not null check (length(summary) between 1 and 500),
+  -- Só fatos: a frase que a escola lê é montada na tela, no idioma dela. `summary` é o que o responsável escreveu.
+  rating smallint check (rating between 1 and 5),
+  question_id text,
+  summary text check (summary is null or length(summary) between 1 and 500),
   status text not null check (status in ('open', 'done')),
   created_at timestamptz not null,
   closed_at timestamptz,

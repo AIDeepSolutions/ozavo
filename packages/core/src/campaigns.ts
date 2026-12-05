@@ -415,6 +415,8 @@ async function optOut(q: OrgQuery, contactId: string, at: Date): Promise<number>
   await q.exec("update funnel_contacts set opted_out = true where id = $1", [contactId]);
   // A ligação de verdade (outbound-policy) e a cobrança leem só do_not_call: sem esta linha o opt-out não as alcança.
   await q.exec("insert into do_not_call (organization_id, e164, reason) select organization_id, phone_e164, 'opt_out' from funnel_contacts where id = $1 on conflict do nothing", [contactId]);
+  // Pesquisa de satisfação (RF-07): o convite que ainda esperava na fila simulada sai dela (único caminho de opt-out que a alcança, junto do funil).
+  await q.exec("update survey_invites set status = 'skipped', skip_reason = 'opt_out', updated_at = $2 where contact_id = $1 and status = 'queued'", [contactId, at]);
   return q.exec(
     "update campaign_items set status = 'cancelled', stop_reason = 'opt_out', due_at = null, updated_at = $2 where contact_id = $1 and status in ('queued', 'sent', 'preview')",
     [contactId, at]);

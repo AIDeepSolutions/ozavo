@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { approveCampaign, createCampaign, previewCampaign, saveCampaignSettings, scheduleCampaign, setCampaignPause } from "../src/campaigns";
+import { approveCampaign, createCampaign, optOutCampaignContact, previewCampaign, saveCampaignSettings, scheduleCampaign, setCampaignPause } from "../src/campaigns";
 import { eraseCaller } from "../src/erasures";
+import { transitionFunnel } from "../src/funnel";
 import {
   SurveyError, answerSurveyInvite, closeRetentionTask, closeSurvey, createSurvey, launchSurvey, recordContactFeedback, retentionTasks, saveSurveySettings,
   surveyDetail, surveyOverview, updateSurvey, type SurveyInput,
@@ -167,9 +168,10 @@ describe("pesquisa de satisfação (RF-07), modo teste", () => {
       ["Responsável leaving", "leaving_intent", "stated_leaving", "open"],
     ]);
     const byKind = (kind: string) => tasks.find((t) => t.kind === kind)!;
-    expect(byKind("dissatisfaction").summary).toContain("nota 2");
-    expect(byKind("dissatisfaction").summary).toContain("Demora");
-    expect(byKind("leaving_intent").summary).toContain("pretende sair");
+    // O core grava só os fatos; a frase da escola sai da tela, pelo dicionário (nenhuma frase pt-BR aqui).
+    expect(byKind("dissatisfaction")).toMatchObject({ rating: 2, questionId: "nps", summary: "Demora na secretaria" });
+    expect(byKind("leaving_intent")).toMatchObject({ rating: null, questionId: "leave", summary: null });
+    expect(tasks.map((t) => t.summary ?? "").join(" ")).not.toMatch(/pretende sair|Insatisfeito|Disse que/);
     const feedback = await inOrg(s, (q) => q.many<{ contactId: string; source: string; signal: string | null; surveyId: string }>(`select contact_id as "contactId", source, signal, survey_id as "surveyId" from contact_feedback order by created_at, id`));
     expect(feedback).toHaveLength(4);
     expect(feedback.find((f) => f.contactId === s.ids.happy)).toMatchObject({ source: "survey", signal: null, surveyId: survey.id });
@@ -212,13 +214,40 @@ describe("pesquisa de satisfação (RF-07), modo teste", () => {
     expect(note).toMatchObject({ signal: null, taskId: null });
     const leave = await inOrg(s, (q) => recordContactFeedback(q, { contactId: s.ids.unhappy, comment: "Vai mudar de cidade", signal: "leaving_intent" }, s.user, T0));
     expect(leave.signal).toBe("leaving_intent");
-    expect((await inOrg(s, (q) => retentionTasks(q))).map((t) => [t.reason, t.summary])).toEqual([["manual", "Disse que pretende sair. Comentário: Vai mudar de cidade"]]);
+    expect((await inOrg(s, (q) => retentionTasks(q))).map((t) => [t.reason, t.summary])).toEqual([["manual", "Vai mudar de cidade"]]);
     expect(await codeOf(inOrg(s, (q) => recordContactFeedback(q, { contactId: "00000000-0000-4000-8000-000000000000", comment: "x" }, s.user, T0)))).toBe("unknown_contact");
     // Sem campo de pontuação, risco ou criança nas tabelas novas.
     const columns = await withSystem(app, (q) => q.one<{ n: string }>(
       `select count(*) as n from information_schema.columns where table_name in ('survey_settings','surveys','survey_invites','contact_feedback','retention_tasks')
          and column_name ~* '(score|risk|churn|predict|propens|child|income|renda|crianca)'`));
     expect(Number(columns?.n)).toBe(0);
+  });
+
+  it("opt-out depois do convite tira o convite da fila (campanha e funil) e a resposta tardia é recusada sem gravar nada", async () => {
+    const s = await school("Pesquisa opt-out depois");
+    const { invite } = await launched(s);
+    const status = (who: Person) => inOrg(s, (q) => q.one<{ status: string; skip_reason: string | null }>("select status, skip_reason from survey_invites where contact_id = $1", [s.ids[who]]));
+    expect(await status("happy")).toMatchObject({ status: "queued" });
+    // 1. opt-out pelo caminho das campanhas.
+    await inOrg(s, (q) => optOutCampaignContact(q, phoneOf(Object.keys(PEOPLE).indexOf("happy") + 1), days(1)));
+    expect(await status("happy")).toEqual({ status: "skipped", skip_reason: "opt_out" });
+    // 2. opt-out pelo funil (etapa opt_out).
+    // (Matriculado não muda de etapa: o pedido de saída vem numa outra oportunidade do mesmo responsável, ainda em andamento.)
+    const opp = await inOrg(s, (q) => q.one<{ id: string }>("insert into funnel_opportunities (organization_id, contact_id, stage, interest, source, created_at, updated_at) values ($1,$2,'contacted','irmao','csv',$3,$3) returning id", [s.org, s.ids.unhappy, T0]));
+    await inOrg(s, (q) => transitionFunnel(q, opp!.id, "opt_out", s.user, days(1), "pediu para sair"));
+    expect(await status("unhappy")).toEqual({ status: "skipped", skip_reason: "opt_out" });
+    // 3. entrou na lista de não ligar sem passar pelo funil: o convite ainda está na fila, mas responder é recusado e o tira de lá.
+    const phone = phoneOf(Object.keys(PEOPLE).indexOf("leaving") + 1);
+    await inOrg(s, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1,$2,'pediu')", [s.org, phone]));
+    expect(await status("leaving")).toMatchObject({ status: "queued" });
+    const late = await inOrg(s, (q) => answerSurveyInvite(q, invite("leaving").id, answers(1, true, "Quero sair"), s.user, days(2)));
+    expect(late).toEqual({ feedbackId: null, signal: null, taskId: null, blocked: "do_not_call" });
+    expect(await status("leaving")).toEqual({ status: "skipped", skip_reason: "do_not_call" });
+    // Convite já tirado da fila não é mais respondido; e nada foi gravado para eles.
+    expect(await codeOf(inOrg(s, (q) => answerSurveyInvite(q, invite("happy").id, answers(1, true), s.user, days(2))))).toBe("invalid_state");
+    expect(await inOrg(s, (q) => q.one<{ f: string; t: string }>("select (select count(*) from contact_feedback) as f, (select count(*) from retention_tasks) as t"))).toEqual({ f: "0", t: "0" });
+    // Quem não pediu para sair segue na fila e responde normal.
+    expect((await inOrg(s, (q) => answerSurveyInvite(q, invite("neutral").id, answers(3, false), s.user, days(2)))).blocked).toBeNull();
   });
 
   it("isolamento: outra escola não vê nem responde os convites desta", async () => {

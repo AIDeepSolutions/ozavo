@@ -105,7 +105,7 @@ describe("survey (RF-07) routes, test mode", () => {
     const fine = { answers: [{ question: "nps", kind: "scale", rating: 5 }] };
     expect((await call(answer, { method: "POST", cookie: admin, params: { id: invites[1]!.id }, body: fine })).data).toMatchObject({ signal: null, taskId: null });
     const tasks = (await call(overview, { cookie: manager })).data as { tasks: { id: string; kind: string; summary: string }[] };
-    expect(tasks.tasks).toEqual([expect.objectContaining({ kind: "leaving_intent", summary: expect.stringContaining("pretende sair") })]);
+    expect(tasks.tasks).toEqual([expect.objectContaining({ kind: "leaving_intent", questionId: "leave", rating: null, summary: "Vou sair" })]);
     // Tarefa humana: o gestor trata; perfil fora da lista não.
     for (const cookie of [operator, attendant, finance, auditor, commercial]) expect((await call(closeTask, { method: "POST", cookie, params: { id: tasks.tasks[0]!.id } })).status).toBe(403);
     expect((await call(closeTask, { method: "POST", cookie: outsider, params: { id: tasks.tasks[0]!.id } })).status).toBe(404);

@@ -84,7 +84,7 @@ const RECORD_SQL = `
                'feedback', (select coalesce(json_agg(json_build_object('source', f.source, 'survey', s.name, 'answers', f.answers, 'comment', f.comment, 'signal', f.signal, 'createdAt', f.created_at) order by f.created_at), '[]'::json)
                               from contact_feedback f left join surveys s on s.id = f.survey_id and s.organization_id = f.organization_id
                              where f.contact_id = fc.id and f.organization_id = fc.organization_id),
-               'tasks', (select coalesce(json_agg(json_build_object('kind', t.kind, 'reason', t.reason, 'summary', t.summary, 'status', t.status, 'createdAt', t.created_at, 'closedAt', t.closed_at) order by t.created_at), '[]'::json)
+               'tasks', (select coalesce(json_agg(json_build_object('kind', t.kind, 'reason', t.reason, 'rating', t.rating, 'questionId', t.question_id, 'summary', t.summary, 'status', t.status, 'createdAt', t.created_at, 'closedAt', t.closed_at) order by t.created_at), '[]'::json)
                            from retention_tasks t where t.contact_id = fc.id and t.organization_id = fc.organization_id),
                'invites', (select coalesce(json_agg(json_build_object('survey', s.name, 'status', i.status, 'skipReason', i.skip_reason, 'createdAt', i.created_at) order by i.created_at), '[]'::json)
                              from survey_invites i join surveys s on s.id = i.survey_id and s.organization_id = i.organization_id

@@ -13,8 +13,14 @@ import { REPO_ROOT, expectClean, fixture, isSource, isTest, listFiles, read } fr
 
 /** Os arquivos do módulo: core, servidor, permissões e rotas. A lista de assuntos proibidos fica de fora de propósito. */
 const MODULE = /^packages\/core\/src\/surveys\.ts$|^apps\/panel\/src\/server\/surveys\.ts$|^apps\/panel\/src\/ui\/survey-access\.ts$|\/api\/v1\/surveys\//;
-/** Fora do módulo, só estes podem citar os dados: exportar a pedido do titular (o apagamento é a cascata do contato). */
-const READERS = new Set(["apps/panel/src/app/api/v1/privacy/export/route.ts"]);
+/** Fora do módulo, só estes podem citar os dados: exportar a pedido do titular (o apagamento é a cascata do contato) e cancelar o convite no opt-out. */
+const READERS = new Set([
+  "apps/panel/src/app/api/v1/privacy/export/route.ts",
+  // Opt-out: tira da fila simulada o convite pendente do responsável que pediu para sair (RF-07, t922).
+  // Só um `update` de convite `queued` para `skipped`; nenhum desses arquivos cria, envia ou lê a fila.
+  "packages/core/src/campaigns.ts",
+  "packages/core/src/funnel.ts",
+]);
 const TOUCHES = /\b(survey_(settings|invites)|contact_feedback|retention_tasks)\b|\b(from|into|update|join)\s+surveys\b|\b(createSurvey|updateSurvey|closeSurvey|launchSurvey|answerSurveyInvite|recordContactFeedback|closeRetentionTask|saveSurveySettings|surveyOverview|surveyDetail|retentionTasks)\b/;
 
 const IMPORTS = /^(zod|\.{1,2}\/(?:.*\/)?(?:surveys|survey-access|survey-topics|campaigns|types|context|errors)|\.{1,2}\/(?:.*\/)?ui\/survey-access)$/;

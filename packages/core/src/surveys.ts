@@ -133,6 +133,9 @@ export async function closeSurvey(q: OrgQuery, id: string, at: Date): Promise<Su
  * convites recentes, no limite de `campaign_settings`). `$1` é a pesquisa, `$2` a data, `$3` o
  * limite e `$4` o período em dias.
  */
+/** Responsáveis por lançamento; passando disso, o lançamento diz que cortou (`truncated`) e relançar convida o resto. */
+const LAUNCH_LIMIT = 1500;
+
 const SKIP_SQL = `case
     when c.opted_out then 'opt_out'
     when exists (select 1 from do_not_call d where d.e164 = c.phone_e164) then 'do_not_call'
@@ -143,7 +146,7 @@ const SKIP_SQL = `case
             and v.created_at > $2::timestamptz - make_interval(days => $4)) >= $3 then 'frequency_limit'
   end`;
 
-export interface SurveyLaunch { survey: Survey; invited: number; skipped: Record<SurveySkipReason, number> }
+export interface SurveyLaunch { survey: Survey; invited: number; skipped: Record<SurveySkipReason, number>; /** Havia mais responsáveis elegíveis que o limite de um lançamento: relançar convida o resto. */ truncated: boolean }
 
 /**
  * Convida, em SIMULAÇÃO, os responsáveis elegíveis (matriculados) e põe cada um na fila. Quem não pode
@@ -163,7 +166,7 @@ export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<S
          from funnel_contacts c join funnel_opportunities o on o.contact_id = c.id
         where o.stage = $5 and not exists (select 1 from survey_invites i where i.survey_id = $1 and i.contact_id = c.id)
         order by c.id) x
-     order by x.created_at, x."contactId" limit 1500`,
+     order by x.created_at, x."contactId" limit ${LAUNCH_LIMIT}`,
     [id, at, limits.maxTouchesPerPeriod, limits.periodDays, ELIGIBLE_STAGE]);
   const skipped: Record<SurveySkipReason, number> = { opt_out: 0, do_not_call: 0, frequency_limit: 0, other_campaign: 0, open_invite: 0 };
   let invited = 0;
@@ -175,7 +178,7 @@ export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<S
     else invited++;
   }
   await q.exec("update surveys set status = 'active', launched_at = coalesce(launched_at, $2), updated_at = $2 where id = $1", [id, at]);
-  return { survey: await load(q, id), invited, skipped };
+  return { survey: await load(q, id), invited, skipped, truncated: rows.length >= LAUNCH_LIMIT };
 }
 
 // --- resposta e feedback ----------------------------------------------------------------------
@@ -191,30 +194,30 @@ export const surveyAnswerSchema = z.object({
 }).strict();
 export type SurveyAnswerInput = z.input<typeof surveyAnswerSchema>;
 
-export interface RetentionTask { id: string; contactId: string; name: string; kind: SurveySignal; reason: string; summary: string; status: "open" | "done"; createdAt: Date; closedAt: Date | null }
-export interface FeedbackResult { feedbackId: string; signal: SurveySignal | null; taskId: string | null }
+/**
+ * A tarefa guarda só os fatos (tipo, motivo, nota, pergunta, comentário do responsável). A frase que a
+ * escola lê é montada na tela, pelo dicionário do idioma dela: o core não escreve texto de tela.
+ */
+export interface RetentionTask { id: string; contactId: string; name: string; kind: SurveySignal; reason: string; rating: number | null; questionId: string | null; summary: string | null; status: "open" | "done"; createdAt: Date; closedAt: Date | null }
+/** `blocked`: o responsável pediu para sair (ou entrou na lista de não ligar) depois do convite; nada foi gravado e o convite saiu da fila. */
+export interface FeedbackResult { feedbackId: string | null; signal: SurveySignal | null; taskId: string | null; blocked: "opt_out" | "do_not_call" | null }
 
 /** O sinal vem só do que foi respondido, numa regra fixa. Intenção de saída pesa mais que nota baixa. */
-function signalOf(survey: Survey, answers: z.output<typeof answerSchema>[], settings: SurveySettings): { signal: SurveySignal; reason: "stated_leaving" | "low_rating"; question: string } | null {
+function signalOf(survey: Survey, answers: z.output<typeof answerSchema>[], settings: SurveySettings): { signal: SurveySignal; reason: "stated_leaving" | "low_rating"; questionId: string } | null {
   const byId = new Map(answers.map((a) => [a.question, a]));
   const leaving = survey.questions.find((x) => x.kind === "yes_no" && x.role === "leaving_intent");
   const leavingAnswer = leaving && byId.get(leaving.id);
-  if (leaving && leavingAnswer?.kind === "yes_no" && leavingAnswer.yes) return { signal: "leaving_intent", reason: "stated_leaving", question: leaving.prompt };
+  if (leaving && leavingAnswer?.kind === "yes_no" && leavingAnswer.yes) return { signal: "leaving_intent", reason: "stated_leaving", questionId: leaving.id };
   const satisfaction = survey.questions.find((x) => x.kind === "scale" && x.role === "satisfaction");
   const rating = satisfaction && byId.get(satisfaction.id);
-  if (satisfaction && rating?.kind === "scale" && rating.rating <= settings.dissatisfactionMax) return { signal: "dissatisfaction", reason: "low_rating", question: satisfaction.prompt };
+  if (satisfaction && rating?.kind === "scale" && rating.rating <= settings.dissatisfactionMax) return { signal: "dissatisfaction", reason: "low_rating", questionId: satisfaction.id };
   return null;
 }
 
-function summaryOf(signal: { signal: SurveySignal; question: string }, extra: string | undefined, rating?: number): string {
-  const head = signal.signal === "leaving_intent" ? `Disse que pretende sair («${signal.question}»).` : `Insatisfeito (nota ${rating ?? "baixa"} em «${signal.question}»).`;
-  return (extra ? `${head} Comentário: ${extra}` : head).slice(0, 500);
-}
-
-async function recordSignal(q: OrgQuery, args: { contactId: string; feedbackId: string; signal: SurveySignal; reason: "stated_leaving" | "low_rating" | "manual"; summary: string }, at: Date): Promise<string> {
+async function recordSignal(q: OrgQuery, args: { contactId: string; feedbackId: string; signal: SurveySignal; reason: "stated_leaving" | "low_rating" | "manual"; rating: number | null; questionId: string | null; comment: string | null }, at: Date): Promise<string> {
   const row = await q.one<{ id: string }>(
-    `insert into retention_tasks (organization_id, contact_id, feedback_id, kind, reason, summary, status, created_at) values ($1,$2,$3,$4,$5,$6,'open',$7) returning id`,
-    [q.organizationId, args.contactId, args.feedbackId, args.signal, args.reason, args.summary, at]);
+    `insert into retention_tasks (organization_id, contact_id, feedback_id, kind, reason, rating, question_id, summary, status, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,'open',$9) returning id`,
+    [q.organizationId, args.contactId, args.feedbackId, args.signal, args.reason, args.rating, args.questionId, args.comment?.slice(0, 500) ?? null, at]);
   if (!row) throw new SurveyError("task_failed");
   return row.id;
 }
@@ -231,6 +234,15 @@ export async function answerSurveyInvite(q: OrgQuery, inviteId: string, input: S
     `select id, contact_id as "contactId", survey_id as "surveyId", status from survey_invites where id = $1 for update`, [inviteId]);
   if (!invite) throw new SurveyError("not_found");
   if (invite.status !== "queued") throw new SurveyError("invalid_state");
+  // Quem pediu para sair (ou entrou na lista de não ligar) depois do convite não responde pesquisa: o
+  // convite sai da fila, nada é gravado. Não é erro (um erro desfaria a saída da fila).
+  const blocked = await q.one<{ reason: "opt_out" | "do_not_call" | null }>(
+    `select case when c.opted_out then 'opt_out' when exists (select 1 from do_not_call d where d.e164 = c.phone_e164) then 'do_not_call' end as reason from funnel_contacts c where c.id = $1`,
+    [invite.contactId]);
+  if (blocked?.reason) {
+    await q.exec("update survey_invites set status = 'skipped', skip_reason = $2, updated_at = $3 where id = $1", [inviteId, blocked.reason, at]);
+    return { feedbackId: null, signal: null, taskId: null, blocked: blocked.reason };
+  }
   const survey = await load(q, invite.surveyId);
   if (survey.status !== "active") throw new SurveyError("invalid_state");
   const questions = new Map(survey.questions.map((x) => [x.id, x]));
@@ -249,10 +261,12 @@ export async function answerSurveyInvite(q: OrgQuery, inviteId: string, input: S
   await q.exec("update survey_invites set status = 'answered', updated_at = $2 where id = $1", [inviteId, at]);
   let taskId: string | null = null;
   if (hit) {
-    const rating = v.answers.find((a) => a.kind === "scale" && questions.get(a.question)?.kind === "scale" && (questions.get(a.question) as { role?: string }).role === "satisfaction");
-    taskId = await recordSignal(q, { contactId: invite.contactId, feedbackId: feedback.id, signal: hit.signal, reason: hit.reason, summary: summaryOf(hit, v.comment ?? (v.answers.flatMap((a) => (a.kind === "text" ? [a.text] : [])).join(" / ") || undefined), rating?.kind === "scale" ? rating.rating : undefined) }, at);
+    const satisfactionId = survey.questions.find((x) => x.kind === "scale" && x.role === "satisfaction")?.id;
+    const rating = v.answers.find((a) => a.kind === "scale" && a.question === satisfactionId);
+    const comment = v.comment ?? (v.answers.flatMap((a) => (a.kind === "text" ? [a.text] : [])).join(" / ") || null);
+    taskId = await recordSignal(q, { contactId: invite.contactId, feedbackId: feedback.id, signal: hit.signal, reason: hit.reason, rating: hit.reason === "low_rating" && rating?.kind === "scale" ? rating.rating : null, questionId: hit.questionId, comment }, at);
   }
-  return { feedbackId: feedback.id, signal: hit?.signal ?? null, taskId };
+  return { feedbackId: feedback.id, signal: hit?.signal ?? null, taskId, blocked: null };
 }
 
 export const manualFeedbackSchema = z.object({
@@ -276,10 +290,9 @@ export async function recordContactFeedback(q: OrgQuery, input: ManualFeedbackIn
   if (!feedback) throw new SurveyError("feedback_failed");
   let taskId: string | null = null;
   if (v.signal) {
-    const head = v.signal === "leaving_intent" ? "Disse que pretende sair." : "Disse que está insatisfeito.";
-    taskId = await recordSignal(q, { contactId: v.contactId, feedbackId: feedback.id, signal: v.signal, reason: "manual", summary: `${head} Comentário: ${v.comment}`.slice(0, 500) }, at);
+    taskId = await recordSignal(q, { contactId: v.contactId, feedbackId: feedback.id, signal: v.signal, reason: "manual", rating: null, questionId: null, comment: v.comment }, at);
   }
-  return { feedbackId: feedback.id, signal: v.signal ?? null, taskId };
+  return { feedbackId: feedback.id, signal: v.signal ?? null, taskId, blocked: null };
 }
 
 /** Fecha a tarefa humana depois que a escola agiu. */
@@ -308,7 +321,7 @@ export async function surveyOverview(q: OrgQuery): Promise<{ settings: SurveySet
 
 export async function retentionTasks(q: OrgQuery, status: "open" | "done" = "open"): Promise<RetentionTask[]> {
   return q.many<RetentionTask>(
-    `select t.id, t.contact_id as "contactId", c.name, t.kind, t.reason, t.summary, t.status, t.created_at as "createdAt", t.closed_at as "closedAt"
+    `select t.id, t.contact_id as "contactId", c.name, t.kind, t.reason, t.rating, t.question_id as "questionId", t.summary, t.status, t.created_at as "createdAt", t.closed_at as "closedAt"
        from retention_tasks t join funnel_contacts c on c.id = t.contact_id where t.status = $1 order by t.created_at, t.id limit 500`, [status]);
 }
 
