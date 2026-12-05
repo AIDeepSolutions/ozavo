@@ -19,6 +19,7 @@ const TEXT = "A consulta de avaliação custa cento e cinquenta reais e dura qua
 
 async function setup(name: string, phoneId: string, knowledge: boolean): Promise<string> {
   const org = await createOrganization(panel.app, name);
+  await withSystem(panel.app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, now()) on conflict (organization_id) do update set enabled = true", [org]));
   await withSystem(panel.app, (q) => q.exec(
     `insert into whatsapp_meta_accounts (organization_id, business_account_id, phone_number_id, access_token_enc, verify_token_enc, app_secret_enc, enabled, message_cost_microcents, cost_ceiling_microcents, created_at, updated_at)
      values ($1, 'biz-e2e', $2, $3, $4, $5, true, 100, 100000, now(), now())`,
