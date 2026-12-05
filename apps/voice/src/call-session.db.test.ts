@@ -17,6 +17,9 @@ import { EngineTimeoutError, type VoiceEngine } from "@ozavo/voice-engine";
 import openaiRealtime from "../../../packages/voice-engine/src/engines/openai-realtime";
 import { startFakeProvider } from "../../../packages/voice-engine/src/testing/fake-provider";
 import { silence, speech } from "../../../packages/voice-engine/src/testing/audio";
+import { startFakeSse, textChunk, usageChunk } from "../../../packages/voice-engine/src/testing/fake-pipeline";
+import { LLM_PROFILES } from "../../../packages/voice-engine/src/pipeline/llm-profile";
+import { streamChat } from "../../../packages/voice-engine/src/pipeline/openrouter-llm";
 import { DEFAULT_RECORDING_NOTICE, startCallSession, type CallSession } from "./call-session";
 import {
   approvalsOf,
@@ -1224,5 +1227,87 @@ describe("AMD nas ligações de saída", () => {
     expect((await callOf(app, callId)).status).toBe("in_progress");
     session.stop("caller_hangup");
     await session.done;
+  });
+});
+
+describe("t776: pedido ao modelo abortado e o teto de custo", { timeout: 60_000 }, () => {
+  /** O que o motor de texto cobra por um pedido, medido no `streamChat` de verdade contra um provedor falso. */
+  async function custoDoPedido(contextBytes: number, corte: "aborta" | "completa"): Promise<number> {
+    const controller = new AbortController();
+    const server = await startFakeSse((_request, reply) => {
+      reply.write(textChunk("Temos horário na quarta, às nove, ou"));
+      if (corte === "completa") {
+        // Extrato de um pedido completo num modelo rápido: ~6 mil tokens, quase todos do cache, 0,2 centavo.
+        reply.write(usageChunk(6000, 40, 0.002, 5600));
+        reply.end();
+      }
+      // "aborta": a resposta fica aberta, e quem termina é o corte (a pessoa falou por cima).
+    });
+    try {
+      let cents = 0;
+      for await (const event of streamChat({ apiKey: "k", baseUrl: server.url, messages: [{ role: "system", content: "a".repeat(contextBytes) }], tools: [], profile: LLM_PROFILES.e, signal: controller.signal })) {
+        if (event.type === "text" && corte === "aborta") controller.abort();
+        if (event.type === "usage") cents += event.usage.costCents;
+      }
+      return cents;
+    } finally {
+      await server.stop();
+    }
+  }
+
+  /** Uma ligação: voz a 5 centavos por minuto, `turnos` pedidos completos e `abortos` pedidos cortados com o contexto dado. */
+  async function ligacao(label: string, costCeilingCents: number, shape: { segundos: number; turnos: number; abortos: number; contextBytes: number }) {
+    const manual = manualEngine({ keyless: true, centsPerMinute: 5 });
+    const s = await scene(label, { engine: "manual", costCeilingCents }, manual);
+    const session = s.start();
+    await waitFor(async () => (await kindsOf(app, s.callId)).includes("call_answered"), "the call to be answered");
+    const aborto = await custoDoPedido(shape.contextBytes, "aborta");
+    const turno = await custoDoPedido(shape.contextBytes, "completa");
+    const passos = Math.max(shape.turnos, shape.abortos);
+    for (let i = 0; i < passos; i += 1) {
+      manual.emit("usage", { seconds: shape.segundos / passos, providerCostCents: (i < shape.turnos ? turno : 0) + (i < shape.abortos ? aborto : 0) });
+    }
+    const exato = (shape.segundos / 60) * 5 + shape.turnos * turno + shape.abortos * aborto;
+    return { ...s, manual, session, aborto, turno, exato };
+  }
+
+  it("ligação curta com 5 abortos não bate no teto de US$ 2, e os abortos continuam na conta", async () => {
+    // 2 minutos, 11 pedidos completos e 5 cortados com 31 mil bytes de contexto (o maior medido no t773).
+    const c = await ligacao("t776 curta", 200, { segundos: 120, turnos: 11, abortos: 5, contextBytes: 31_000 });
+    await waitFor(async () => (await callOf(app, c.callId)).cost_cents === Math.ceil(c.exato - 1e-9), "the cost of the short call");
+    // Cada aborto custa: ~10,3 mil tokens estimados ao preço de reserva, pouco mais de 5 centavos (antes eram 16).
+    expect(c.aborto).toBeGreaterThan(5);
+    expect(c.aborto).toBeLessThan(6);
+    expect(c.aborto).toBeGreaterThan(c.turno);
+    expect((await callOf(app, c.callId)).cost_cents).toBeLessThan(50);
+    expect(await kindsOf(app, c.callId)).not.toContain("cost_ceiling_reached");
+    expect(c.manual.said).toEqual([]);
+    c.transport.callerHangup();
+    expect(await c.session.done).toMatchObject({ status: "completed", costCents: Math.ceil(c.exato - 1e-9) });
+  });
+
+  it("a ligação medida no t773 (2:10, 4 abortos de ~20 mil bytes, teto de US$ 0,50) não é mais cortada pelo teto", async () => {
+    const c = await ligacao("t776 medida", 50, { segundos: 130, turnos: 11, abortos: 4, contextBytes: 20_000 });
+    await waitFor(async () => (await callOf(app, c.callId)).cost_cents === Math.ceil(c.exato - 1e-9), "the cost of the measured call");
+    // Com bytes como tokens e o teto de saída inteiro, só os 4 abortos passavam de 40 centavos e a ligação caía em 2:10.
+    const antes = 4 * ((20_000 * 500 + LLM_PROFILES.e.maxTokens * 2000) / 1e6);
+    expect(antes).toBeGreaterThan(40);
+    expect(4 * c.aborto).toBeLessThan(antes / 2.5);
+    expect((await callOf(app, c.callId)).cost_cents).toBeLessThan(50);
+    expect(await kindsOf(app, c.callId)).not.toContain("cost_ceiling_reached");
+    c.transport.callerHangup();
+    await c.session.done;
+  });
+
+  it("ligação longa ainda bate no teto de US$ 2: despede e encerra por custo", async () => {
+    // 25 minutos, 100 pedidos completos e 30 cortados: voz 125 + modelo ~20 + abortos ~159 centavos.
+    const c = await ligacao("t776 longa", 200, { segundos: 1500, turnos: 100, abortos: 30, contextBytes: 31_000 });
+    expect(c.exato).toBeGreaterThan(200);
+    await waitFor(async () => (await kindsOf(app, c.callId)).includes("cost_ceiling_reached"), "the ceiling event");
+    expect(c.manual.said).toEqual([expect.stringContaining("encerrar esta ligação")]);
+    const reached = (await eventsOf(app, c.callId)).find((event) => event.kind === "cost_ceiling_reached");
+    expect(reached?.payload).toMatchObject({ ceilingCents: 200 });
+    expect(c.harness.timers.fire(6000)).toBe(1);
+    expect(await c.session.done).toMatchObject({ status: "completed", endReason: "cost_ceiling" });
   });
 });
