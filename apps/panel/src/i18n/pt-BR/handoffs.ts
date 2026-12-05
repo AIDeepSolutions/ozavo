@@ -1,0 +1,30 @@
+const handoffs = {
+  title: "Atendimento humano",
+  lead: "Conversas de texto que o agente passou para uma pessoa. Enquanto uma conversa está aqui, esperando ou em atendimento, nada automático sai para aquele telefone: nem resposta do agente, nem campanha. Ao devolver, a automação volta.",
+  views: { open: "Abertas", mine: "Comigo", closed: "Devolvidas" },
+  empty: { open: "Nenhuma conversa esperando uma pessoa.", mine: "Você não está atendendo nenhuma conversa.", closed: "Nenhuma conversa devolvida ainda." },
+  emptyBody: "Quando o agente de texto não souber responder, a conversa aparece aqui com o motivo e um resumo.",
+  status: { waiting: "Esperando", attending: "Em atendimento", closed: "Devolvida" },
+  requestedBy: { agent: "Pedido do agente", contact: "Pedido de quem escreveu", staff: "Pedido da equipe" },
+  reason: "Motivo",
+  summary: "Resumo",
+  phone: "Telefone",
+  attendant: "Atendendo",
+  since: "Na fila desde",
+  assume: "Assumir a conversa",
+  release: "Devolver ao agente",
+  releaseNote: "Nota ao devolver (opcional)",
+  releaseNoteHint: "Uma frase para a equipe. Exemplo: Matrícula combinada para segunda.",
+  confirmRelease: "Devolver e retomar a automação",
+  keepIt: "Voltar",
+  automationOff: "Automação suspensa para este telefone.",
+  automationOn: "Automação retomada.",
+  notYours: "Esta conversa está com outra pessoa. Só ela ou um gestor pode devolver.",
+  closedBy: "Devolvida por {name} em {when}",
+  history: "Histórico",
+  event: { human_handoff_requested: "Entrou na fila", human_handoff_assumed: "Assumida", human_handoff_released: "Devolvida ao agente" },
+  anonymous: "o sistema",
+};
+
+export default handoffs;
+export type HandoffsDictionary = typeof handoffs;

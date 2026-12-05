@@ -9,6 +9,8 @@ export interface TeamMember {
 
 /**
  * A pessoa da equipe, travada para alteração. Quem é de outra organização não aparece (RLS): 404.
+ * O usuário de suporte da plataforma (`support_standin`) também não: ele não é da equipe e só a
+ * plataforma o gere (t969, A4).
  *
  * Os donos ativos são travados na mesma consulta, sempre na mesma ordem: a regra do último dono
  * precisa deles, e travar "a pessoa, depois os donos" fazia dois donos que se desativam ao mesmo
@@ -17,7 +19,7 @@ export interface TeamMember {
 export async function loadMember(q: OrgQuery, id: string | undefined): Promise<TeamMember> {
   const locked = await q.many<TeamMember>(
     `select id, role, disabled_at is not null as disabled from users
-      where id = $1 or (role = 'owner' and disabled_at is null) order by id for update`,
+      where (id = $1 and not support_standin) or (role = 'owner' and disabled_at is null) order by id for update`,
     [id],
   );
   const member = locked.find((row) => row.id === id);

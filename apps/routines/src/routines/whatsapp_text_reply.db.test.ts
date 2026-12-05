@@ -1,4 +1,4 @@
-import { encryptSecret, withOrg, withSystem } from "@ozavo/core";
+import { assumeHandoff, encryptSecret, releaseHandoff, requestHandoff, withOrg, withSystem } from "@ozavo/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadWhatsAppConnector } from "@ozavo/tools";
 import { createOrganization, depsFor, enableRealSend, fakeFetch, fakeLookup, notificationsOf, openTestDbs, putSetting, secretKey, t0, task } from "../../test/helpers";
@@ -58,6 +58,45 @@ describe("whatsapp_text_reply ponta a ponta", () => {
     routine.run(task(org, "whatsapp_text_reply", { messageId: id, phone, text: "Olá", receivedAt: t0.toISOString() }), depsFor(app, { fetch: net.fetch, lookup: fakeLookup(), clock: { now: () => at } }));
   const lastEvent = (org: string) => withSystem(app, (q) => q.one<{ kind: string; payload: { reason?: string } }>("select kind, payload from organization_events where organization_id = $1 order by id desc limit 1", [org]));
   const ledger = async (org: string) => (await withSystem(app, (q) => q.one<{ count: string }>("select count(*)::text as count from usage_ledger where organization_id = $1 and component = 'whatsapp_meta'", [org])))?.count;
+
+  const handoffsOf = (org: string) => withSystem(app, (q) => q.many<{ id: string; status: string; requested_by: string; summary: string }>("select id, status, requested_by, summary from human_handoffs where organization_id = $1 order by created_at", [org]));
+  const ok = () => new Response(JSON.stringify({ messages: [{ id: `wamid.${Math.random()}` }] }), { status: 200 });
+
+  it("RF-04: sem resposta na base, o agente responde uma vez e passa a conversa para uma pessoa; depois disso nada automático sai", async () => {
+    const org = await createOrganization(app, "WhatsApp Meta fila humana"); await account(org, true); await conversation(org, now);
+    const net = fakeFetch(ok);
+    await run(org, "wamid.fila.1", net);
+    expect(net.requests).toHaveLength(1);
+    const [queued] = await handoffsOf(org);
+    expect(queued).toMatchObject({ status: "waiting", requested_by: "agent" }); expect(queued?.summary).toContain("Olá");
+    // Nova mensagem de quem escreveu, com a conversa na fila: o agente não responde nem avisa falha.
+    await run(org, "wamid.fila.2", net);
+    expect(net.requests).toHaveLength(1); expect(await ledger(org)).toBe("1");
+    expect(await notificationsOf(app, org)).toEqual([]);
+    expect(await lastEvent(org)).toMatchObject({ kind: "human_handoff_suppressed", payload: { what: "text_reply", messageId: "wamid.fila.2" } });
+    // Em atendimento continua calado; devolvida, o agente volta a responder.
+    await withOrg(app, org, async (q) => {
+      const user = (await q.one<{ id: string }>("insert into users (organization_id, email, name, password_hash, role) values ($1, $2, 'Ana', 'x', 'operator') returning id", [org, `ana-${org}@example.test`]))!.id;
+      await assumeHandoff(q, queued!.id, user, now);
+    });
+    await run(org, "wamid.fila.3", net);
+    expect(net.requests).toHaveLength(1);
+  });
+
+  it("RF-04: conversa posta na fila pela equipe antes da mensagem: nada sai e não vira falha", async () => {
+    const org = await createOrganization(app, "WhatsApp Meta fila equipe"); await account(org, true); await conversation(org, now);
+    await withOrg(app, org, (q) => requestHandoff(q, { phone, reason: "Pediu uma pessoa", summary: "Quer a coordenação", requestedBy: "staff" }, now));
+    const net = fakeFetch(ok);
+    await run(org, "wamid.equipe.1", net);
+    expect(net.requests).toHaveLength(0); expect(await ledger(org)).toBe("0");
+    expect(await notificationsOf(app, org)).toEqual([]);
+    expect(await withSystem(app, (q) => q.one<{ n: string }>("select count(*)::text as n from organization_events where organization_id = $1 and kind = 'whatsapp_meta_message_failed'", [org]))).toEqual({ n: "0" });
+    const [handoff] = await handoffsOf(org);
+    const user = await withOrg(app, org, async (q) => (await q.one<{ id: string }>("insert into users (organization_id, email, name, password_hash, role) values ($1, $2, 'Bia', 'x', 'manager') returning id", [org, `bia-${org}@example.test`]))!.id);
+    await withOrg(app, org, (q) => releaseHandoff(q, handoff!.id, { userId: user, note: null, force: true }, now));
+    await run(org, "wamid.equipe.2", net);
+    expect(net.requests).toHaveLength(1);
+  });
 
   it("recusa quando o teto de custo já foi atingido: nada sai e nada é cobrado", async () => {
     const org = await createOrganization(app, "WhatsApp Meta teto"); await account(org, true, null, 1000); await conversation(org, now);

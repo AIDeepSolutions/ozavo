@@ -1,4 +1,4 @@
-import { answerTextMessage, checkSendAllowed, notifyPanel, recordOrgEvent, withOrg } from "@ozavo/core";
+import { answerTextMessage, checkSendAllowed, humanHandoffOpen, notifyPanel, recordHandoffSuppressed, recordOrgEvent, requestHandoff, withOrg } from "@ozavo/core";
 import { loadWhatsAppConnector, sendWhatsApp } from "@ozavo/tools";
 import { z } from "zod";
 import type { Routine, RoutineDeps } from "../types";
@@ -28,6 +28,11 @@ const routine: Routine = {
   async run(task, deps: RoutineDeps) {
     const input = payloadSchema.parse(task.payload);
     const prepared = await withOrg(deps.db, task.organizationId, async (q) => {
+      // Uma pessoa está atendendo (ou na fila para atender): o agente não responde nem avisa o painel de falha.
+      if (await humanHandoffOpen(q, input.phone)) {
+        await recordHandoffSuppressed(q, "text_reply", deps.clock.now(), { messageId: input.messageId });
+        return { suppressed: true } as const;
+      }
       const account = await q.one<{ enabled: boolean; message_cost_microcents: string; cost_ceiling_microcents: string; reply_template_name: string | null; reply_template_language: string | null }>("select enabled, message_cost_microcents, cost_ceiling_microcents, reply_template_name, reply_template_language from whatsapp_meta_accounts limit 1");
       if (!account?.enabled) return { refusal: "WhatsApp oficial está desligado nesta organização; nada foi enviado." } as const;
       const conversation = await q.one<{ last_inbound_at: Date }>("select last_inbound_at from whatsapp_meta_conversations where phone_e164 = $1", [input.phone]);
@@ -49,6 +54,7 @@ const routine: Routine = {
       if (!connector) return { refusal: "WhatsApp oficial não está configurado nesta organização; nada foi enviado." } as const;
       return { permit: gate.permit, connector, answer, template: withinWindow ? null : template, cost, withinWindow } as const;
     });
+    if ("suppressed" in prepared) return;
     if ("refusal" in prepared) {
       await withOrg(deps.db, task.organizationId, async (q) => {
         await notifyPanel(q, `Não consegui responder esta mensagem pelo WhatsApp: ${prepared.refusal}`, deps.clock.now());
@@ -63,6 +69,10 @@ const routine: Routine = {
       await withOrg(deps.db, task.organizationId, async (q) => {
         await q.exec("insert into whatsapp_meta_messages (organization_id, message_id, phone_e164, direction, body, status, at) values ($1, $2, $3, 'outbound', $4, 'sent', $5) on conflict (message_id) do nothing", [q.organizationId, messageId, input.phone, prepared.answer?.text ?? `[template:${prepared.template?.name ?? "unknown"}]`, deps.clock.now()]);
         await q.exec("insert into usage_ledger (organization_id, call_id, engine, cost_cents, cost_microcents, at, component) values ($1, null, 'whatsapp-meta', ($2::bigint / 1000000)::int, $2, $3, 'whatsapp_meta')", [q.organizationId, prepared.cost, deps.clock.now()]);
+        // O agente respondeu sem base: a conversa passa para uma pessoa, com o motivo e a pergunta como resumo.
+        if (prepared.answer !== null && !prepared.answer.grounded) {
+          await requestHandoff(q, { phone: input.phone, requestedBy: "agent", reason: "O agente não encontrou a resposta na base de conhecimento.", summary: `A pessoa perguntou: "${input.text.slice(0, 600)}". O agente respondeu que vai encaminhar para a equipe.` }, deps.clock.now());
+        }
         await recordOrgEvent(q, "whatsapp_meta_message_sent", { messageId, inReplyTo: input.messageId, grounded: prepared.answer?.grounded ?? false, template: prepared.template !== null }, deps.clock.now());
       });
     } catch (error) {

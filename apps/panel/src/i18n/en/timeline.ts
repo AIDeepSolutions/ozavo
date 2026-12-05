@@ -292,6 +292,7 @@ const timeline: TimelineDictionary = {
     plan_quota_exhausted: "The plan's minute allowance is used up, and outbound calls are paused until the next cycle. The rule is set under FinOps.",
     concurrency_limit: "The limit of calls at the same time was reached (the plan's, or the speech synthesis provider account's). The limits are under FinOps.",
     cadence_reduced: "The outbound cadence of this line is reduced today because of too many short calls, and the hourly limit was reached.",
+    human_attending: "The number is being attended by a person, and automatic calls stay suspended until the conversation is handed back.",
     attempts_exhausted: "The attempt limit for this person had been reached.",
   },
 };

@@ -138,7 +138,7 @@ describe("collection records and indicators", () => {
     expect(Object.fromEntries(plan.map((p) => [p.reference, p.action]))).toEqual({ ASSOC: "consult_terms", SPONT: "message_preview", PROM: "schedule_followup", DISP: "human_task" });
     await load(org, file({ ref: "ASSOC", phone: "+5531999990201", status: "pago", updated: later(1) }, { ref: "SPONT", phone: "+5531999990202", amount: "200.00", status: "pago", updated: later(1) }), later(1));
     expect(await run(org, (q) => collectionIndicators(q, { from: "2026-11-01", until: "2026-12-31" }, later(1)))).toEqual({
-      eligibleContacts: 0, overdueTrackedCents: 20000, suspended: 4, attempts: 1, agreements: 1, promises: 1,
+      eligibleContacts: 0, charges: { generated: { count: 0, amountCents: 0 }, received: { count: 0, amountCents: 0 }, open: { count: 0, amountCents: 0 } }, overdueTrackedCents: 20000, suspended: 4, attempts: 1, agreements: 1, promises: 1,
       reconciled: { count: 2, amountCents: 30000 }, associated: { count: 1, amountCents: 10000 }, spontaneous: { count: 1, amountCents: 20000 },
     });
     expect(await run(org, (q) => collectionIndicators(q, { from: "2026-10-01", until: "2026-10-31" }, later(1)))).toMatchObject({ attempts: 0, reconciled: { count: 0, amountCents: 0 } });

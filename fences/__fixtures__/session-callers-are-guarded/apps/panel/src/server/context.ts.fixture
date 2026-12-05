@@ -1,0 +1,9 @@
+export async function findSession(): Promise<null> {
+  return null;
+}
+export async function requireSession(): Promise<null> {
+  const session = await findSession();
+  return session;
+}
+async function guardSupport(): Promise<void> {}
+export const unused = guardSupport;

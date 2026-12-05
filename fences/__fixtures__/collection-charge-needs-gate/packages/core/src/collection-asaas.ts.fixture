@@ -1,0 +1,5 @@
+import { asaasCollectionClient } from "./asaas-client";
+// A declaração vem antes da chamada ao cliente, mas ninguém a chama: a cerca não pode se contentar com ela.
+async function requireCollectionReal(): Promise<void> {}
+export const later = requireCollectionReal;
+export const charge = (key: string) => asaasCollectionClient(key, "sandbox");

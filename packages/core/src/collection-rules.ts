@@ -3,6 +3,23 @@
 // `collection-sends-nothing`).
 import { z } from "zod";
 
+/**
+ * Link da cobrança do Recupera: só https no host de fatura do sandbox do Asaas, sem credencial na URL.
+ * Qualquer outra coisa (`javascript:`, `http:`, outro host) vira nulo: o link vai para um `href` na tela.
+ * `@` também: o check da coluna `invoice_url` o reprova, e um link aceito aqui que o insert recusa deixaria
+ * a cobrança órfã no Asaas.
+ */
+export function collectionInvoiceUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 1000) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "sandbox.asaas.com" && url.username === "" && url.password === "" && url.port === "" && !url.href.includes("@") ? url.href : null;
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
+}
+
 /** Versão do aviso que a empresa precisa aceitar para ligar a demonstração. Mudou o aviso, aceita de novo. */
 export const COLLECTION_DISCLAIMER_VERSION = "demo-test-data-2026-12-04";
 

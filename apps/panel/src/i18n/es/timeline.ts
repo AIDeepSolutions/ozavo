@@ -292,6 +292,7 @@ const timeline: TimelineDictionary = {
     plan_quota_exhausted: "La franquicia de minutos del plan se agotó, y las llamadas salientes están en pausa hasta el próximo ciclo. La regla se ajusta en FinOps.",
     concurrency_limit: "Se alcanzó el límite de llamadas al mismo tiempo (el del plan, o el de la cuenta del proveedor de síntesis de voz). Los límites están en FinOps.",
     cadence_reduced: "La cadencia de salida de esta línea está reducida hoy por exceso de llamadas cortas, y se alcanzó el límite por hora.",
+    human_attending: "El número está en atención humana, y las llamadas automáticas quedan suspendidas hasta que se devuelva la conversación.",
     attempts_exhausted: "Se había alcanzado el límite de intentos para esta persona.",
   },
 };

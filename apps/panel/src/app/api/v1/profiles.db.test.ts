@@ -20,7 +20,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const API = import.meta.dirname;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 /** Rotas sem sessão de pessoa: login, convite, saúde, agente de atualização, chave de API e webhook. */
-const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "webhooks/whatsapp-meta", "hooks/[slug]", "connectors/google/callback", "forms/[slug]", "forms/confirm/[token]"];
+const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "webhooks/whatsapp-meta", "webhooks/asaas-recupera/[org]", "hooks/[slug]", "connectors/google/callback", "forms/[slug]", "forms/confirm/[token]"];
 
 /** A matriz (perfil × rota). O que não está aqui é recusado a todos os perfis, inclusive rota nova. */
 const MANAGER_AND_ATTENDANT = ["manager", "attendant"] as const;
@@ -33,6 +33,7 @@ const GRANTS: Record<string, readonly string[]> = {
   // Visitas (t828): gestor e atendimento operam; ligar e configurar (PUT) é só da equipe dona/admin.
   "GET visits": MANAGER_AND_ATTENDANT, "POST visits": MANAGER_AND_ATTENDANT, "POST visits/[id]": MANAGER_AND_ATTENDANT,
   "GET follow-ups": MANAGER_AND_ATTENDANT, "GET follow-ups/owners": MANAGER_AND_ATTENDANT, "PATCH follow-ups/[id]": MANAGER_AND_ATTENDANT, "POST follow-ups/[id]/close": MANAGER_AND_ATTENDANT,
+  "GET handoffs": MANAGER_AND_ATTENDANT, "POST handoffs": MANAGER_AND_ATTENDANT, "POST handoffs/[id]/assume": MANAGER_AND_ATTENDANT, "POST handoffs/[id]/release": MANAGER_AND_ATTENDANT,
   "GET approvals": ["manager"], "POST approvals/[id]/decide": ["manager"],
   "GET knowledge": ["manager"], "POST knowledge": ["manager"], "GET knowledge/usage": ["manager"], "POST knowledge/search": ["manager"],
   "GET knowledge/[id]": ["manager"], "PATCH knowledge/[id]": ["manager"], "DELETE knowledge/[id]": ["manager"],

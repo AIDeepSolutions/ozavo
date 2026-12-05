@@ -44,6 +44,7 @@ export type AcceptInviteResult = { ok: true; userId: string; organizationId: str
 const CREATOR_STILL_MANAGES = `(exists (select from users c
    where c.organization_id = i.organization_id and c.id = i.created_by and c.disabled_at is null
      and (c.role = 'owner' or (c.role = 'admin' and i.role <> 'owner')))
+  or i.platform_issued
   or (i.provisioned and i.role = 'owner' and not exists (select from users d
    where d.organization_id = i.organization_id and d.role = 'owner' and d.disabled_at is null)))`;
 

@@ -4,6 +4,7 @@ import {
   saveCampaignSettings, scheduleCampaign, setCampaignPause, simulateCampaignEvent, updateCampaign, type CampaignInput, type CampaignSettingsInput,
 } from "../src/campaigns";
 import { countCallerData, eraseCaller } from "../src/erasures";
+import { releaseHandoff, requestHandoff } from "../src/human-handoff";
 import type { OrgQuery } from "../src/types";
 import { withOrg } from "../src/with-org";
 import { createOrganization, openTestDbs } from "./helpers";
@@ -86,6 +87,21 @@ async function stopsWith(s: School, launched: Awaited<ReturnType<typeof launch>>
 }
 
 describe("campaigns (RF-06), test mode: the 6 playbooks of the PDF", () => {
+  it("human handoff (RF-04): a contact being attended by a person is not touched, and the item resumes after the return", async () => {
+    const s = await school("Campanha com atendimento humano");
+    const campaign = await inOrg(s, (q) => createCampaign(q, { name: "Retomar interesse", playbook: "historical_lead" }, s.user, T0));
+    await inOrg(s, (q) => previewCampaign(q, campaign.id, T0));
+    await inOrg(s, (q) => approveCampaign(q, campaign.id, s.user, T0));
+    await inOrg(s, (q) => scheduleCampaign(q, campaign.id, T0));
+    const handoff = await inOrg(s, (q) => requestHandoff(q, { phone: phoneOf(1), reason: "Pediu uma pessoa", summary: "Quer falar com a coordenação", requestedBy: "staff" }, T0, s.user));
+    expect(await inOrg(s, (q) => runCampaigns(q, T0))).toMatchObject({ sent: 1 });
+    const touched = async (who: Person) => (await inOrg(s, (q) => q.one<{ n: number }>("select count(*)::int as n from campaign_touches where contact_id = $1", [s.ids[who]])))!.n;
+    expect([await touched("lead"), await touched("qualified")]).toEqual([0, 1]);
+    await inOrg(s, (q) => releaseHandoff(q, "handoff" in handoff ? handoff.handoff.id : "", { userId: s.user, note: null, force: true }, T0));
+    expect(await inOrg(s, (q) => runCampaigns(q, T0))).toMatchObject({ sent: 1 });
+    expect(await touched("lead")).toBe(1);
+  });
+
   it("module is off by default: nothing is created", async () => {
     const org = await createOrganization(app, "Campanhas desligadas");
     expect(await codeOf(withOrg(app, org, (q) => createCampaign(q, { name: "x", playbook: "missed_visit" }, "00000000-0000-4000-8000-000000000000", T0)))).toBe("module_disabled");

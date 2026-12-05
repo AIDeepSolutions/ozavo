@@ -21,8 +21,9 @@ export const POST = handle({ body, configure: true }, async ({ q, session, body,
   if (pending) await q.exec("update invites set revoked_at = $2 where id = $1", [pending.id, now]);
   const token = randomBytes(32).toString("base64url");
   const invite = await q.one<{ id: string }>(
-    `insert into invites (organization_id, email, name, role, token_hash, expires_at, created_by) values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-    [q.organizationId, body.email, body.name, body.role, hashToken(token), new Date(now.getTime() + INVITE_DAYS * 86_400_000), session.userId],
+    `insert into invites (organization_id, email, name, role, token_hash, expires_at, created_by, platform_issued) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+    // Em modo suporte quem convida é a plataforma: o usuário de suporte está desativado e não vale como criador.
+    [q.organizationId, body.email, body.name, body.role, hashToken(token), new Date(now.getTime() + INVITE_DAYS * 86_400_000), session.support ? null : session.userId, session.support !== null],
   );
 
   // O link é o único lugar em que o token aparece, e só nesta resposta. O endereço é o público da
