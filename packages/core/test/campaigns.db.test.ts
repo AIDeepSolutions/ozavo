@@ -264,6 +264,39 @@ describe("campaigns (RF-06): limits, dedupe, global pause and opt-out", () => {
     expect(await codeOf(inOrg(s, (q) => approveCampaign(q, again.id, s.user, days(10))))).toBe("empty_preview");
   });
 
+  it("opt-out also lands in do_not_call, the only list the real call and collection read; an unknown number is not lost", async () => {
+    const s = await school("Opt-out DNC");
+    const a = await launch(s, { name: "Retomar", playbook: "historical_lead" });
+    const dnc = (phone: string) => inOrg(s, async (q) => (await q.one<{ n: number }>("select count(*)::int n from do_not_call where e164 = $1", [phone]))?.n);
+    expect(await dnc(phoneOf(1))).toBe(0);
+    // Pela resposta do toque (a própria pessoa pede para sair).
+    await inOrg(s, (q) => simulateCampaignEvent(q, a.item("lead").id, "opt_out", T0));
+    expect(await dnc(phoneOf(1))).toBe(1);
+    // Pela recepção, contato conhecido.
+    await inOrg(s, (q) => optOutCampaignContact(q, "(31) 99999-0702", T0));
+    expect(await dnc(phoneOf(2))).toBe(1);
+    // Número ainda desconhecido: sem 404, entra na lista, nada a cancelar; repetir não duplica nem falha.
+    expect(await inOrg(s, (q) => optOutCampaignContact(q, "(31) 98888-0000", T0))).toEqual({ contactId: null, cancelled: 0 });
+    expect(await inOrg(s, (q) => optOutCampaignContact(q, "(31) 98888-0000", T0))).toEqual({ contactId: null, cancelled: 0 });
+    expect(await dnc("+5531988880000")).toBe(1);
+    expect(await codeOf(inOrg(s, (q) => optOutCampaignContact(q, "abc", T0)))).toBe("invalid_phone");
+  });
+
+  it("the run guards on opted_out alone: a flagged contact with an item in the queue is cancelled, not sent", async () => {
+    const s = await school("Opt-out marcado");
+    const k = await inOrg(s, (q) => createCampaign(q, { name: "Retomar", playbook: "historical_lead" }, s.user, T0));
+    await inOrg(s, (q) => previewCampaign(q, k.id, T0));
+    await inOrg(s, (q) => approveCampaign(q, k.id, s.user, T0));
+    await inOrg(s, (q) => scheduleCampaign(q, k.id, T0));
+    // Marca direto, sem do_not_call e sem passar pelo opt-out da campanha.
+    await inOrg(s, (q) => q.exec("update funnel_contacts set opted_out = true where id = $1", [s.ids.lead]));
+    expect(await inOrg(s, (q) => q.one("select 1 from do_not_call where e164 = $1", [phoneOf(1)]))).toBeNull();
+    const run = await inOrg(s, (q) => runCampaigns(q, T0));
+    expect(run.cancelled).toBeGreaterThanOrEqual(1);
+    const item = (await inOrg(s, (q) => campaignDetail(q, k.id))).items.find((i) => i.contactId === s.ids.lead)!;
+    expect(item).toMatchObject({ status: "cancelled", stopReason: "opt_out" });
+  });
+
   it("nothing leaves: no task, notification, call or follow-up; every touch is simulated", async () => {
     const s = await school("Nada envia");
     await launch(s, { name: "Retomar", playbook: "historical_lead" });

@@ -413,18 +413,24 @@ export async function simulateCampaignEvent(q: OrgQuery, itemId: string, event: 
 /** Opt-out persistente no contato e cadência cancelada em todas as campanhas. */
 async function optOut(q: OrgQuery, contactId: string, at: Date): Promise<number> {
   await q.exec("update funnel_contacts set opted_out = true where id = $1", [contactId]);
+  // A ligação de verdade (outbound-policy) e a cobrança leem só do_not_call: sem esta linha o opt-out não as alcança.
+  await q.exec("insert into do_not_call (organization_id, e164, reason) select organization_id, phone_e164, 'opt_out' from funnel_contacts where id = $1 on conflict do nothing", [contactId]);
   return q.exec(
     "update campaign_items set status = 'cancelled', stop_reason = 'opt_out', due_at = null, updated_at = $2 where contact_id = $1 and status in ('queued', 'sent', 'preview')",
     [contactId, at]);
 }
 
 /** Opt-out pedido por outro canal (telefone, recepção): vale para sempre e cancela a cadência. */
-export async function optOutCampaignContact(q: OrgQuery, phone: string, at: Date): Promise<{ contactId: string; cancelled: number }> {
+export async function optOutCampaignContact(q: OrgQuery, phone: string, at: Date): Promise<{ contactId: string | null; cancelled: number }> {
   const e164 = toE164(phone);
   if (!e164) throw new CampaignError("invalid_phone");
   await lock(q);
   const contact = await q.one<{ id: string }>("select id from funnel_contacts where phone_e164 = $1 for update", [e164]);
-  if (!contact) throw new CampaignError("not_found");
+  if (!contact) {
+    // Número ainda desconhecido: o pedido não se perde, entra na lista de não ligar.
+    await q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'opt_out') on conflict do nothing", [q.organizationId, e164]);
+    return { contactId: null, cancelled: 0 };
+  }
   const cancelled = await optOut(q, contact.id, at);
   await settle(q, at);
   return { contactId: contact.id, cancelled };

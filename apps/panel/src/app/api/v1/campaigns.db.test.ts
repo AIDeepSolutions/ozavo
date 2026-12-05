@@ -110,7 +110,10 @@ describe("campaigns (RF-06) routes, test mode", () => {
     expect((await call(run, { method: "POST", cookie: owner })).data).toMatchObject({ paused: true, sent: 0 });
     expect((await call(pause, { method: "POST", cookie: owner, body: { paused: false } })).data).toMatchObject({ paused: false });
     expect((await call(optOut, { method: "POST", cookie: owner, body: { phone: "(31) 99999-0801" } })).data).toMatchObject({ cancelled: 1 });
-    expect((await call(optOut, { method: "POST", cookie: owner, body: { phone: "+5531999990899" } })).status).toBe(404);
+    // Número que não é contato: o pedido não se perde, entra em do_not_call.
+    expect((await call(optOut, { method: "POST", cookie: owner, body: { phone: "+5531999990899" } })).data).toEqual({ contactId: null, cancelled: 0 });
+    const listed = await withOrg(panel.app, org, (q) => q.many<{ e164: string }>("select e164 from do_not_call where e164 in ($1, '+5531999990899') order by e164", [PHONE]));
+    expect(listed.map((r) => r.e164)).toEqual([PHONE, "+5531999990899"]);
     const flag = await withOrg(panel.app, org, (q) => q.one<{ optedOut: boolean }>(`select opted_out as "optedOut" from funnel_contacts where phone_e164 = $1`, [PHONE]));
     expect(flag).toEqual({ optedOut: true });
   });
