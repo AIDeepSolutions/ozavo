@@ -99,10 +99,10 @@ describe("webhook oficial Meta", () => {
       [second, secondPhone, encryptSecret("access2", secretKey), encryptSecret("verify-second", secretKey), encryptSecret(appSecret, secretKey)],
     ));
     try {
-      const message = (id: string, phone: string) => ({ id, from: "5511999997777", timestamp: "1796500000", type: "text", text: { body: "Oi" } });
+      const message = (id: string) => ({ id, from: "5511999997777", timestamp: "1796500000", type: "text", text: { body: "Oi" } });
       const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [
-        { id: "biz1", changes: [{ field: "messages", value: { metadata: { phone_number_id: phoneId }, messages: [message("wamid.duasorgs.a", phoneId)] } }] },
-        { id: "biz2", changes: [{ field: "messages", value: { metadata: { phone_number_id: secondPhone }, messages: [message("wamid.duasorgs.b", secondPhone)] } }] },
+        { id: "biz1", changes: [{ field: "messages", value: { metadata: { phone_number_id: phoneId }, messages: [message("wamid.duasorgs.a")] } }] },
+        { id: "biz2", changes: [{ field: "messages", value: { metadata: { phone_number_id: secondPhone }, messages: [message("wamid.duasorgs.b")] } }] },
       ] });
       expect((await post(raw, metaSignature(raw, appSecret))).status).toBe(200);
       expect(await count("select count(*)::text as n from whatsapp_meta_messages where message_id = 'wamid.duasorgs.a' and organization_id = $1", org)).toBe(1);
