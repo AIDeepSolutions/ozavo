@@ -160,14 +160,17 @@ export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<S
   if (!["draft", "active"].includes(survey.status)) throw new SurveyError("invalid_state");
   const limits = await campaignSettings(q);
   if (limits.paused) throw new SurveyError("paused");
-  const rows = await q.many<{ contactId: string; skip: SurveySkipReason | null }>(
+  const found = await q.many<{ contactId: string; skip: SurveySkipReason | null }>(
     `select x."contactId", x.skip from (
        select distinct on (c.id) c.id as "contactId", c.created_at, ${SKIP_SQL} as skip
          from funnel_contacts c join funnel_opportunities o on o.contact_id = c.id
         where o.stage = $5 and not exists (select 1 from survey_invites i where i.survey_id = $1 and i.contact_id = c.id)
         order by c.id) x
-     order by x.created_at, x."contactId" limit ${LAUNCH_LIMIT}`,
+     order by x.created_at, x."contactId" limit ${LAUNCH_LIMIT + 1}`,
     [id, at, limits.maxTouchesPerPeriod, limits.periodDays, ELIGIBLE_STAGE]);
+  // Pede um a mais só para saber se sobrou alguém: com exatamente o limite, ninguém ficou de fora.
+  const truncated = found.length > LAUNCH_LIMIT;
+  const rows = found.slice(0, LAUNCH_LIMIT);
   const skipped: Record<SurveySkipReason, number> = { opt_out: 0, do_not_call: 0, frequency_limit: 0, other_campaign: 0, open_invite: 0 };
   let invited = 0;
   for (const row of rows) {
@@ -178,7 +181,7 @@ export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<S
     else invited++;
   }
   await q.exec("update surveys set status = 'active', launched_at = coalesce(launched_at, $2), updated_at = $2 where id = $1", [id, at]);
-  return { survey: await load(q, id), invited, skipped, truncated: rows.length >= LAUNCH_LIMIT };
+  return { survey: await load(q, id), invited, skipped, truncated };
 }
 
 // --- resposta e feedback ----------------------------------------------------------------------

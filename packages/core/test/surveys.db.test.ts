@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { approveCampaign, createCampaign, optOutCampaignContact, previewCampaign, saveCampaignSettings, scheduleCampaign, setCampaignPause } from "../src/campaigns";
 import { eraseCaller } from "../src/erasures";
-import { transitionFunnel } from "../src/funnel";
+import { confirmFunnelImport, transitionFunnel } from "../src/funnel";
 import {
   SurveyError, answerSurveyInvite, closeRetentionTask, closeSurvey, createSurvey, launchSurvey, recordContactFeedback, retentionTasks, saveSurveySettings,
   surveyDetail, surveyOverview, updateSurvey, type SurveyInput,
@@ -249,6 +249,46 @@ describe("pesquisa de satisfação (RF-07), modo teste", () => {
     // Quem não pediu para sair segue na fila e responde normal.
     expect((await inOrg(s, (q) => answerSurveyInvite(q, invite("neutral").id, answers(3, false), s.user, days(2)))).blocked).toBeNull();
   });
+
+  it("opt-out por importação de CSV tira o convite da fila, e só o daquele telefone", async () => {
+    const s = await school("Pesquisa opt-out por CSV");
+    await launched(s);
+    const status = (who: Person) => inOrg(s, (q) => q.one<{ status: string; skip_reason: string | null }>("select status, skip_reason from survey_invites where contact_id = $1", [s.ids[who]]));
+    expect(await status("happy")).toMatchObject({ status: "queued" });
+    const csv = [
+      "nome,telefone,email,identificador,origem,estagio,interesse,ultimo_contato,base_contato,situacao,motivo_perda",
+      `Responsável happy,${phoneOf(Object.keys(PEOPLE).indexOf("happy") + 1)},,id-1,site,new,curso,,consentimento,opt_out,`,
+    ].join("\n");
+    await inOrg(s, (q) => confirmFunnelImport(q, csv, s.user, days(1)));
+    expect(await status("happy")).toEqual({ status: "skipped", skip_reason: "opt_out" });
+    expect(await status("neutral")).toEqual({ status: "queued", skip_reason: null });
+    // O opt-out do arquivo também vale para a ligação, que só lê a lista de não ligar.
+    expect(await inOrg(s, (q) => q.one<{ n: string }>("select count(*) as n from do_not_call where e164 = $1 and reason = 'opt_out'", [phoneOf(Object.keys(PEOPLE).indexOf("happy") + 1)]))).toEqual({ n: "1" });
+  });
+
+  it("o lançamento só diz que cortou quando havia mais elegíveis que o limite", async () => {
+    const LIMIT = 1500; // LAUNCH_LIMIT de surveys.ts
+    const s = await school("Pesquisa no limite");
+    const enroll = (n: number, tag: string) => inOrg(s, (q) => q.exec(
+      `with c as (insert into funnel_contacts (organization_id, name, phone_e164, source, contact_basis, created_at)
+         select $1, 'Responsável ' || $3 || g, '+55318' || $3 || lpad(g::text, 7, '0'), 'csv', 'consent', $4 from generate_series(1, $2::int) g returning id)
+       insert into funnel_opportunities (organization_id, contact_id, stage, source, created_at, updated_at) select $1, id, 'enrolled', 'csv', $4, $4 from c`,
+      [s.org, n, tag, T0]));
+    const eligible = Object.values(PEOPLE).filter((p) => p.stage === "enrolled").length;
+    await enroll(LIMIT - eligible, "1");
+    const survey = await inOrg(s, (q) => createSurvey(q, SURVEY, s.user, T0));
+    const total = (launch: { invited: number; skipped: Record<string, number> }) => launch.invited + Object.values(launch.skipped).reduce((a, b) => a + b, 0);
+    // Exatamente o limite: todos entram e ninguém ficou de fora.
+    const exact = await inOrg(s, (q) => launchSurvey(q, survey.id, T0));
+    expect([total(exact), exact.truncated]).toEqual([LIMIT, false]);
+    // Um a mais que o limite: entram só os do limite, e o aviso de corte aparece.
+    await enroll(LIMIT + 1, "2");
+    const over = await inOrg(s, (q) => launchSurvey(q, survey.id, days(1)));
+    expect([total(over), over.truncated]).toEqual([LIMIT, true]);
+    // Relançar convida o que sobrou, sem aviso.
+    const rest = await inOrg(s, (q) => launchSurvey(q, survey.id, days(2)));
+    expect([total(rest), rest.truncated]).toEqual([1, false]);
+  }, 60_000);
 
   it("isolamento: outra escola não vê nem responde os convites desta", async () => {
     const a = await school("Pesquisa A");

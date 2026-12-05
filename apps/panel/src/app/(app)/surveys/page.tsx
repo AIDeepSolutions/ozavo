@@ -7,18 +7,16 @@ import { fill } from "../../../i18n/locales";
 import { useDict } from "../../../i18n/provider";
 import { ApiFailure, api, useApi } from "../../../ui/api";
 import { useMe } from "../../../ui/me";
-import { Badge, Button, Field, Notice, PageHeader, Panel, Select, TextInput } from "../../../ui/kit";
+import { Badge, Button, Field, Notice, PageHeader, Panel, TextInput } from "../../../ui/kit";
+import { Invites, type Question } from "./invites";
 import { canHandleRetentionTasks, canOperateSurveys, canSeeSurveys } from "../../../ui/survey-access";
 
 // A tela só fala com as rotas `/surveys`. A fila é simulada: nada sai daqui. Toda frase vem do dicionário:
 // o servidor guarda só fatos (tipo, motivo, nota, comentário), e a frase da tarefa é montada aqui.
 type Dict = typeof ptBR;
-type Question = { id: string; kind: "scale" | "yes_no" | "text"; prompt: string; role?: string };
 interface SurveyRow { id: string; name: string; status: keyof Dict["statuses"]; questions: Question[]; counts: { queued: number; answered: number; skipped: number; cancelled: number } | null }
 interface Task { id: string; name: string; kind: keyof Dict["taskKinds"]; reason: keyof Dict["taskReasons"]; rating: number | null; summary: string | null }
 interface Overview { settings: { enabled: boolean; dissatisfactionMax: number }; surveys: SurveyRow[]; tasks: Task[] }
-interface Invite { id: string; name: string; status: keyof Dict["inviteStates"]; skipReason: keyof Dict["skipReasons"] | null }
-interface Detail { survey: SurveyRow; invites: Invite[] }
 
 function useRun() {
   const t = useDict(ptBR, en, es);
@@ -127,55 +125,6 @@ function SurveyItem({ survey, operate, reload }: { survey: SurveyRow; operate: b
     {message ? <Notice tone={message.warn ? "warn" : "ok"}>{message.text}</Notice> : null}
     {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
     {open ? <Invites surveyId={survey.id} questions={survey.questions} operate={operate} reload={reload} /> : null}
-  </div>;
-}
-
-function Invites({ surveyId, questions, operate, reload }: { surveyId: string; questions: Question[]; operate: boolean; reload(): void }) {
-  const t = useDict(ptBR, en, es);
-  const detail = useApi<Detail>(`/surveys/${surveyId}`);
-  const [answering, setAnswering] = useState<string | null>(null);
-  const invites = detail.data?.invites ?? [];
-  return <div className="grid gap-2 rounded-sm bg-sunken p-3">
-    <strong>{t.invitesTitle}</strong>
-    {detail.data && invites.length === 0 ? <p>{t.noInvites}</p> : null}
-    {invites.map((invite) => <div key={invite.id} className="grid gap-2">
-      <p className="flex flex-wrap items-center gap-2">{invite.name} <Badge tone={invite.status === "queued" ? "accent" : invite.status === "answered" ? "ok" : "neutral"}>{t.inviteStates[invite.status]}</Badge>
-        {invite.skipReason ? <span className="text-muted">{t.skipReasons[invite.skipReason]}</span> : null}
-        {operate && invite.status === "queued" ? <Button onClick={() => setAnswering(answering === invite.id ? null : invite.id)}>{t.answerTitle}</Button> : null}</p>
-      {answering === invite.id ? <Answer inviteId={invite.id} questions={questions} done={() => { setAnswering(null); detail.reload(); reload(); }} /> : null}
-    </div>)}
-  </div>;
-}
-
-function Answer({ inviteId, questions, done }: { inviteId: string; questions: Question[]; done(): void }) {
-  const t = useDict(ptBR, en, es); const action = useRun();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [result, setResult] = useState("");
-  type Ans = { question: string; kind: "scale"; rating: number } | { question: string; kind: "yes_no"; yes: boolean } | { question: string; kind: "text"; text: string };
-  const answers = questions.flatMap((q): Ans[] => {
-    const v = values[q.id] ?? "";
-    if (v === "") return [];
-    if (q.kind === "scale") return [{ question: q.id, kind: "scale" as const, rating: Number(v) }];
-    if (q.kind === "yes_no") return [{ question: q.id, kind: "yes_no" as const, yes: v === "yes" }];
-    return [{ question: q.id, kind: "text" as const, text: v }];
-  });
-  return <div className="grid gap-3 md:grid-cols-3">
-    {questions.map((q) => <Field key={q.id} label={q.prompt}>
-      {q.kind === "text" ? <TextInput value={values[q.id] ?? ""} maxLength={1000} onChange={(e) => setValues({ ...values, [q.id]: e.target.value })} /> :
-        <Select value={values[q.id] ?? ""} onChange={(e) => setValues({ ...values, [q.id]: e.target.value })}>
-          <option value="">{t.choose}</option>
-          {q.kind === "scale" ? [1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>) : <><option value="yes">{t.yes}</option><option value="no">{t.no}</option></>}
-        </Select>}
-    </Field>)}
-    <div className="grid content-end gap-2">
-      <Button busy={action.busy} disabled={answers.length === 0} onClick={() => action.run(async () => {
-        const sent = await api<{ taskId: string | null; blocked: "opt_out" | "do_not_call" | null }>(`/surveys/invites/${inviteId}`, { body: { answers } });
-        if (sent.blocked) setResult(t.blocked[sent.blocked]); else { setResult(sent.taskId ? t.answeredTask : t.answered); }
-        done();
-      })}>{t.send}</Button>
-      {result ? <Notice tone="warn">{result}</Notice> : null}
-      {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
-    </div>
   </div>;
 }
 
