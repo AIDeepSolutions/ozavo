@@ -109,7 +109,7 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
           ok: true,
           message:
             "Horário marcado. Confirme com a pessoa o dia e a hora que ela confirmou e diga que o horário está reservado. " +
-            "Guarde o identificador do agendamento para uma remarcação.",
+            "Guarde o identificador do agendamento para remarcar ou cancelar; se remarcar, passe a usar o identificador que agenda_remarcar devolver.",
           data: { appointmentId: validated.id, startsAt: validated.startsAt },
         };
       } catch (error) {
