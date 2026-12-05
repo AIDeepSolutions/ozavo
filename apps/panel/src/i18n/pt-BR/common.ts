@@ -5,6 +5,7 @@ const common = {
     leads: "Leads (teste)",
     campaigns: "Campanhas (teste)",
     visits: "Visitas (teste)",
+    surveys: "Satisfação (teste)",
     calls: "Chamadas",
     approvals: "Aprovações",
     followUps: "Pendências",

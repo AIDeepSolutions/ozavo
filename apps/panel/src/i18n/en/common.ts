@@ -7,6 +7,7 @@ const common: CommonDictionary = {
     leads: "Leads (test)",
     campaigns: "Campaigns (test)",
     visits: "Visits (test)",
+    surveys: "Satisfaction (test)",
     calls: "Calls",
     approvals: "Approvals",
     followUps: "Follow-ups",

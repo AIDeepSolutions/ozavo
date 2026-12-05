@@ -7,6 +7,7 @@ const common: CommonDictionary = {
     leads: "Leads (prueba)",
     campaigns: "Campañas (prueba)",
     visits: "Visitas (prueba)",
+    surveys: "Satisfacción (prueba)",
     calls: "Llamadas",
     approvals: "Aprobaciones",
     followUps: "Pendientes",

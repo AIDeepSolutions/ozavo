@@ -1,0 +1,36 @@
+import type ptBR from "../pt-BR/surveys";
+
+const surveys: typeof ptBR = {
+  title: "Satisfaction survey",
+  lead: "A simple survey for the guardians of enrolled families, what they said, and the tasks for the school to act on.",
+  disclaimer: "Test mode with made-up data: no invitation is sent or called. The queue shows who would be invited, and the answer is entered by hand by whoever spoke with the guardian.",
+  noAccess: "Only the owner, an administrator or a manager sees the satisfaction survey.",
+  offTitle: "Module off for this company", offHint: "Turn it on to create surveys and see the retention tasks. Only the owner or an administrator can turn it on.",
+  enable: "Turn on the satisfaction survey (test mode)", disable: "Turn the survey off",
+  settingsTitle: "Settings", dissatisfactionMax: "Rating from 1 to 5 up to which an answer counts as dissatisfaction", save: "Save",
+  newTitle: "New survey", newHint: "Three simple questions. Nothing about the student or the family's finances: those questions are refused.",
+  name: "Survey name", create: "Create survey (draft)",
+  qSatisfaction: "Satisfaction question (rating 1 to 5)", qLeaving: "Intention-to-leave question (yes or no)", qFree: "Open question (optional)",
+  defaults: { satisfaction: "How do you rate the school, from 1 to 5?", leaving: "Do you plan to stay at the school next year?", free: "Would you like to leave a comment?" },
+  listTitle: "Surveys", empty: "No survey yet.",
+  statuses: { draft: "Draft", active: "Active", closed: "Closed" },
+  counts: "Queued: {queued} · Answered: {answered} · Left out: {skipped} · Cancelled: {cancelled}",
+  launch: "Invite (simulated queue)", close: "Close", invites: "See invitations", hideInvites: "Hide invitations",
+  launched: "{invited} guardians in the simulated queue.", truncated: "There were more eligible guardians than one launch allows: invite again to include the rest.",
+  invitesTitle: "Invitations", noInvites: "No invitation.",
+  inviteStates: { queued: "Queued", answered: "Answered", skipped: "Left out", cancelled: "Cancelled" },
+  skipReasons: { opt_out: "Asked to opt out", do_not_call: "Do-not-call list", paused: "General pause", frequency_limit: "Contact limit", other_campaign: "In another campaign", open_invite: "Another invitation queued" },
+  answerTitle: "Enter the answer", rating: "Rating", yes: "Yes", no: "No", choose: "Choose", send: "Record answer",
+  answered: "Answer recorded.", answeredTask: "Answer recorded and a task opened for the school.",
+  blocked: { opt_out: "This guardian asked to opt out: nothing was saved and the invitation left the queue.", do_not_call: "This number is on the do-not-call list: nothing was saved and the invitation left the queue." },
+  tasksTitle: "Retention tasks", tasksHint: "When a guardian says they intend to leave or gives a low rating, the school acts. Nothing is sent.", tasksEmpty: "No open task.",
+  taskKinds: { leaving_intent: "Said they intend to leave", dissatisfaction: "Dissatisfied" },
+  taskReasons: { stated_leaving: "Said in the answer", low_rating: "Low rating", manual: "Recorded by the school" },
+  taskRating: "rating {rating}", taskComment: "Comment: {text}", done: "Mark done",
+  errors: {
+    module_disabled: "The survey is off for this company.", paused: "Campaigns are on a general pause: the survey does not move either.",
+    invalid_state: "This action does not apply to the current state of the survey or invitation.", invalid_answer: "The answer does not match the survey questions.",
+    not_found: "Not found.", forbidden_topic: "Questions about the student, income or finances are not accepted.", forbidden: "Your role cannot do this. Ask an owner or administrator.",
+  },
+};
+export default surveys;
