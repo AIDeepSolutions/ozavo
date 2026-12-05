@@ -1,0 +1,2 @@
+import { enqueueTask } from "./queue";
+export const predictedChurn = (q: never) => enqueueTask(q, { kind: "whatsapp_survey" } as never);

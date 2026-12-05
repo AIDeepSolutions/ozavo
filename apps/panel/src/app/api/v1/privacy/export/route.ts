@@ -79,7 +79,16 @@ const RECORD_SQL = `
                                  'touches', (select coalesce(json_agg(json_build_object('channel', t.channel, 'simulated', t.simulated, 'at', t.at, 'result', t.result, 'outcome', t.outcome) order by t.at), '[]'::json)
                                                from campaign_touches t where t.item_id = i.id and t.organization_id = i.organization_id)) order by i.created_at), '[]'::json)
                              from campaign_items i join campaigns k on k.id = i.campaign_id and k.organization_id = i.organization_id
-                            where i.contact_id = fc.id and i.organization_id = fc.organization_id)
+                            where i.contact_id = fc.id and i.organization_id = fc.organization_id),
+             'retention', json_build_object(
+               'feedback', (select coalesce(json_agg(json_build_object('source', f.source, 'survey', s.name, 'answers', f.answers, 'comment', f.comment, 'signal', f.signal, 'createdAt', f.created_at) order by f.created_at), '[]'::json)
+                              from contact_feedback f left join surveys s on s.id = f.survey_id and s.organization_id = f.organization_id
+                             where f.contact_id = fc.id and f.organization_id = fc.organization_id),
+               'tasks', (select coalesce(json_agg(json_build_object('kind', t.kind, 'reason', t.reason, 'summary', t.summary, 'status', t.status, 'createdAt', t.created_at, 'closedAt', t.closed_at) order by t.created_at), '[]'::json)
+                           from retention_tasks t where t.contact_id = fc.id and t.organization_id = fc.organization_id),
+               'invites', (select coalesce(json_agg(json_build_object('survey', s.name, 'status', i.status, 'skipReason', i.skip_reason, 'createdAt', i.created_at) order by i.created_at), '[]'::json)
+                             from survey_invites i join surveys s on s.id = i.survey_id and s.organization_id = i.organization_id
+                            where i.contact_id = fc.id and i.organization_id = fc.organization_id))
            )
       from funnel_contacts fc
      where fc.phone_e164 = $1

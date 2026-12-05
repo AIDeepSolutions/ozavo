@@ -67,3 +67,4 @@ export * from "./collection";
 export * from "./leads";
 export * from "./campaigns";
 export * from "./visits";
+export * from "./surveys";
