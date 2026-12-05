@@ -2,6 +2,8 @@ const common = {
   nav: {
     funnel: "Funil",
     collection: "Cobrança (demo)",
+    leads: "Leads (teste)",
+    campaigns: "Campanhas (teste)",
     calls: "Chamadas",
     approvals: "Aprovações",
     followUps: "Pendências",

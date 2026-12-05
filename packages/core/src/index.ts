@@ -63,3 +63,5 @@ export * from "./funnel";
 export * from "./profiles";
 export * from "./collection-rules";
 export * from "./collection";
+export * from "./leads";
+export * from "./campaigns";

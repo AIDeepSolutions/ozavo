@@ -1,0 +1,2 @@
+import { enqueueTask } from "./queue";
+export const dispatch = (q: never) => enqueueTask(q, { kind: "whatsapp_campaign" } as never);

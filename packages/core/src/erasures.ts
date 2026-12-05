@@ -32,6 +32,8 @@ export interface ErasureCounts {
   recordings: number;
   /** Débitos de cobrança (`collection_debts`) do telefone. Só aparece quando há algum. */
   debts?: number;
+  /** Contatos do funil (`funnel_contacts`) do telefone, com oportunidades, capturas, respostas e itens de campanha. Só aparece quando há algum. */
+  contacts?: number;
 }
 
 const ERASED = `'{"erased": true}'::jsonb`;
@@ -155,6 +157,7 @@ export async function countCallerData(q: OrgQuery, options: { dir: string; phone
     recordings: await countRecordings(dir, q.organizationId, ids),
     live: await hasLiveCall(q, phoneE164),
     ...debtsField(await count("select count(*) as n from collection_debts where phone_e164 = $1", [phoneE164])),
+    ...contactsField(await count("select count(*) as n from funnel_contacts where phone_e164 = $1", [phoneE164])),
   };
 }
 
@@ -187,10 +190,25 @@ export async function eraseCaller(q: OrgQuery, options: { dir: string; phoneE164
   // Cobrança: a linha inteira sai (nome, telefone, referência, link, valores), e a cascata leva o
   // histórico e as tarefas dela. Vale com o módulo desligado também.
   const debts = await q.exec("delete from collection_debts where phone_e164 = $1", [phoneE164]);
-  return { ...(await eraseSelectedCalls(q, { dir, phoneE164, now, ids, wholeCaller: true })), ...debtsField(debts) };
+  // Funil e captura de leads (RF-02): o contato sai com oportunidades, histórico de etapas, capturas e
+  // respostas simuladas (função do banco: o histórico é só de acréscimo para a aplicação). A captura
+  // que ainda não virou contato (falha a reprocessar) sai pelo telefone dela.
+  await q.exec("delete from lead_captures where phone_e164 = $1", [phoneE164]);
+  // Campanhas (RF-06): itens e toques simulados saem pela cascata do contato; a lista de pendentes de
+  // uma rematrícula (`params.contactIds`) perde o id dele, para não sobrar referência ao titular.
+  await q.exec(
+    `update campaigns k set params = jsonb_set(k.params, '{contactIds}', coalesce((
+         select jsonb_agg(v) from jsonb_array_elements(k.params->'contactIds') v
+          where v #>> '{}' not in (select id::text from funnel_contacts where phone_e164 = $1)), '[]'::jsonb))
+      where k.params ? 'contactIds'
+        and exists (select 1 from funnel_contacts c where c.phone_e164 = $1 and k.params->'contactIds' ? c.id::text)`,
+    [phoneE164]);
+  const contacts = Number((await q.one<{ n: number }>("select erase_funnel_contact($1) as n", [phoneE164]))?.n ?? 0);
+  return { ...(await eraseSelectedCalls(q, { dir, phoneE164, now, ids, wholeCaller: true })), ...debtsField(debts), ...contactsField(contacts) };
 }
 
 const debtsField = (debts: number): { debts?: number } => (debts > 0 ? { debts } : {});
+const contactsField = (contacts: number): { contacts?: number } => (contacts > 0 ? { contacts } : {});
 
 /** Expurgo por idade: só chamadas encerradas vencidas, nunca as recentes do mesmo telefone. */
 export async function eraseRetainedCalls(q: OrgQuery, options: { dir: string; before: Date; now: Date }): Promise<number> {

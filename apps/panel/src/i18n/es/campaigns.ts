@@ -1,0 +1,40 @@
+import type ptBR from "../pt-BR/campaigns";
+
+const campaigns: typeof ptBR = {
+  title: "Campañas", lead: "Los 6 guiones del embudo con vista previa, aprobación, horario, límite por contacto y pausa general. El envío es solo simulado: nada se envía ni se llama.",
+  testMode: "Modo de prueba — use solo datos ficticios.",
+  noAccess: "Solo el dueño, el administrador o el gestor ven las campañas.",
+  readOnly: "Usted ve y aprueba campañas; crear, programar y disparar es del dueño o del administrador.",
+  pausedNotice: "Pausa general activa: ninguna campaña dispara.", pause: "Pausar todas", resume: "Reanudar",
+  run: "Disparar ítems vencidos (simulado)", runResult: "Simulados: {sent} · aplazados: {deferred} · cancelados: {cancelled} · cerrados: {stopped}",
+  settingsTitle: "Reglas", enabled: "Campañas activas en esta empresa",
+  maxTouches: "Máximo de contactos por persona en el período", periodDays: "Período (días)", maxAttempts: "Intentos por persona en una campaña", retryAfterDays: "Intervalo entre intentos (días)",
+  windowStart: "Horario permitido: inicio", windowEnd: "Horario permitido: fin", save: "Guardar",
+  newTitle: "Nueva campaña", name: "Nombre", playbook: "Guion", channel: "Canal", create: "Crear borrador",
+  grade: "Grado con vacantes", conditions: "Condiciones aprobadas", link: "Enlace del formulario o invitación (https)", eventName: "Nombre del evento (opcional)",
+  deadline: "Plazo de la rematrícula", pendingIds: "Contactos pendientes (un id por línea)",
+  listTitle: "Campañas", empty: "Aún no hay campañas.",
+  status: "Estado", counts: "Ítems", monitor: "Toques / entregados / respuestas / errores",
+  preview: "Vista previa", approve: "Aprobar", schedule: "Programar", details: "Ver contactos", hide: "Ocultar",
+  included: "Sería contactado", excluded: "Queda fuera", reason: "Motivo", attempts: "Intentos", due: "Próximo disparo", lastResult: "Último retorno",
+  simulate: "Retorno simulado", apply: "Registrar", optOutTitle: "Pedido de no recibir (opt-out)", optOutHint: "Vale para siempre y cancela lo que esté en curso para esa persona.", phone: "Teléfono", optOut: "Registrar opt-out",
+  playbooks: { historical_lead: "Lead histórico", missed_visit: "Visita perdida", post_visit: "Posvisita", referral_event: "Referido / evento", grade_vacancy: "Vacantes por grado", re_enrollment: "Rematrícula" },
+  channels: { text: "Texto", call: "Llamada" },
+  statuses: { draft: "Borrador", previewed: "Vista previa hecha", approved: "Aprobada", scheduled: "Programada", running: "En curso", finished: "Cerrada", cancelled: "Cancelada" },
+  itemStatuses: { preview: "En la vista previa", skipped: "Fuera", queued: "En la cola", sent: "Disparado (simulado)", stopped: "Cerrado", cancelled: "Cancelado" },
+  skipReasons: { opt_out: "Pidió no recibir", do_not_call: "Lista de no llamar", other_campaign: "Ya está en otra campaña", no_voluntary_interest: "Referido sin interés manifestado" },
+  events: {
+    delivered: "Entregado", error: "Error", no_reply: "Sin respuesta", opt_out: "Pidió salir",
+    replied: "Respondió", visit_scheduled: "Visita agendada", not_interested: "Sin interés", rescheduled: "Reprogramó", declined: "Rechazó", human_task: "Tarea humana",
+    enrolled: "Matrícula confirmada", human_negotiation: "Negociación humana", closed: "Cierre", new_interest: "Nueva manifestación de interés",
+    interest_registered: "Interés registrado", reenrolled: "Rematrícula confirmada", leaving_intent: "Intención de salida", referred_to_human: "Derivado",
+    attempts_limit: "Límite de intentos", deadline_passed: "Plazo vencido",
+  },
+  errors: {
+    module_disabled: "Las campañas están desactivadas.", not_found: "Registro no encontrado.", invalid_state: "La campaña no está en la etapa correcta para esto.",
+    preview_required: "Haga la vista previa antes de aprobar.", approval_required: "La campaña debe aprobarse antes de programar.", empty_preview: "La vista previa no tiene a nadie para contactar.",
+    channel_not_allowed: "Este guion no acepta ese canal.", call_not_allowed: "Llamar requiere las llamadas salientes activas.", deadline_passed: "El plazo ya pasó.",
+    unknown_contacts: "Algún contacto de la lista no existe en esta empresa.", invalid_outcome: "Ese retorno no es una salida de este guion.", invalid_phone: "Teléfono inválido.", playbook_immutable: "El guion no cambia después de creado.",
+  },
+};
+export default campaigns;
