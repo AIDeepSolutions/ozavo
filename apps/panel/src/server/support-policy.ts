@@ -75,8 +75,7 @@ const ROUTES: ReadonlyArray<readonly [string, RouteClass]> = [
   ["/api/v1/invites", "allow"],
   ["/api/v1/forms", "allow"],
   ["/api/v1/hooks", "allow"],
-  ["/api/v1/webhooks", "allow"],
-  ["/api/v1/webhooks/asaas-recupera", "allow"], // público, assinado pelo provedor (SESSIONLESS): não tem sessão de suporte
+  ["/api/v1/webhooks", "allow"], // inclui asaas-recupera: público, assinado pelo provedor (SESSIONLESS), sem sessão de suporte
   ["/api/v1/tenants/provision", "allow"],
 ];
 
