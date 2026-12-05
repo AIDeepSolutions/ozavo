@@ -9,6 +9,7 @@
     "./net": "./src/net/safe-fetch.ts",
     "./waha": "./src/connectors/waha.ts",
     "./whatsapp": "./src/connectors/whatsapp.ts",
+    "./meta-whatsapp": "./src/connectors/meta-whatsapp.ts",
     "./agenda": "./src/connectors/agenda-index.ts"
   },
   "dependencies": {

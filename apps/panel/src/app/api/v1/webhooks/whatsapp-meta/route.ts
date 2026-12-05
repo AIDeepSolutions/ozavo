@@ -1,5 +1,5 @@
 import { decryptSecret, enqueueTask, recordOrgEvent, toE164, withOrg, withSystem } from "@ozavo/core";
-import { parseMetaWebhook, verifyMetaSignature } from "@ozavo/tools";
+import { parseMetaWebhook, verifyMetaSignature } from "@ozavo/tools/meta-whatsapp";
 import { failure, serverDeps } from "../../../../../server/context";
 
 /** Segredo de uma conta que a chave atual não decifra não pode derrubar o webhook das outras empresas. */
