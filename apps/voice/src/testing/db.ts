@@ -4,14 +4,14 @@ import { encryptSecret, withSystem, type Clock, type Db } from "@ozavo/core";
 import { loadTools } from "@ozavo/tools";
 import { createSimulatedEngine, SIMULATED_PREFIX, type SimulatedScript, type VoiceEngine, type VoiceSession, type VoiceSessionConfig, type VoiceSessionEvents } from "@ozavo/voice-engine";
 import { createOrganization } from "../../../../packages/core/test/helpers";
-import { secretKey, t0 } from "../../../../packages/tools/test/helpers";
+import { enableRealSend, secretKey, t0 } from "../../../../packages/tools/test/helpers";
 import { createApprovalWaiter, type ApprovalWaiter } from "../approvals";
 import type { AriClient, AriEvent, OriginateParams } from "../ari";
 import type { CallSessionDeps } from "../call-session";
 import type { Logger } from "../log";
 import type { CallTransport, Schedule } from "../transport";
 
-export { createOrganization, secretKey, t0 };
+export { createOrganization, enableRealSend, secretKey, t0 };
 
 /** Relógio de parede falso, que o teste adianta. Vive em 2030, como os testes das ferramentas. */
 export function fakeClock(start: Date = t0): Clock & { advance(ms: number): void } {

@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { AsteriskCalls } from "./asterisk-transport";
 import type { AudioSocketConnection } from "./audiosocket";
 import { startOutboundCall } from "./outbound";
-import { createAgent, createOrganization, createPhoneNumber, createTrunk, fakeAri, fakeClock, secretKey } from "./testing/db";
+import { createAgent, createOrganization, createPhoneNumber, createTrunk, fakeAri, fakeClock, secretKey, enableRealSend } from "./testing/db";
 import { applyTrunks } from "./trunks";
 
 const { app, owner } = openTestDbs();
@@ -68,6 +68,7 @@ describe("herança do nome RCD da empresa", { timeout: 120_000 }, () => {
     const calls = new AsteriskCalls({ ari, db: app, clock, log: () => undefined });
     const deps = { db: app, ari, clock, calls, log: () => undefined };
 
+    await enableRealSend(app, organizationId);
     // Política desligada (o padrão): recusa, sem originar, mesmo com identidade herdada.
     expect(await startOutboundCall(deps, { organizationId, agentId, toE164: "+5531999998888" })).toMatchObject({ code: "outbound_disabled" });
     expect(ari.originated).toEqual([]);

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openTestDbs } from "../../../packages/core/test/helpers";
 import { AsteriskCalls } from "./asterisk-transport";
 import { startOutboundCall } from "./outbound";
-import { createAgent, createOrganization, createPhoneNumber, createTrunk, fakeAri, fakeClock, secretKey } from "./testing/db";
+import { createAgent, createOrganization, createPhoneNumber, createTrunk, fakeAri, fakeClock, secretKey, enableRealSend } from "./testing/db";
 import { applyTrunks, checkTrunks, type TrunksDeps } from "./trunks";
 
 const { app, owner } = openTestDbs();
@@ -73,6 +73,7 @@ describe("chave de acionamento da linha", { timeout: 120_000 }, () => {
     await createPhoneNumber(app, organizationId, nova, "+553133335555", agentId);
     await setEnabled(nova, false);
     await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '00:00', '23:59')", [organizationId]));
+    await enableRealSend(app, organizationId);
     const ari = fakeAri();
     const clock = fakeClock();
     const calls = new AsteriskCalls({ ari, db: app, clock, log: () => undefined });
@@ -99,6 +100,7 @@ describe("chave de acionamento da linha", { timeout: 120_000 }, () => {
     const unica = await createTrunk(app, organizationId, { callerId: "+553133336666" });
     await setEnabled(unica, false);
     await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '00:00', '23:59')", [organizationId]));
+    await enableRealSend(app, organizationId);
     const ari = fakeAri();
     const clock = fakeClock();
     const calls = new AsteriskCalls({ ari, db: app, clock, log: () => undefined });
