@@ -194,11 +194,11 @@ export async function seedCallerHistory(
 }
 
 /**
- * Passe do portão de envio para um teste sem banco: um `OrgQuery` vazio (sem opt-out, sem lista de
+ * Passe do portão de envio para um teste sem banco: um `OrgQuery` vazio da organização `organizationId` (sem opt-out, sem lista de
  * não contatar, sem equipe, política padrão) e o relógio às 12:00 de Brasília, dentro da janela.
  */
-export async function permitFor(to: string): Promise<SendPermit> {
-  const empty: OrgQuery = { organizationId: randomUUID(), one: async () => null, many: async () => [], exec: async () => 0 };
+export async function permitFor(to: string, organizationId: string = randomUUID()): Promise<SendPermit> {
+  const empty: OrgQuery = { organizationId, one: async () => null, many: async () => [], exec: async () => 0 };
   const decision = await checkSendAllowed(empty, to, "whatsapp", { now: () => t0 });
   if (!decision.allowed) throw new Error(`test permit refused: ${decision.code}`);
   return decision.permit;

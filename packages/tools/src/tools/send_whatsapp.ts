@@ -136,7 +136,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
 
         // Portão único de envio: opt-out, lista de não contatar e horário local, antes até de pedir
         // confirmação a alguém. Recusa volta ao modelo como erro, com o código no `data` para o log.
-        const gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+        let gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
         if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
 
         const connector = await loadWhatsAppConnector(ctx.q, (deps.secretKey ?? configSecretKey)());
@@ -150,6 +150,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
         // de outra pessoa e faz o agente escrever para ela. Sem o operador declarar que confia
         // nesse número, um humano confirma destino e texto. Número que o próprio sistema discou
         // e número da equipe não têm esse risco.
+        let approvalAsked = false;
         if (!team && line.inbound && (await readSetting(ctx.q, TRUST_CALLER_ID_KEY)) !== true) {
           // Os envios desta ligação são um de cada vez (`serialized`): o pedido anterior já gravou o
           // `approval_requested`, com `tool`, quando este chega aqui. `asked` cobre o banco que não gravou.
@@ -163,6 +164,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
             );
           }
           sends.asked += 1;
+          approvalAsked = true;
           const answer = await askApproval(ctx, {
             question: `Posso enviar esta mensagem de WhatsApp para ${to}, o número exibido nesta ligação?\n\n${input.text}`,
             tool: "send_whatsapp",
@@ -178,6 +180,13 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
               data: answer,
             };
           }
+        }
+
+        // Passou tempo desde o primeiro portão (a aprovação espera de segundos a minutos): um opt-out
+        // gravado nesse intervalo tem de barrar o envio, e o passe novo é o que vai ao conector.
+        if (approvalAsked) {
+          gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+          if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
         }
 
         let addressVerified: boolean;

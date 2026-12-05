@@ -422,6 +422,22 @@ describe("send_whatsapp: portão de envio (t838)", () => {
     expect(await approvalsOf(ctx)).toEqual([]);
   });
 
+  it("opt-out gravado enquanto a confirmação espera barra o envio (t876 B2)", async () => {
+    const net = fakeFetch();
+    const ctx = await fixture("gate opt-out durante aprovação", {
+      onWait: async (approvalId, fixtureCtx) => {
+        await withSystem(app, (q) =>
+          q.exec("insert into funnel_contacts (organization_id, name, phone_e164, source, contact_basis, opted_out, created_at) values ($1, 'Contato', $2, 'teste', 'formulário', true, $3)", [fixtureCtx.organizationId, CALLER, t0]),
+        );
+        return humanDecides("approved")(approvalId, fixtureCtx);
+      },
+    });
+    const result = await runTool(tool(net), { text: "Oi" }, ctx);
+    expect(result).toMatchObject({ ok: false, data: { refused: "opted_out" } });
+    expect(net.requests).toEqual([]);
+    expect(ctx.waits).toHaveLength(1); // a confirmação foi pedida; o portão repetido é que barrou
+  });
+
   it("telefone em do_not_call: nada sai", async () => {
     const ctx = await fixture("gate dnc", { trust: true });
     await withSystem(app, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'pediu')", [ctx.organizationId, CALLER]));

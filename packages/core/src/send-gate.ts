@@ -13,6 +13,8 @@ export type SendChannel = "whatsapp";
 export type SendRefusalCode = "opted_out" | "do_not_call" | "outside_window" | "invalid_phone";
 
 export interface SendPermit {
+  /** Organização cujo portão emitiu o passe: o conector que envia tem de ser dela. */
+  readonly organizationId: string;
   readonly to: string;
   readonly channel: SendChannel;
   /** `team`: número de alguém da equipe (aviso interno); `contact`: qualquer outro. */
@@ -20,7 +22,11 @@ export interface SendPermit {
 }
 export type SendDecision = { allowed: true; permit: SendPermit } | { allowed: false; code: SendRefusalCode; message: string };
 
-/** Passes emitidos por este processo. Objeto montado à mão não está aqui e não envia. */
+/**
+ * Passes emitidos por este processo e ainda não usados. Objeto montado à mão não está aqui e não
+ * envia. O passe é de uso único: o envio o tira daqui, então ele não vale para repetir a mensagem
+ * nem para um segundo destino, e uma repetição legítima volta ao portão (opt-out novo vale).
+ */
 const issued = new WeakSet<SendPermit>();
 
 /** Padrão das colunas de `outbound_policy`, para a organização que nunca salvou a política. */
@@ -88,13 +94,28 @@ export async function checkSendAllowed(q: OrgQuery, phone: string, channel: Send
     }
   }
 
-  const permit: SendPermit = Object.freeze({ to, channel, audience });
+  const permit: SendPermit = Object.freeze({ organizationId: q.organizationId, to, channel, audience });
   issued.add(permit);
   return { allowed: true, permit };
 }
 
-/** Confere, na hora do envio, que o passe é deste portão, do canal e do destino da mensagem. */
-export function assertSendPermit(permit: SendPermit, channel: SendChannel, phone: string): void {
-  if (!issued.has(permit)) throw new Error("Send refused: the permit was not issued by checkSendAllowed");
-  if (permit.channel !== channel || permit.to !== toE164(phone)) throw new Error("Send refused: the permit is for another channel or destination");
+function verifyPermit(permit: SendPermit, channel: SendChannel, organizationId: string, phone: string | null): void {
+  if (!issued.has(permit)) throw new Error("Send refused: the permit was not issued by checkSendAllowed, or was already used");
+  if (permit.channel !== channel) throw new Error("Send refused: the permit is for another channel or destination");
+  if (permit.organizationId !== organizationId) throw new Error("Send refused: the permit is for another organization");
+  if (phone !== null && permit.to !== toE164(phone)) throw new Error("Send refused: the permit is for another channel or destination");
+}
+
+/** Confere, sem gastar, que o passe é deste portão, do canal, da organização e do destino da mensagem. */
+export function assertSendPermit(permit: SendPermit, channel: SendChannel, phone: string, organizationId: string): void {
+  verifyPermit(permit, channel, organizationId, phone);
+}
+
+/**
+ * Confere e gasta o passe, no ponto em que a mensagem sai de fato. `phone` é omitido só onde o
+ * destino já virou o endereço canônico do conector (`chatId` do WAHA), conferido antes por `assertSendPermit`.
+ */
+export function consumeSendPermit(permit: SendPermit, channel: SendChannel, organizationId: string, phone: string | null = null): void {
+  verifyPermit(permit, channel, organizationId, phone);
+  issued.delete(permit);
 }

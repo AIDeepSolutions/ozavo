@@ -1,4 +1,4 @@
-import { assertSendPermit, decryptSecret, type OrgQuery, type SendPermit } from "@ozavo/core";
+import { assertSendPermit, consumeSendPermit, decryptSecret, type OrgQuery, type SendPermit } from "@ozavo/core";
 import { z } from "zod";
 import { safeFetch, type SafeFetchOptions, type SafeResponse } from "../net/safe-fetch";
 import { connectorBody, connectorHeaders } from "./http-request";
@@ -18,6 +18,8 @@ const stored = z.discriminatedUnion("type", [
 
 /** Conector que é um endereço do operador. */
 export interface HttpConnector {
+  /** Organização dona do conector: o passe do envio tem de ser dela. */
+  organizationId: string;
   type: "deskcomm" | "webhook";
   url: string;
   /** Já decifrado. */
@@ -50,7 +52,7 @@ export async function loadWhatsAppConnector(q: OrgQuery, secretKey: Buffer): Pro
   const parsed = stored.safeParse(value);
   if (!parsed.success) throw new Error(`Setting ${WHATSAPP_CONNECTOR_KEY} is malformed: expected { type: 'deskcomm' | 'webhook', url, token } or { type: 'waha' }`);
   if (parsed.data.type === "waha") return { type: "waha", session: wahaSessionName(q.organizationId) };
-  return { ...parsed.data, token: decryptSecret(parsed.data.token, secretKey) };
+  return { ...parsed.data, organizationId: q.organizationId, token: decryptSecret(parsed.data.token, secretKey) };
 }
 
 /**
@@ -62,14 +64,15 @@ export async function loadWhatsAppConnector(q: OrgQuery, secretKey: Buffer): Pro
  * destino: é o único caminho de envio de WhatsApp, e sem o passe nada sai.
  */
 export async function sendWhatsApp(connector: WhatsAppConnector, message: WhatsAppMessage, permit: SendPermit, net: WhatsAppDeps = {}): Promise<{ addressVerified: boolean }> {
-  assertSendPermit(permit, "whatsapp", message.to);
-  if (connector.type === "waha") return sendViaWaha(net.waha ?? wahaFromEnv(), connector.session, message);
-  const response = connector.type === "deskcomm" ? await sendViaDeskcomm(connector, message, net) : await sendViaWebhook(connector, message, net);
+  if (connector.type === "waha") return sendViaWaha(net.waha ?? wahaFromEnv(), connector.session, message, permit);
+  assertSendPermit(permit, "whatsapp", message.to, connector.organizationId);
+  const response = connector.type === "deskcomm" ? await sendViaDeskcomm(connector, message, permit, net) : await sendViaWebhook(connector, message, permit, net);
   if (!response.ok) throw new Error(`WhatsApp connector (${connector.type}) answered HTTP ${response.status}`);
   return { addressVerified: true };
 }
 
-function sendViaWebhook(connector: HttpConnector, message: WhatsAppMessage, net: SafeFetchOptions): Promise<SafeResponse> {
+async function sendViaWebhook(connector: HttpConnector, message: WhatsAppMessage, permit: SendPermit, net: SafeFetchOptions): Promise<SafeResponse> {
+  consumeSendPermit(permit, "whatsapp", connector.organizationId, message.to);
   const body = connectorBody(message);
   return safeFetch(connector.url, { method: "POST", headers: connectorHeaders(connector.token, message), body }, net);
 }
