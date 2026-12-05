@@ -107,6 +107,11 @@ const factories: Record<string, Factory> = {
   whatsapp_sessions: (organization_id) => ({ organization_id, session_name: unique("session") }),
   whatsapp_call_sessions: (organization_id) => ({ organization_id, session_name: unique("call-session") }),
   organization_events: (organization_id, p) => ({ organization_id, at, kind: "isolation_probe", actor_user_id: p.users?.id, payload: {} }),
+  external_refs: (organization_id) => ({ organization_id, entity: "enrollment", entity_id: unique("entity"), source: "erp:csv", external_id: unique("external") }),
+  integration_events: (organization_id) => ({ organization_id, event_name: "enrollment.updated", version: 1, source: "erp:csv", idempotency_key: unique("event"), payload: {} }),
+  inbound_events: (organization_id) => ({ organization_id, source: "erp:csv", external_event_id: unique("inbound"), event_name: "enrollment.updated", version: 1, payload: {} }),
+  integration_exceptions: (organization_id) => ({ organization_id, source: "erp:csv", event_name: "enrollment.updated", idempotency_key: unique("exception"), reason: "Falha fictícia" }),
+  integration_reconciliation_reports: (organization_id) => ({ organization_id, adapter: "erp-csv", status: "completed", divergences: [], started_at: at }),
   share_links: (organization_id, p) => ({
     organization_id,
     call_id: p.calls?.id,

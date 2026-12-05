@@ -1,0 +1,3 @@
+import type { IntegrationsDictionary } from "../pt-BR/integrations";
+const integrations: IntegrationsDictionary = { title: "Excepciones de integración", lead: "Fallos que requieren revisión, con motivo e intentos.", empty: "No hay excepciones abiertas.", reason: "Motivo", attempts: "Intentos", checked: "comprobados", divergences: "divergencias", reprocess: "Reprocesar", discard: "Descartar", discardReason: "Motivo del descarte", reports: "Reconciliaciones recientes", queued: "En cola para reprocesar", open: "Abierta", discarded: "Descartada", disabled: "La integración está desactivada para esta escuela." };
+export default integrations;

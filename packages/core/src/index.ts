@@ -57,6 +57,7 @@ export * from "./knowledge";
 export * from "./knowledge-chunking";
 export * from "./platform-fixed-costs";
 export * from "./telephony-allocation";
+export * from "./integrations";
 
 export * from "./privacy-policy";
 export * from "./funnel";
