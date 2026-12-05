@@ -1,0 +1,1 @@
+export const open = (q: { exec(sql: string): unknown }) => q.exec("insert into collection_tasks (organization_id) values ($1)");

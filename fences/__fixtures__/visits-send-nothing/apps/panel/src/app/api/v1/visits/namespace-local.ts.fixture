@@ -1,0 +1,2 @@
+import * as queue from "./queue";
+export const send = (x: never) => queue.push(x);

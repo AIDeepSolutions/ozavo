@@ -106,6 +106,8 @@ export async function confirmFunnelImport(q: OrgQuery, csv: string, actorId: str
   for (const phone of new Set(rows.filter(r => r.status === "opt_out").flatMap(r => r.data ? [r.data.phone] : []))) {
     await q.exec("insert into do_not_call (organization_id,e164,reason) values ($1,$2,'opt_out') on conflict do nothing", [q.organizationId, phone]);
     await q.exec("update funnel_contacts set opted_out=true where phone_e164=$1", [phone]);
+    // Pesquisa de satisfação (RF-07): o convite na fila simulada deste telefone sai dela.
+    await q.exec("update survey_invites set status = 'skipped', skip_reason = 'opt_out', updated_at = $2 where status = 'queued' and contact_id in (select id from funnel_contacts where phone_e164 = $1)", [phone, at]);
   }
   for (const row of ready) {
     const d = row.data; if (!d) continue;
@@ -133,6 +135,8 @@ export async function transitionFunnel(q: OrgQuery, id: string, to: FunnelStage,
   await q.exec("insert into funnel_stage_events (organization_id,opportunity_id,actor_user_id,at,from_stage,to_stage,reason,reversal_of) values ($1,$2,$3,$4,$5,$6,$7,$8)", [q.organizationId,id,actorId,at,opportunity.stage,to,reason || null,reversalOf || null]);
   if (to === "opt_out") {
     await q.exec("update funnel_contacts set opted_out=true where id=$1", [opportunity.contact_id]);
+    // Pesquisa de satisfação (RF-07): o convite na fila simulada sai dela.
+    await q.exec("update survey_invites set status = 'skipped', skip_reason = 'opt_out', updated_at = $2 where contact_id = $1 and status = 'queued'", [opportunity.contact_id, at]);
     await q.exec("insert into do_not_call (organization_id,e164,reason) select organization_id,phone_e164,'opt_out' from funnel_contacts where id=$1 on conflict do nothing", [opportunity.contact_id]);
   }
 }

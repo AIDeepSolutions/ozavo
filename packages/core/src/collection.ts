@@ -26,7 +26,11 @@ export async function collectionSettings(q: OrgQuery): Promise<CollectionSetting
   return { enabled, acceptedAt: enabled ? row.acceptedAt : null, disclaimerVersion: COLLECTION_DISCLAIMER_VERSION, rules: stored.success ? stored.data : collectionRulesSchema.parse({}) };
 }
 
-export async function saveCollectionSettings(q: OrgQuery, input: { enabled: boolean; accept?: boolean; disclaimerVersion?: string; rules?: CollectionRules }, actorId: string, at: Date): Promise<CollectionSettings> {
+/** O que o salvamento devolve: a configuração e quantos débitos saíram por desligar. */
+export interface CollectionSettingsSaved extends CollectionSettings { discardedDebts: number }
+
+export async function saveCollectionSettings(q: OrgQuery, input: { enabled: boolean; accept?: boolean; disclaimerVersion?: string; rules?: CollectionRules }, actorId: string, at: Date): Promise<CollectionSettingsSaved> {
+  if (q.organizationId === "") throw new CollectionError("organization_required");
   await lock(q);
   const current = await collectionSettings(q);
   const accepting = input.accept === true && input.disclaimerVersion === COLLECTION_DISCLAIMER_VERSION;
@@ -41,7 +45,10 @@ export async function saveCollectionSettings(q: OrgQuery, input: { enabled: bool
   if (updated === 0) {
     await q.exec("insert into collection_settings (enabled, rules, disclaimer_version, accepted_at, accepted_by, updated_at, organization_id) values ($1,$2,$3,$4,$5,$6,$7)", [...values, q.organizationId]);
   }
-  return collectionSettings(q);
+  // Desligado não guarda dado pessoal: os débitos saem inteiros (nome, telefone, referência, link,
+  // valores), e a cascata leva o histórico e as tarefas. `collection_imports` fica: só contagens.
+  const discardedDebts = input.enabled ? 0 : await q.exec("delete from collection_debts");
+  return { ...(await collectionSettings(q)), discardedDebts };
 }
 
 async function requireEnabled(q: OrgQuery): Promise<CollectionRules> {

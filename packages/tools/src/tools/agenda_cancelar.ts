@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
+import { agendaBusy, agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
+import { AgendaLockBusy } from "../connectors/agenda";
 import { defineTool } from "../define-tool";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
@@ -16,12 +17,12 @@ export function createAgendaCancelar(deps: ToolDeps = {}) {
     name: "agenda_cancelar",
     ...agendaAvailability(deps),
     description:
-      "Desmarca um compromisso que já existe na agenda, quando a pessoa pede para cancelar e não quer outro horário. Antes, leia em voz alta o dia e a hora do compromisso que vai ser cancelado e pergunte se é esse mesmo; chame só depois do sim dela: sem `confirmed: true` nada é desmarcado. Use só com o identificador do agendamento que agenda_marcar devolveu ou que o operador informou. NÃO use para trocar o horário (use agenda_remarcar) nem quando a pessoa ainda está em dúvida: nesse caso, ofereça remarcar.",
+      "Desmarca um compromisso que já existe na agenda, quando a pessoa pede para cancelar e não quer outro horário. Antes, leia em voz alta o dia e a hora do compromisso que vai ser cancelado e pergunte se é esse mesmo; chame só depois do sim dela: sem `confirmed: true` nada é desmarcado. Use o identificador ATUAL do compromisso: o que agenda_marcar devolveu ou o que o operador informou e, se ele foi remarcado nesta ligação, o que agenda_remarcar devolveu (remarcar pode trocar o identificador, e o anterior deixa de valer). NÃO use para trocar o horário (use agenda_remarcar) nem quando a pessoa ainda está em dúvida: nesse caso, ofereça remarcar.",
     inputSchema: z.object({
       appointment_id: z
         .string()
         .min(1)
-        .describe("O identificador do compromisso que vai ser cancelado, como veio de agenda_marcar ou das instruções do agente."),
+        .describe("O identificador atual do compromisso que vai ser cancelado: o de agenda_marcar ou das instruções do agente; depois de uma remarcação nesta ligação, o que agenda_remarcar devolveu."),
       appointment_starts_at: z.iso
         .datetime({ offset: true })
         .describe("O dia e a hora do compromisso, em ISO 8601 com fuso, exatamente como você leu para a pessoa ao pedir a confirmação."),
@@ -65,6 +66,7 @@ export function createAgendaCancelar(deps: ToolDeps = {}) {
           data: { appointmentId: input.appointment_id, startsAt: input.appointment_starts_at, cancelled: true },
         };
       } catch (error) {
+        if (error instanceof AgendaLockBusy) return { ok: false, message: agendaBusy("cancelado"), diagnostic: agendaFailureDiagnostic(error) };
         return { ok: false, message: agendaUnavailable("o compromisso não foi cancelado", "que foi cancelado"), diagnostic: agendaFailureDiagnostic(error) };
       }
     },

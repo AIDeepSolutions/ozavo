@@ -14,6 +14,8 @@ export interface Me {
   platform?: boolean;
   /** Permissão específica, calculada no servidor, sem abrir a área de plataforma. */
   salesSimulator?: boolean;
+  /** Perfil financeiro habilitado na organização (`profile.finance_enabled`), calculado no servidor. Só vem para o financeiro. */
+  financeEnabled?: boolean;
 }
 
 export interface Agent {
@@ -151,6 +153,8 @@ export interface Trunk {
   callerId: string | null;
   callerDisplayName?: string | null;
   sipTls?: boolean;
+  /** A chave de acionamento: desligada, a linha não vai para a telefonia. */
+  enabled?: boolean;
   /** Endereços extras de onde as ligações chegam, além do `host` (modo por IP). */
   matchExtra: string[];
   /** Destino das ligações de saída, quando difere do `host`; `null` vale o `host`. */

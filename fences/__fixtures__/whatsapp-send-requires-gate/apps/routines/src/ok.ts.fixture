@@ -1,0 +1,9 @@
+// Fixture da cerca whatsapp-send-requires-gate: o caminho correto — o portão é conferido e o passe vai junto.
+import { checkSendAllowed } from "@ozavo/core";
+import { sendWhatsApp } from "@ozavo/tools";
+
+export async function ok(q: never, connector: never, clock: never): Promise<void> {
+  const gate = await checkSendAllowed(q, "+5531900000000", "whatsapp", clock);
+  if (!gate.allowed) return;
+  await sendWhatsApp(connector, { to: "+5531900000000", text: "Oi" }, gate.permit);
+}

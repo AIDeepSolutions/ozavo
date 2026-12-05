@@ -3,7 +3,7 @@ import { startFakeSse, textChunk, toolChunk, usageChunk } from "../testing/fake-
 import type { ToolSpec } from "../types";
 import { LLM_PROFILES } from "./llm-profile";
 import { manualClock } from "../testing/fake-pipeline";
-import { CIRCUIT_OPEN_MS, FALLBACK_PRICING, LlmHttpError, OPENROUTER_MODEL, chatBody, createProviderCircuit, streamChat, streamChatResilient, type LlmEvent } from "./openrouter-llm";
+import { ABORT_OUTPUT_MARGIN_TOKENS, CIRCUIT_OPEN_MS, FALLBACK_PRICING, estimateAbortedUsage, LlmHttpError, OPENROUTER_MODEL, chatBody, createProviderCircuit, streamChat, streamChatResilient, type LlmEvent } from "./openrouter-llm";
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -212,11 +212,51 @@ describe("OpenRouter, Chat Completions em streaming", () => {
       events.push(event);
       controller.abort();
     }
+    // Saída estimada pelo que chegou até o corte ("Começando " = 11 bytes → 4 tokens; o pedaço da chamada de função veio depois dele)
+    // mais a margem, e não o teto de saída inteiro; entrada pelos bytes de mensagens e ferramentas divididos por três.
+    const sentBytes = Buffer.byteLength("[]") + Buffer.byteLength(JSON.stringify(tools));
+    const promptTokens = Math.ceil(sentBytes / 3);
+    const completionTokens = 4 + ABORT_OUTPUT_MARGIN_TOKENS;
     expect(events).toEqual([
       { type: "text", delta: "Começando " },
-      { type: "usage", usage: expect.objectContaining({ completionTokens: LLM_PROFILES.a.maxTokens, costCents: expect.any(Number) }) },
+      { type: "usage", usage: { promptTokens, completionTokens, cachedTokens: 0, model: OPENROUTER_MODEL, costCents: expect.closeTo((promptTokens * FALLBACK_PRICING.inputCentsPerMillion + completionTokens * FALLBACK_PRICING.outputCentsPerMillion) / 1e6, 9) } },
     ]);
+    expect(completionTokens).toBeLessThan(LLM_PROFILES.a.maxTokens);
     expect(events.some((event) => event.type === "tool_call")).toBe(false);
+  });
+
+  it("t776: pedido abortado é estimado por tokens do texto e pela saída gerada, não por bytes e pelo teto de saída inteiro", () => {
+    // O tamanho medido no t773: ~19 mil bytes de mensagens e ferramentas num pedido que o provedor contava como ~6 mil tokens.
+    const messages = [{ role: "system" as const, content: "a".repeat(18_900) }, { role: "user" as const, content: "Oi, bom dia." }];
+    const sentBytes = Buffer.byteLength(JSON.stringify(messages)) + Buffer.byteLength("[]");
+    // Cortado antes de qualquer conteúdo: só a margem de saída.
+    expect(estimateAbortedUsage({ messages, tools: [], profile: LLM_PROFILES.e }, 0)).toEqual({ prompt_tokens: Math.ceil(sentBytes / 3), completion_tokens: ABORT_OUTPUT_MARGIN_TOKENS });
+    // Cortado depois de 300 bytes de resposta: 100 tokens mais a margem.
+    expect(estimateAbortedUsage({ messages, tools: [], profile: LLM_PROFILES.e }, 300).completion_tokens).toBe(100 + ABORT_OUTPUT_MARGIN_TOKENS);
+    // A saída estimada nunca passa do teto de saída do pedido (o do perfil ou o da chamada).
+    expect(estimateAbortedUsage({ messages, tools: [], profile: LLM_PROFILES.e }, 90_000).completion_tokens).toBe(LLM_PROFILES.e.maxTokens);
+    expect(estimateAbortedUsage({ messages, tools: [], profile: LLM_PROFILES.e, maxTokens: 16 }, 90_000).completion_tokens).toBe(16);
+    // Conservadora: acima dos ~6 mil tokens que o provedor declara para esse tamanho, e um terço do que a conta por bytes dava.
+    const estimate = estimateAbortedUsage({ messages, tools: [], profile: LLM_PROFILES.e }, 0);
+    expect(estimate.prompt_tokens).toBeGreaterThan(6_000);
+    expect(estimate.prompt_tokens).toBeLessThan(sentBytes / 2.9);
+  });
+
+  it("t776: quando o extrato do provedor chega antes do corte, vale o uso real, sem estimativa por cima", async () => {
+    const controller = new AbortController();
+    const server = await startFakeSse((_request, reply) => {
+      reply.write(textChunk("Claro."));
+      reply.write(usageChunk(6000, 12, 0.0021, 5600));
+      // Não fecha: o corte chega depois do extrato.
+    });
+    stops.push(() => server.stop());
+    const events: LlmEvent[] = [];
+    for await (const event of streamChat({ apiKey: "k", baseUrl: server.url, messages: [{ role: "system", content: "a".repeat(18_900) }], tools: [], profile: LLM_PROFILES.e, signal: controller.signal })) {
+      events.push(event);
+      if (event.type === "usage") controller.abort();
+    }
+    const usages = events.filter((event) => event.type === "usage");
+    expect(usages).toEqual([{ type: "usage", usage: expect.objectContaining({ promptTokens: 6000, completionTokens: 12, cachedTokens: 5600, costCents: expect.closeTo(0.21, 9) }) }]);
   });
 
   it("erro no meio do stream vira exceção", async () => {
@@ -441,8 +481,14 @@ describe("corrida entre provedores e disjuntor (ligação de 25/11: o Together e
     const server = await startFakeSse((_request, reply) => reply.write({ provider: "Together", choices: [{ delta: { content: "Oi" }, finish_reason: null }] }));
     stops.push(() => server.stop());
     const abort = new AbortController();
-    setTimeout(() => abort.abort(), 80);
-    const events = await collect(streamChatResilient({ apiKey: "k", baseUrl: server.url, messages, tools: [], profile, signal: abort.signal }));
+    // O corte vem depois do primeiro pedaço ouvido, e não de um relógio: sob carga o relógio chegava antes.
+    const events: LlmEvent[] = [];
+    // Prazo do primeiro pedaço folgado pelo mesmo motivo: o que se prova aqui é o corte, não a troca de provedor.
+    for await (const event of streamChatResilient({ apiKey: "k", baseUrl: server.url, messages, tools: [], profile: { ...profile, firstTokenTimeoutMs: 5000 }, signal: abort.signal })) {
+      events.push(event);
+      if (event.type === "text") abort.abort();
+    }
+    expect(events[0]).toMatchObject({ type: "text" });
     expect(events.filter((event) => event.type === "usage")).toHaveLength(1);
     expect(events.some((event) => event.type === "retry")).toBe(false);
   });

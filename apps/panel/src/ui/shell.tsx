@@ -1,7 +1,7 @@
 "use client";
 
 import { isStaffRole, roleAllows } from "@ozavo/core/profiles";
-import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { Bell, Books, Buildings, Calculator, CalendarCheck, Smiley, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Megaphone, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, Signpost, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -16,8 +16,13 @@ import { useDict, useLocale } from "../i18n/provider";
 import { api, useApi } from "./api";
 import { APPROVALS_CHANGED, ApprovalCard, isWaiting } from "./approval";
 import { BrandLogo, BrandSignature } from "./brand";
-import { canUseCollection } from "./collection-access";
+import { seesCollection } from "./collection-access";
+import { canSeeCampaigns } from "./campaign-access";
+import { canSeeLeads } from "./lead-access";
+import { canSeeSurveys } from "./survey-access";
+import { canUseVisits } from "./visits-access";
 import { formatDateTime } from "./format";
+import { Notice } from "./kit";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
 import { profileSeesItem } from "./profile-nav";
@@ -36,6 +41,10 @@ const NAV = [
   { href: "/approvals", key: "approvals", icon: SealQuestion },
   { href: "/funnel", key: "funnel", icon: ChartLineUp },
   { href: "/collection", key: "collection", icon: Receipt },
+  { href: "/leads", key: "leads", icon: Signpost },
+  { href: "/campaigns", key: "campaigns", icon: Megaphone },
+  { href: "/visits", key: "visits", icon: CalendarCheck },
+  { href: "/surveys", key: "surveys", icon: Smiley },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },
@@ -216,12 +225,14 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   const staff = isStaffRole(me.role);
   const items = NAV.filter((item) =>
     staff
-      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || canUseCollection(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
+      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || seesCollection(me)) && (item.key !== "visits" || canUseVisits(me.role)) && (item.key !== "surveys" || canSeeSurveys(me.role)) && (item.key !== "leads" || canSeeLeads(me.role)) && (item.key !== "campaigns" || canSeeCampaigns(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
       : profileSeesItem(me, item.key),
   );
   // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.
   const outside = !staff && !items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   const home = items[0]?.href;
+  // Perfil sem nenhuma tela liberada (o financeiro antes de a organização habilitar): um aviso, e não a página em branco.
+  const noScreens = !staff && items.length === 0;
   const router = useRouter();
   useEffect(() => {
     if (outside && home) router.replace(home);
@@ -328,7 +339,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
             </div>
           </div>
         ) : null}
-        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{outside ? null : children}</main>
+        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{noScreens ? <Notice>{t.shell.noScreens}</Notice> : outside ? null : children}</main>
         <footer className="grid gap-3 border-t border-line px-4 py-3 lg:hidden">
           {account}
           <BrandSignature />

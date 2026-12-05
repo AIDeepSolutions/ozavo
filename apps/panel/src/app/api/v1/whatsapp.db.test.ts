@@ -223,6 +223,15 @@ describe("test message", () => {
     expect(waha.sent).toEqual([{ session, chatId: "553199998888@c.us", text: expect.stringContaining("Mensagem de teste do Ozavo") as string }]);
   });
 
+  it("refuses with 409 whatsapp_send_blocked when the number is on the do-not-contact list, and sends nothing (t876 B3)", async () => {
+    const { org, owner } = await connectedOrg("wa test dnc");
+    await setWhatsapp(org, owner.id, "+5531999998888");
+    waha.contacts.set("5531999998888", "553199998888@c.us");
+    await withSystem(panel.app, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'pediu')", [org, "+5531999998888"]));
+    expect(refusal(await call(sendTest, { method: "POST", cookie: owner.cookie, body: {} }))).toEqual([409, "whatsapp_send_blocked"]);
+    expect(waha.sent).toEqual([]);
+  });
+
   it("is written in the language of the screen of whoever clicked, and only in one of the three fixed texts", async () => {
     const { org, owner } = await connectedOrg("wa test locale");
     await setWhatsapp(org, owner.id, "+5531999998888");

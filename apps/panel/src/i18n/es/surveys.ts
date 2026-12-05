@@ -1,0 +1,36 @@
+import type ptBR from "../pt-BR/surveys";
+
+const surveys: typeof ptBR = {
+  title: "Encuesta de satisfacción",
+  lead: "Una encuesta simple con los responsables de las familias matriculadas, lo que dijeron y las tareas para que la escuela actúe.",
+  disclaimer: "Modo de prueba con datos ficticios: no se envía ni se llama ninguna invitación. La cola muestra a quién se invitaría, y la respuesta la anota a mano quien atendió al responsable.",
+  noAccess: "Solo el dueño, un administrador o un gestor ve la encuesta de satisfacción.",
+  offTitle: "Módulo apagado en esta empresa", offHint: "Enciéndalo para crear encuestas y ver las tareas de retención. Solo el dueño o un administrador lo enciende.",
+  enable: "Encender la encuesta de satisfacción (modo de prueba)", disable: "Apagar la encuesta",
+  settingsTitle: "Configuración", dissatisfactionMax: "Nota de 1 a 5 hasta la cual la respuesta cuenta como insatisfacción", save: "Guardar",
+  newTitle: "Nueva encuesta", newHint: "Tres preguntas simples. Nada sobre el alumno ni sobre la situación financiera de la familia: esas preguntas se rechazan.",
+  name: "Nombre de la encuesta", create: "Crear encuesta (borrador)",
+  qSatisfaction: "Pregunta de satisfacción (nota de 1 a 5)", qLeaving: "Pregunta de intención de salida (sí o no)", qFree: "Pregunta abierta (opcional)",
+  defaults: { satisfaction: "¿Cómo evalúa la escuela, de 1 a 5?", leaving: "¿Piensa continuar en la escuela el próximo año?", free: "¿Quiere dejar un comentario?" },
+  listTitle: "Encuestas", empty: "Ninguna encuesta todavía.",
+  statuses: { draft: "Borrador", active: "Activa", closed: "Cerrada" },
+  counts: "En cola: {queued} · Respondidos: {answered} · Fuera: {skipped} · Cancelados: {cancelled}",
+  launch: "Invitar (cola simulada)", close: "Cerrar", invites: "Ver invitaciones", hideInvites: "Ocultar invitaciones",
+  launched: "{invited} responsables en la cola simulada.", truncated: "Había más responsables elegibles que el límite de un lanzamiento: invite de nuevo para incluir al resto.",
+  invitesTitle: "Invitaciones", noInvites: "Ninguna invitación.",
+  inviteStates: { queued: "En cola", answered: "Respondido", skipped: "Fuera", cancelled: "Cancelado" },
+  skipReasons: { opt_out: "Pidió salir", do_not_call: "Lista de no llamar", paused: "Pausa general", frequency_limit: "Límite de contactos", other_campaign: "En otra campaña", open_invite: "Otra invitación en cola" },
+  answerTitle: "Anotar la respuesta", rating: "Nota", yes: "Sí", no: "No", choose: "Elija", send: "Registrar respuesta",
+  answered: "Respuesta registrada.", answeredTask: "Respuesta registrada y tarea abierta para la escuela.",
+  blocked: { opt_out: "Este responsable pidió salir: no se guardó nada y la invitación salió de la cola.", do_not_call: "Este número está en la lista de no llamar: no se guardó nada y la invitación salió de la cola." },
+  tasksTitle: "Tareas de retención", tasksHint: "Cuando el responsable dice que piensa salir o da una nota baja, la escuela actúa. No se envía nada.", tasksEmpty: "Ninguna tarea abierta.",
+  taskKinds: { leaving_intent: "Dijo que piensa salir", dissatisfaction: "Insatisfecho" },
+  taskReasons: { stated_leaving: "Lo dijo en la respuesta", low_rating: "Nota baja", manual: "Registrado por la escuela" },
+  taskRating: "nota {rating}", taskComment: "Comentario: {text}", done: "Concluir",
+  errors: {
+    module_disabled: "La encuesta está apagada en esta empresa.", paused: "Las campañas están en pausa general: la encuesta tampoco avanza.",
+    invalid_state: "Esta acción no vale para el estado actual de la encuesta o la invitación.", invalid_answer: "La respuesta no coincide con las preguntas de la encuesta.",
+    not_found: "No encontrado.", forbidden_topic: "No se aceptan preguntas sobre el alumno, ingresos o finanzas.", forbidden: "Su perfil no puede hacer esto. Pida a un dueño o administrador.",
+  },
+};
+export default surveys;

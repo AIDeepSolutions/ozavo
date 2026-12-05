@@ -2,7 +2,7 @@
 // `autoCommitOrgQuery`, o mesmo `ctx.q` que `startCallSession` entrega às ferramentas (t766 R1/R4).
 // A latência simulada do Google é o que expõe a corrida: sem ela as duas reservas quase nunca se cruzam.
 import { withOrg, type OrgQuery } from "@ozavo/core";
-import { autoCommitOrgQuery } from "@ozavo/tools";
+import { autoCommitOrgQuery, runTool } from "@ozavo/tools";
 import { afterAll, describe, expect, it } from "vitest";
 import { createCall, createOrganization, openTestDbs } from "../../../packages/core/test/helpers";
 import { contextoDaAgenda, crmSimulado } from "../../../packages/tools/test/agenda";
@@ -76,6 +76,45 @@ describe("agenda pelo adaptador de banco da voz", () => {
     await withOrg(app, org, async q => {
       expect(await q.one("select count(*)::int as n from follow_ups where call_id = $1", [callId])).toEqual({ n: 0 });
       expect(await q.one("select count(*)::int as n from call_events where call_id = $1 and kind = 'follow_up_created'", [callId])).toEqual({ n: 0 });
+    });
+  });
+
+  it("t772: trava ocupada além do prazo vira fala para quem ligou e evento na linha do tempo, sem pendência", async () => {
+    const org = await createOrganization(app, "t772 trava ocupada");
+    const ctx = contextoDaAgenda();
+    const callId = await createCall(app, org, ctx.clock.now());
+    ctx.organizationId = org;
+    ctx.callId = callId;
+    ctx.q = serialQuery(autoCommitOrgQuery(app, org));
+    // Outra ligação da mesma empresa segura a trava da agenda, parada no "Google" até o portão abrir.
+    let soltar = (): void => undefined;
+    const portao = new Promise<void>(resolve => { soltar = resolve; });
+    let chegou = (): void => undefined;
+    const segurando = new Promise<void>(resolve => { chegou = resolve; });
+    const lenta = crmSimulado();
+    const marcarLento = lenta.book;
+    lenta.book = async pedido => { chegou(); await portao; return marcarLento(pedido); };
+    const outraLigacao = serializeAgendaWrites(lenta, "primary", serialQuery(autoCommitOrgQuery(app, org))).book({ serviceType: "Visita escolar", startsAt: "2026-11-18T09:00:00-03:00", callId: "outra" });
+    await segurando;
+
+    const agenda = crmSimulado();
+    const result = await runTool(createAgendaMarcar({ agenda: serializeAgendaWrites(agenda, "primary", ctx.q, { lockTimeoutMs: 150 }) }), { service_type: "Visita escolar", starts_at: "2026-11-18T14:00:00-03:00", confirmed: true }, ctx);
+    soltar();
+    await outraLigacao;
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("a agenda estava ocupada");
+    expect(result.message).toContain("NÃO diga que foi marcado");
+    expect(result.message).not.toContain("não respondeu");
+    // Quem ligou ouviu algo antes da espera, e nada chegou à agenda.
+    expect(ctx.said).toEqual(["Um instante, estou marcando."]);
+    expect(agenda.pedidos.marcacoes).toEqual([]);
+    await withOrg(app, org, async q => {
+      const evento = await q.one<{ payload: { ok: boolean; message: string; error?: string } }>("select payload from call_events where call_id = $1 and kind = 'tool_result'", [callId]);
+      expect(evento?.payload).toMatchObject({ name: "agenda_marcar", ok: false });
+      expect(evento?.payload.message).toContain("a agenda estava ocupada");
+      expect(evento?.payload.error).toContain("AgendaLockBusy");
+      expect(await q.one("select count(*)::int as n from follow_ups where call_id = $1", [callId])).toEqual({ n: 0 });
     });
   });
 });

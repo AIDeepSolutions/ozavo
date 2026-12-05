@@ -132,6 +132,7 @@ const platformTenants: typeof ptBR = {
     webhook_delivered: "Webhook delivered",
     webhook_failed: "Webhook delivery failed",
     webhook_queue_failed: "Webhook notice not queued",
+    trunk_activation_changed: "Phone line turned on or off",
     inbound_hook_received: "Request received by inbound webhook",
     other: "Record {kind}",
   },

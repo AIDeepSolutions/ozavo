@@ -14,8 +14,10 @@ import { withSystem } from "./with-org";
  *   que administra a instalação (`organizations.platform`) emite chave com este escopo.
  * - `hooks:inbound`: entrada de webhook (`POST /api/v1/hooks/[slug]`): um pedido de ligação por
  *   requisição, pela mesma política de saída.
+ * - `visits:report`: a escola informa visita marcada, presença e matrícula (`POST /api/v1/visits` e
+ *   `POST /api/v1/visits/[id]`), com `Idempotency-Key`. Não envia nada: alimenta a fila simulada.
  */
-export const API_KEY_SCOPES = ["calls:outbound", "tenants:provision", "hooks:inbound"] as const;
+export const API_KEY_SCOPES = ["calls:outbound", "tenants:provision", "hooks:inbound", "visits:report"] as const;
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
 /** Os escopos que só a organização da plataforma pode ter. */

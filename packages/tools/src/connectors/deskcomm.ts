@@ -1,3 +1,4 @@
+import { consumeSendPermit, type SendPermit } from "@ozavo/core";
 import { safeFetch, type SafeFetchOptions, type SafeResponse } from "../net/safe-fetch";
 import { connectorBody, connectorHeaders } from "./http-request";
 import type { HttpConnector, WhatsAppMessage } from "./whatsapp";
@@ -10,7 +11,8 @@ import type { HttpConnector, WhatsAppMessage } from "./whatsapp";
  * que o operador cadastrou, e nenhum endpoint do Deskcomm é presumido aqui. Confirmado o
  * contrato, só este arquivo muda.
  */
-export function sendViaDeskcomm(connector: HttpConnector, message: WhatsAppMessage, net: SafeFetchOptions): Promise<SafeResponse> {
+export async function sendViaDeskcomm(connector: HttpConnector, message: WhatsAppMessage, permit: SendPermit, net: SafeFetchOptions): Promise<SafeResponse> {
+  consumeSendPermit(permit, "whatsapp", connector.organizationId, message.to);
   const body = connectorBody(message);
   return safeFetch(connector.url, { method: "POST", headers: connectorHeaders(connector.token, message), body }, net);
 }

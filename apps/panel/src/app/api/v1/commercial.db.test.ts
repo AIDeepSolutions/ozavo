@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { roleAllows, withSystem } from "@ozavo/core";
 import * as core from "@ozavo/core";
 import { readFileSync } from "node:fs";
@@ -62,7 +63,7 @@ const useDemo = (): void => {
 
 describe("C1: perfil comercial convidável", () => {
   it("o dono convida um comercial, que aceita e entra com esse papel", async () => {
-    const created = await call(createInvite, { cookie: demoOwner.cookie, method: "POST", body: { email: "vendas-aceite@example.test", name: "Pessoa Vendas", role: "commercial" } });
+    const created = await call(createInvite, { cookie: demoOwner.cookie, method: "POST", body: { email: `vendas-aceite-${randomUUID()}@example.test`, name: "Pessoa Vendas", role: "commercial" } });
     expect(created.status).toBe(200);
     const token = (created.data as { link: string }).link.split("/invite/")[1] ?? "";
     const accepted = await call(acceptInvite, { method: "POST", params: { token }, body: { name: "Pessoa Vendas", password: "correct horse battery" } });

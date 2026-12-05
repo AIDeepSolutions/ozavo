@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { agendaFailureDiagnostic, agendaNotWired, agendaQueryError, groupSlotsByDay, speakSlot } from "../agenda-speech";
+import { agendaFailureDiagnostic, agendaNotWired, agendaQueryError, agendaServiceUnknown, groupSlotsByDay, speakSlot } from "../agenda-speech";
+import { AgendaServiceUnknown } from "../connectors/agenda";
 import { defineTool } from "../define-tool";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
@@ -27,7 +28,7 @@ export function createAgendaHorariosLivres(deps: ToolDeps = {}, options: Horario
         .string()
         .min(1)
         .max(200)
-        .describe("O tipo de atendimento, exatamente como o operador cadastrou na agenda. Ex.: 'Consulta' ou 'Visita de orçamento'."),
+        .describe("O tipo de atendimento, exatamente como o operador cadastrou na agenda. Ex.: 'Consulta' ou 'Visita de orçamento'. Se o nome não existir, a resposta traz os nomes cadastrados: chame de novo com um deles."),
       from: z.iso
         .datetime({ offset: true })
         .optional()
@@ -116,6 +117,10 @@ export function createAgendaHorariosLivres(deps: ToolDeps = {}, options: Horario
           data: { slots: agenda.slots, timezone: agenda.timezone, window },
         };
       } catch (error) {
+        // Nome de tipo que a agenda não tem: nada foi consultado, e o modelo recebe os nomes cadastrados em vez de "a agenda não respondeu".
+        if (error instanceof AgendaServiceUnknown) {
+          return { ok: false, noEffect: true, message: agendaServiceUnknown("os horários não foram consultados", input.service_type, client.services?.() ?? []), data: { error: "unknown_service_type" }, diagnostic: agendaFailureDiagnostic(error) };
+        }
         return { ok: false, message: agendaQueryError(), data: { error: "query_failed" }, diagnostic: agendaFailureDiagnostic(error) };
       }
     },

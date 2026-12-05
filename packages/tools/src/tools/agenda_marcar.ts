@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { createFollowUp } from "@ozavo/core";
-import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
+import { agendaBusy, agendaFailureDiagnostic, agendaNotWired, agendaServiceUnknown, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
 import { defineTool } from "../define-tool";
-import { AgendaBookingFieldProblem, AgendaSlotTaken, type AgendaBookingField } from "../connectors/agenda";
+import { AgendaBookingFieldProblem, AgendaLockBusy, AgendaServiceUnknown, AgendaSlotTaken, type AgendaBookingField } from "../connectors/agenda";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
 const FIELD_QUESTION: Record<Exclude<AgendaBookingField, "email">, string> = {
@@ -109,7 +109,7 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
           ok: true,
           message:
             "Horário marcado. Confirme com a pessoa o dia e a hora que ela confirmou e diga que o horário está reservado. " +
-            "Guarde o identificador do agendamento para uma remarcação.",
+            "Guarde o identificador do agendamento para remarcar ou cancelar; se remarcar, passe a usar o identificador que agenda_remarcar devolver.",
           data: { appointmentId: validated.id, startsAt: validated.startsAt },
         };
       } catch (error) {
@@ -124,6 +124,12 @@ export function createAgendaMarcar(deps: ToolDeps = {}) {
               "Nada foi marcado: o horário acabou de ser ocupado. Diga isso à pessoa, consulte agenda_horarios_livres e ofereça outro horário. NÃO diga que está marcado nem que ficou pendente.",
           };
         }
+        // Nome de tipo que a agenda não tem: nada foi enviado, e o modelo recebe os nomes cadastrados para chamar de novo.
+        if (error instanceof AgendaServiceUnknown) {
+          return { ok: false, noEffect: true, message: agendaServiceUnknown("nada foi marcado", input.service_type, client.services?.() ?? []), diagnostic: agendaFailureDiagnostic(error) };
+        }
+        // A trava não saiu no prazo: nada foi enviado à agenda, então também não há o que conferir.
+        if (error instanceof AgendaLockBusy) return { ok: false, message: agendaBusy("marcado"), diagnostic: agendaFailureDiagnostic(error) };
         const diagnostic = agendaFailureDiagnostic(error);
         try {
           const now = ctx.clock.now();

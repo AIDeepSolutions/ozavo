@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { PLAN_CATALOG, PROFILE_ROLES, RECOVERY_ADDON, SCHOOL_PLAN_CATALOG, getPlanSubscription, localDay, setPlanSubscription, withOrg, withSystem } from "@ozavo/core";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +20,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const API = import.meta.dirname;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 /** Rotas sem sessão de pessoa: login, convite, saúde, agente de atualização, chave de API e webhook. */
-const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "hooks/[slug]", "connectors/google/callback"];
+const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "hooks/[slug]", "connectors/google/callback", "forms/[slug]"];
 
 /** A matriz (perfil × rota). O que não está aqui é recusado a todos os perfis, inclusive rota nova. */
 const MANAGER_AND_ATTENDANT = ["manager", "attendant"] as const;
@@ -29,13 +30,19 @@ const GRANTS: Record<string, readonly string[]> = {
   "GET notifications": MANAGER_AND_ATTENDANT, "POST notifications/[id]/read": MANAGER_AND_ATTENDANT,
   "GET funnel": MANAGER_AND_ATTENDANT, "GET funnel/[id]/events": MANAGER_AND_ATTENDANT, "POST funnel/[id]/stage": MANAGER_AND_ATTENDANT,
   "POST funnel/import": ["manager"],
+  // Visitas (t828): gestor e atendimento operam; ligar e configurar (PUT) é só da equipe dona/admin.
+  "GET visits": MANAGER_AND_ATTENDANT, "POST visits": MANAGER_AND_ATTENDANT, "POST visits/[id]": MANAGER_AND_ATTENDANT,
   "GET follow-ups": MANAGER_AND_ATTENDANT, "GET follow-ups/owners": MANAGER_AND_ATTENDANT, "PATCH follow-ups/[id]": MANAGER_AND_ATTENDANT, "POST follow-ups/[id]/close": MANAGER_AND_ATTENDANT,
   "GET approvals": ["manager"], "POST approvals/[id]/decide": ["manager"],
   "GET knowledge": ["manager"], "POST knowledge": ["manager"], "GET knowledge/usage": ["manager"], "POST knowledge/search": ["manager"],
   "GET knowledge/[id]": ["manager"], "PATCH knowledge/[id]": ["manager"], "DELETE knowledge/[id]": ["manager"],
   "POST knowledge/[id]/reindex": ["manager"], "POST knowledge/[id]/replace": ["manager"],
   "GET agents": ["manager"], "GET agents/[id]": ["manager"], "GET agents/[id]/knowledge": ["manager"], "PUT agents/[id]/knowledge": ["manager"],
+  "GET leads": ["manager"],
+  "GET campaigns": ["manager"], "GET campaigns/[id]": ["manager"], "POST campaigns/[id]/approve": ["manager"],
+  "GET surveys": ["manager"], "GET surveys/[id]": ["manager"], "POST surveys/tasks/[id]/close": ["manager"],
   "GET finops/plan": ["finance"],
+  "GET collection": ["finance"], "GET collection/indicators": ["finance"],
   "GET audit/events": ["auditor"],
   "POST platform/simulator": ["commercial"],
 };
@@ -170,22 +177,24 @@ describe("school plans (RF-13)", () => {
   it("limits users on invite and on re-enable, only in school plans", async () => {
     const id = await createOrganization(panel.app, "school seats");
     const owner = await createUser(panel.app, id, "owner");
-    const invite = (email: string, role: Role = "attendant") => call(createInvite, { cookie: owner.cookie, method: "POST", body: { email, name: "Pessoa", role } });
+    // E-mail único por rodada: o convite fixo colidia num banco já usado por outra rodada (t825, t837).
+    const run = randomUUID();
+    const invite = (name: string, role: Role = "attendant") => call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: `${name}-${run}@example.test`, name: "Pessoa", role } });
     // Plano anterior (sem limite de usuários) não trava.
     await contract(id, "starter");
     const old = await createOrganization(panel.app, "no limit");
     const oldOwner = await createUser(panel.app, old, "owner");
     for (let i = 0; i < 4; i++) {
-      expect((await call(createInvite, { cookie: oldOwner.cookie, method: "POST", body: { email: `free-${i}@example.test`, name: "Pessoa", role: "operator" } })).status).toBe(200);
+      expect((await call(createInvite, { cookie: oldOwner.cookie, method: "POST", body: { email: `free-${i}-${run}@example.test`, name: "Pessoa", role: "operator" } })).status).toBe(200);
     }
 
     await contract(id, "essencial");
     // Os perfis podem ser convidados (dono + 4 enchem os 5 lugares do Performance).
     await contract(id, "performance");
-    for (const role of PROFILE_ROLES.slice(0, 4)) expect((await invite(`${role}-seat@example.test`, role)).status).toBe(200);
-    expect((await invite("sixth@example.test")).code).toBe("user_limit");
+    for (const role of PROFILE_ROLES.slice(0, 4)) expect((await invite(`${role}-seat`, role)).status).toBe(200);
+    expect((await invite("sixth")).code).toBe("user_limit");
     // Reconvidar o mesmo e-mail não ocupa outro lugar.
-    expect((await invite("manager-seat@example.test", "manager")).status).toBe(200);
+    expect((await invite("manager-seat", "manager")).status).toBe(200);
 
     const disabled = await createUser(panel.app, id, "attendant");
     await withOrg(panel.app, id, (q) => q.exec("update users set disabled_at = $2 where id = $1", [disabled.id, NOW]));
@@ -196,7 +205,7 @@ describe("school plans (RF-13)", () => {
   it("an invited profile can accept and gets that role", async () => {
     const id = await createOrganization(panel.app, "school accept");
     const owner = await createUser(panel.app, id, "owner");
-    const created = await call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: "auditor-accept@example.test", name: "Pessoa", role: "auditor" } });
+    const created = await call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: `auditor-accept-${randomUUID()}@example.test`, name: "Pessoa", role: "auditor" } });
     const token = (created.data as { link: string }).link.split("/invite/")[1] ?? "";
     const accepted = await call(acceptInvite, { method: "POST", params: { token }, body: { name: "Pessoa", password: "correct horse battery" } });
     expect(accepted.data).toMatchObject({ role: "auditor" });

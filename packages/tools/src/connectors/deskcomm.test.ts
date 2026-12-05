@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { fakeFetch, fakeLookup } from "../../test/helpers";
+import { fakeFetch, fakeLookup, permitFor } from "../../test/helpers";
+import { sendViaDeskcomm } from "./deskcomm";
 import { sendWhatsApp, type WhatsAppConnector, type WhatsAppMessage } from "./whatsapp";
 
 const TOKEN = "token-do-conector";
-const DESKCOMM: WhatsAppConnector = { type: "deskcomm", url: "https://crm.example.test/api/v1/messages", token: TOKEN };
-const WEBHOOK: WhatsAppConnector = { type: "webhook", url: "https://hooks.example.test/aviso", token: TOKEN };
+const ORG = "0b9f4f0e-3a51-4c0f-9d53-6f1f8a1c2d3e";
+const DESKCOMM: WhatsAppConnector = { type: "deskcomm", url: "https://crm.example.test/api/v1/messages", token: TOKEN, organizationId: ORG };
+const WEBHOOK: WhatsAppConnector = { type: "webhook", url: "https://hooks.example.test/aviso", token: TOKEN, organizationId: ORG };
 
 function enviar(connector: WhatsAppConnector, message: WhatsAppMessage, status = 200) {
   const net = fakeFetch(() => new Response("{}", { status }));
-  const run = sendWhatsApp(connector, message, { fetch: net.fetch, lookup: fakeLookup() });
+  const run = permitFor(message.to, ORG).then((permit) => sendWhatsApp(connector, message, permit, { fetch: net.fetch, lookup: fakeLookup() }));
   return { net, run };
 }
 
@@ -50,4 +52,21 @@ describe("conector HTTP", () => {
     const { run } = enviar(DESKCOMM, { to: "+5511900000000", text: "Oi" }, 502);
     await expect(run).rejects.toThrow("answered HTTP 502");
   });
+
+  it("o envio cru recusa passe forjado, de outra organização ou já usado (t876 M1/M2)", async () => {
+    const message = { to: "+5511900000000", text: "Oi" };
+    const net = fakeFetch();
+    const raw = (permit: Parameters<typeof sendViaDeskcomm>[2]) => sendViaDeskcomm(DESKCOMM as Parameters<typeof sendViaDeskcomm>[0], message, permit, { fetch: net.fetch, lookup: fakeLookup() });
+    await expect(raw({ organizationId: ORG, to: message.to, channel: "whatsapp", audience: "contact" })).rejects.toThrow(/not issued/);
+    await expect(raw(await permitFor(message.to, "11111111-2222-4333-8444-555555555555"))).rejects.toThrow(/another organization/);
+    expect(net.requests).toEqual([]);
+    const once = await permitFor(message.to, ORG);
+    await raw(once);
+    await expect(raw(once)).rejects.toThrow(/already used/);
+    expect(net.requests).toHaveLength(1);
+    // pelo sendWhatsApp, o mesmo passe gasto também não envia
+    await expect(sendWhatsApp(WEBHOOK, message, once, { fetch: net.fetch, lookup: fakeLookup() })).rejects.toThrow(/already used/);
+    expect(net.requests).toHaveLength(1);
+  });
 });
+

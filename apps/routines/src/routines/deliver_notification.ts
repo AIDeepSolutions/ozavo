@@ -1,4 +1,4 @@
-import { withOrg, type OrgQuery } from "@ozavo/core";
+import { checkSendAllowed, withOrg, type OrgQuery } from "@ozavo/core";
 import { loadAllowedWebhooks, loadWhatsAppConnector, postToWebhook, sendWhatsApp } from "@ozavo/tools";
 import { z } from "zod";
 import type { Routine, RoutineDeps } from "../types";
@@ -21,6 +21,9 @@ const UNVERIFIED_ADDRESS = "sent without the WhatsApp service confirming the add
  * Lê do banco o que a entrega precisa e devolve o envio pronto, que responde uma ressalva ou
  * `null`. A chamada de rede fica fora da transação: destino lento não segura conexão do banco.
  */
+/** Recusa do portão de envio: definitiva, não volta à fila. `message` já vem sem telefone inteiro. */
+class SendRefused extends Error {}
+
 async function prepare(q: OrgQuery, notification: NotificationRow, deps: RoutineDeps): Promise<() => Promise<string | null>> {
   const { channel, target } = notification;
   // O aviso de painel já está onde a tela lê; entregar é só marcar.
@@ -30,10 +33,16 @@ async function prepare(q: OrgQuery, notification: NotificationRow, deps: Routine
   if (channel === "whatsapp") {
     const connector = await loadWhatsAppConnector(q, deps.secretKey);
     if (!connector) throw new Error("WhatsApp connector is not configured (setting whatsapp.connector)");
+    // Portão único de envio. Aviso para a equipe passa por ele também: opt-out e lista de não
+    // contatar valem para todo número; só a janela de horário é dispensada para a equipe.
+    const gate = await checkSendAllowed(q, target, "whatsapp", deps.clock);
+    if (!gate.allowed) throw new SendRefused(`refused by send gate (${gate.code}): ${gate.message}`);
+    const { permit } = gate;
     return async () => {
       const { addressVerified } = await sendWhatsApp(
         connector,
         { to: target, text: notification.body, callId: notification.call_id, idempotencyKey: notification.id },
+        permit,
         deps,
       );
       return addressVerified ? null : UNVERIFIED_ADDRESS;
@@ -70,6 +79,8 @@ const routine: Routine = {
       note = await send();
     } catch (error) {
       await mark("failed", error instanceof Error ? error.message : String(error));
+      // Recusa do portão não melhora com nova tentativa: fica registrada e a tarefa termina.
+      if (error instanceof SendRefused) return;
       throw error;
     }
     await mark("sent", note);

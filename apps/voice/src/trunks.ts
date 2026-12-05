@@ -48,6 +48,9 @@ export interface TrunkConfig {
 
 export type TrunkHealth = { id: string; status: "ok" | "warn" | "fail"; detail: string };
 
+/** Situação gravada de uma linha desligada pela chave: não é falha, e fica fora da saúde. */
+export const TRUNK_OFF = "off";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USERNAME = /^[A-Za-z0-9._+@-]{1,80}$/;
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -377,14 +380,14 @@ const LOAD_CHECK_INTERVAL_MS = 400;
 const NOT_LOADED =
   "The telephony server (Asterisk) reloaded but does not list this line. Probable cause: it cannot read the generated lines file (owner or permissions), or the file has a syntax error. Check the Asterisk log";
 
-async function setStatus(deps: TrunksDeps, updates: TrunkHealth[]): Promise<void> {
+async function setStatus(deps: TrunksDeps, updates: Array<Omit<TrunkHealth, "status"> & { status: TrunkHealth["status"] | typeof TRUNK_OFF }>): Promise<void> {
   if (updates.length === 0) return;
   await withSystem(deps.db, async (q) => {
     for (const update of updates) {
       await q.exec(
         `update trunks set status = $2, last_error = $3, last_check_at = $4
           where id = $1 and (status is distinct from $2 or last_error is distinct from $3)`,
-        [update.id, update.status, update.status === "ok" ? null : update.detail, deps.clock.now()],
+        [update.id, update.status, update.status === "ok" || update.status === TRUNK_OFF ? null : update.detail, deps.clock.now()],
       );
     }
   });
@@ -409,15 +412,19 @@ export async function applyTrunks(deps: TrunksDeps): Promise<{ applied: boolean;
       caller_id_e164: string | null;
       sip_tls: boolean;
       caller_display_name: string | null;
+      enabled: boolean;
     }>(
-      `select t.id, t.organization_id, t.host, t.username, t.secret_enc, t.auth_mode, t.match_extra, t.outbound_host, t.caller_id_e164, coalesce(t.caller_display_name, (select p.rcd_display_name from tenant_profiles p where p.organization_id = t.organization_id)) as caller_display_name, t.sip_tls,
+      `select t.id, t.organization_id, t.host, t.username, t.secret_enc, t.auth_mode, t.match_extra, t.outbound_host, t.caller_id_e164, coalesce(t.caller_display_name, (select p.rcd_display_name from tenant_profiles p where p.organization_id = t.organization_id)) as caller_display_name, t.sip_tls, t.enabled,
               (select s.value from settings s where s.organization_id = t.organization_id and s.key = 'network.public_ip') as public_ip
          from trunks t order by t.id`,
     ),
   );
   const unreadable: Array<{ id: string; reason: string }> = [];
   const trunks: TrunkConfig[] = [];
-  for (const row of rows) {
+  // Linha desligada pela chave da tela: nem entra no arquivo. Sem seção no Asterisk não há REGISTER,
+  // nem `qualify`, nem destino de saída: ela não faz nenhum pacote sair do servidor.
+  const off = rows.filter((row) => !row.enabled).map((row) => row.id);
+  for (const row of rows.filter((candidate) => candidate.enabled)) {
     try {
       trunks.push({
         sipTls: row.sip_tls,
@@ -443,6 +450,7 @@ export async function applyTrunks(deps: TrunksDeps): Promise<{ applied: boolean;
   if (written.chownError !== undefined) {
     deps.log("error", "could not hand the lines file to the Asterisk user; left it readable by everyone (0644) instead", { file: deps.file, owner: deps.owner, error: written.chownError });
   }
+  await setStatus(deps, off.map((id) => ({ id, status: TRUNK_OFF, detail: "" })));
   await setStatus(deps, skipped.map(({ id, reason }) => ({ id, status: "fail" as const, detail: `${LEFT_OUT}: ${reason}.` })));
   for (const { id, reason } of skipped) deps.log("error", "trunk left out of the generated configuration", { trunkId: id, reason });
 
@@ -480,7 +488,7 @@ export async function applyTrunks(deps: TrunksDeps): Promise<{ applied: boolean;
  * o registro aparece como `ok`. O conserto é ler o registro pela AMI, se isso enganar alguém.
  */
 export async function checkTrunks(deps: TrunksDeps): Promise<TrunkHealth[]> {
-  const rows = await withSystem(deps.db, (q) => q.many<{ id: string; last_error: string | null }>("select id, last_error from trunks order by id"));
+  const rows = await withSystem(deps.db, (q) => q.many<{ id: string; last_error: string | null }>("select id, last_error from trunks where enabled order by id"));
   const ids = rows.map((row) => row.id);
   // Linha deixada de fora do arquivo continua mostrando o motivo, e não "não carregada".
   const leftOut = new Map(rows.flatMap((row) => (row.last_error?.startsWith(LEFT_OUT) ? [[row.id, row.last_error] as const] : [])));

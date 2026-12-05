@@ -4,6 +4,10 @@ const common: CommonDictionary = {
   nav: {
     funnel: "Embudo",
     collection: "Cobranza (demo)",
+    leads: "Leads (prueba)",
+    campaigns: "Campañas (prueba)",
+    visits: "Visitas (prueba)",
+    surveys: "Satisfacción (prueba)",
     calls: "Llamadas",
     approvals: "Aprobaciones",
     followUps: "Pendientes",
@@ -34,6 +38,7 @@ const common: CommonDictionary = {
   },
   shell: {
     mainNav: "Navegación principal",
+    noScreens: "Su perfil aún no tiene pantallas habilitadas en esta organización. Pida al dueño o a un administrador.",
     language: "Idioma",
     themeSystem: "Tema: igual al del sistema",
     themeLight: "Tema: claro",
@@ -135,6 +140,7 @@ const common: CommonDictionary = {
     whatsapp_not_connected: "WhatsApp no está conectado. Conecta el número en Configuración → WhatsApp antes de enviar.",
     whatsapp_number_not_found: "Tu número guardado no tiene WhatsApp. Revisa el número en Mi contacto, en Configuración → Tu cuenta.",
     whatsapp_contact_required: "Guarda tu WhatsApp en Mi contacto, en Configuración → Tu cuenta, para recibir el mensaje de prueba.",
+    whatsapp_send_blocked: "El mensaje de prueba no se envió: tu número está en la lista de no contactar o pidió no recibir mensajes. Quita el número de la lista para probar.",
     whatsapp_connector_refused: "El conector de WhatsApp configurado rechazó el mensaje de prueba. Revisa la dirección y el token del conector; el detalle técnico está en el registro del panel.",
     whatsapp_connected: "Hay un número de WhatsApp conectado por código QR. Desconecta el número antes de guardar otro conector o de quitar el servicio.",
     owner_unavailable: "Esa persona no está activa en el equipo. Elige a otra, o déjalo con el equipo.",

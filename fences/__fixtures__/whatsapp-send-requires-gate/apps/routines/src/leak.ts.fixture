@@ -1,0 +1,6 @@
+// Fixture: chama sendWhatsApp sem o portão (checkSendAllowed só aparece neste comentário).
+import { sendWhatsApp } from "@ozavo/tools";
+
+export async function leak(connector: never, permit: never): Promise<void> {
+  await sendWhatsApp(connector, { to: "+5531900000000", text: "Oi" }, permit);
+}

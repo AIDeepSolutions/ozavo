@@ -99,6 +99,28 @@ export class AgendaSlotTaken extends Error {
   }
 }
 
+/**
+ * A escrita esperou a vez por mais tempo que o prazo (outra reserva desta empresa e agenda segurando a trava, ou o
+ * teto de reservas simultâneas do processo cheio com as de outras empresas): nada foi enviado à agenda. A ferramenta diz isso em voz alta e não abre pendência; pendência é só para escrita que pode ter acontecido.
+ */
+export class AgendaLockBusy extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super("The agenda lock was busy for longer than the lock timeout; nothing was written", options);
+    this.name = "AgendaLockBusy";
+  }
+}
+
+/**
+ * O tipo de atendimento pedido não existe na agenda da empresa: nada foi consultado nem gravado. Não é falha da agenda;
+ * a ferramenta devolve ao modelo os nomes cadastrados (`AgendaClient.services`) para ele chamar de novo com o certo.
+ */
+export class AgendaServiceUnknown extends Error {
+  constructor(readonly serviceType: string) {
+    super(`Unknown service type ${JSON.stringify(serviceType)}`);
+    this.name = "AgendaServiceUnknown";
+  }
+}
+
 /** Um tipo de atendimento que a agenda conhece, para o agente usar o nome certo. */
 export interface AgendaService {
   name: string;
