@@ -100,8 +100,8 @@ export class AgendaSlotTaken extends Error {
 }
 
 /**
- * Outra reserva desta empresa segurou a trava da agenda por mais tempo que o prazo de espera: nada foi enviado
- * à agenda. A ferramenta diz isso em voz alta e não abre pendência; pendência é só para escrita que pode ter acontecido.
+ * A escrita esperou a vez por mais tempo que o prazo (outra reserva desta empresa e agenda segurando a trava, ou o
+ * teto de reservas simultâneas do processo cheio com as de outras empresas): nada foi enviado à agenda. A ferramenta diz isso em voz alta e não abre pendência; pendência é só para escrita que pode ter acontecido.
  */
 export class AgendaLockBusy extends Error {
   constructor(options?: { cause?: unknown }) {
