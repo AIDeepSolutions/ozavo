@@ -107,7 +107,7 @@ describe("campaigns (RF-06), test mode: the 6 playbooks of the PDF", () => {
     const c = await launch(s, { name: "Retomar interesse", playbook: "historical_lead" });
     expect(c.included).toEqual({ lead: "stage:new", qualified: "stage:qualified" });
     expect(c.excluded).toEqual({ referred: "no_voluntary_interest", optedOut: "opt_out", blocked: "do_not_call" });
-    expect(c.run).toEqual({ paused: false, sent: 2, deferred: 0, cancelled: 0, stopped: 0 });
+    expect(c.run).toEqual({ paused: false, sent: 2, textSent: 2, deferred: 0, cancelled: 0, stopped: 0 });
     await stopsWith(s, c, "lead", "replied", "reenrolled");
     await stopsWith(s, c, "qualified", "not_interested", "rescheduled");
     expect((await inOrg(s, (q) => campaignDetail(q, c.id))).campaign.status).toBe("finished");
@@ -224,7 +224,7 @@ describe("campaigns (RF-06): limits, dedupe, global pause and opt-out", () => {
     await inOrg(s, (q) => approveCampaign(q, k.id, s.user, T0));
     await inOrg(s, (q) => scheduleCampaign(q, k.id, T0));
     expect(await inOrg(s, (q) => setCampaignPause(q, true, s.user, T0))).toMatchObject({ paused: true, pausedAt: T0 });
-    expect(await inOrg(s, (q) => runCampaigns(q, T0))).toEqual({ paused: true, sent: 0, deferred: 0, cancelled: 0, stopped: 0 });
+    expect(await inOrg(s, (q) => runCampaigns(q, T0))).toEqual({ paused: true, sent: 0, textSent: 0, deferred: 0, cancelled: 0, stopped: 0 });
     expect((await inOrg(s, (q) => campaignDetail(q, k.id))).items[0]).toMatchObject({ status: "queued", attempts: 0 });
     expect(await inOrg(s, (q) => setCampaignPause(q, false, s.user, T0))).toMatchObject({ paused: false, pausedAt: null });
     // 23:00 em São Paulo: fora da janela, o item vai para as 09:00 do dia seguinte (12:00Z).
