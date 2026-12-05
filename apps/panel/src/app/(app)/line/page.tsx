@@ -133,6 +133,8 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
     callerId: formatPhone(trunk?.callerId),
     callerDisplayName: trunk?.callerDisplayName ?? "",
     sipTls: trunk?.sipTls ?? false,
+    // A chave de acionamento: a linha nova nasce desligada.
+    enabled: trunk?.enabled ?? false,
     matchExtra: (trunk?.matchExtra ?? []).join("\n"),
     outboundHost: trunk?.outboundHost ?? "",
     telephonyBrlPerMinute: String(trunk?.telephonyBrlPerMinute ?? 0),
@@ -197,6 +199,9 @@ function TrunkForm({ trunk, t, cancel, numbersCount, onSaved }: { trunk: Trunk |
               <option value="register">{t.authRegister}</option>
               <option value="ip">{t.authIp}</option>
             </Select>
+          </Field>
+          <Field label={t.enabled} hint={t.enabledHint}>
+            <input className="size-4 justify-self-start" aria-label={t.enabled} type="checkbox" checked={draft.enabled} onChange={event => setDraft(current => ({ ...current, enabled: event.target.checked }))} />
           </Field>
           <Field label={t.sipTls} hint={t.sipTlsHint}>
             <input className="size-4 justify-self-start" aria-label={t.sipTls} type="checkbox" checked={draft.sipTls} onChange={event => setDraft(current => ({ ...current, sipTls: event.target.checked }))} />

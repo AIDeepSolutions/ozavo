@@ -96,11 +96,16 @@ export function agentLine(agent: { lastSeenAt: Date | null } | null, now: Date):
   return minutes(agent.lastSeenAt, now) > AGENT_SILENT_MINUTES ? warn("agent_silent", { when }) : ok("agent_ok", { when });
 }
 
-export function trunkLine(voice: VoiceHealth | null): HealthCheck {
+/**
+ * `off`: quantas linhas estão cadastradas e desligadas pela chave. O processo de voz não as conta
+ * (linha desligada não é falha), então sem isto a empresa que só tem linha desligada leria
+ * "nenhuma linha cadastrada" e seria mandada cadastrar de novo.
+ */
+export function trunkLine(voice: VoiceHealth | null, off = 0): HealthCheck {
   if (!voice) return warn("needs_voice");
   const total = voice.trunks.length;
   const down = voice.trunks.filter((line) => line.status !== "ok").length;
-  if (total === 0) return warn("trunk_none");
+  if (total === 0) return off > 0 ? warn("trunk_off", { off }) : warn("trunk_none");
   if (down === 0) return ok("trunk_ok");
   return voice.trunks.some((line) => line.status === "fail") ? fail("trunk_down", { down, total }) : warn("trunk_down", { down, total });
 }

@@ -41,6 +41,10 @@ const report = handlePublic({}, async ({ request, deps }) => {
   let session: Session | null = null;
   let engineKeys: EngineKeys | null = null;
   let bypassesRls = false;
+  let linesOff = 0;
+  // Linhas cadastradas e desligadas pela chave, só da organização da sessão. Sem sessão a linha pública
+  // segue como era: quantas linhas uma instalação guarda desligadas não é coisa para quem não entrou.
+  const readLinesOff = async (q: OrgQuery): Promise<number> => (await q.one<{ off: number }>("select count(*)::int as off from trunks where not enabled"))?.off ?? 0;
   try {
     // O papel da conexão de aplicação, não o do sistema: é por ela que passa todo `withOrg`.
     bypassesRls = await appRoleBypassesRls(deps.db);
@@ -51,6 +55,7 @@ const report = handlePublic({}, async ({ request, deps }) => {
     session = found && isStaffRole(found.role) ? found : null;
     const organizationId = session?.organizationId;
     engineKeys = organizationId ? await withOrg(deps.db, organizationId, readEngineKeys) : await withSystem(deps.db, readEngineKeys);
+    if (organizationId) linesOff = await withOrg(deps.db, organizationId, readLinesOff);
   } catch (error) {
     // A falha do banco é a própria linha do banco: o resto da conferência segue sem ele.
     process.stderr.write(`[panel] health: the database did not answer: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -99,7 +104,7 @@ const report = handlePublic({}, async ({ request, deps }) => {
     lines.whatsapp_calls = whatsappCallsLine(null);
   }
 
-  lines.trunk = trunkLine(voice);
+  lines.trunk = trunkLine(voice, linesOff);
   const engine = engineLine(engineKeys);
   lines.engine = session ? engine : anonymousEngineLine(engine);
   const report = healthReport(lines);
