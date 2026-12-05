@@ -182,6 +182,7 @@ const common = {
     do_not_call: "Este número está na lista de não ligar.",
     caller_call_live: "Há uma chamada em andamento com este número. Nada foi apagado. Espere a chamada terminar e tente de novo.",
     daily_cap_reached: "O teto diário de ligações desta linha foi atingido.",
+    human_attending: "Este número está em atendimento humano. As ligações automáticas ficam suspensas até a conversa ser devolvida.",
     attempts_exhausted: "O limite de tentativas para esta pessoa foi atingido.",
     transcription_disabled: "A transcrição da gravação está desligada. Ligue em Configurações → Inteligência artificial.",
     transcription_call_erased: "Esta chamada foi apagada por solicitação ou política de privacidade e não recebe texto novo.",

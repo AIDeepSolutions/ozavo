@@ -184,6 +184,7 @@ const common: CommonDictionary = {
     do_not_call: "Este número está en la lista de no llamar.",
     caller_call_live: "Hay una llamada en curso con este número. No se borró nada. Espere a que la llamada termine e intente de nuevo.",
     daily_cap_reached: "Se alcanzó el tope diario de llamadas de esta línea.",
+    human_attending: "Este número está en atención humana. Las llamadas automáticas quedan suspendidas hasta que se devuelva la conversación.",
     attempts_exhausted: "Se alcanzó el límite de intentos para esta persona.",
     transcription_disabled: "La transcripción de la grabación está apagada. Enciéndala en Configuración → Inteligencia artificial.",
     transcription_call_erased: "Esta llamada fue borrada por solicitud o política de privacidad y no recibe texto nuevo.",

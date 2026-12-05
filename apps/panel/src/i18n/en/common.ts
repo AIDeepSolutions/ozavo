@@ -184,6 +184,7 @@ const common: CommonDictionary = {
     do_not_call: "This number is on the do-not-call list.",
     caller_call_live: "There is a call in progress with this number. Nothing was erased. Wait for the call to end and try again.",
     daily_cap_reached: "The daily call limit of this line was reached.",
+    human_attending: "This number is being attended by a person. Automatic calls stay suspended until the conversation is handed back.",
     attempts_exhausted: "The attempt limit for this person was reached.",
     transcription_disabled: "Recording transcription is off. Turn it on in Settings → Artificial intelligence.",
     transcription_call_erased: "This call was erased under the privacy policy or on request and gets no new text.",

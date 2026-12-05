@@ -1,6 +1,6 @@
-import { isWithinLocalWindow, readTenantProfile, realSendEnabled, toE164, type Clock, type OrgQuery } from "@ozavo/core";
+import { humanHandoffOpen, isWithinLocalWindow, readTenantProfile, realSendEnabled, toE164, type Clock, type OrgQuery } from "@ozavo/core";
 
-export type OutboundRefusalCode = "tenant_suspended" | "outbound_disabled" | "real_send_disabled" | "outside_window" | "do_not_call" | "daily_cap_reached" | "attempts_exhausted";
+export type OutboundRefusalCode = "tenant_suspended" | "outbound_disabled" | "real_send_disabled" | "outside_window" | "do_not_call" | "human_attending" | "daily_cap_reached" | "attempts_exhausted";
 export type OutboundDecision = { allowed: true } | { allowed: false; code: OutboundRefusalCode; message: string };
 
 interface PolicyRow {
@@ -41,6 +41,11 @@ export async function checkOutboundAllowed(q: OrgQuery, toE164Input: string, clo
     [q.organizationId, to],
   );
   if (blocked) return refuse("do_not_call", `${to} is on the do-not-call list.`);
+
+  // Conversa aberta na fila humana suspende toda automação para o telefone (RF-04), a voz inclusive.
+  // Só o agente origina ligação por aqui (painel, hook e API de integração); não existe caminho de
+  // ligação feita pela pessoa que atende, então não há exceção a abrir.
+  if (await humanHandoffOpen(q, to)) return refuse("human_attending", `${to} is being attended by a person; automatic calls are suspended.`);
 
   const now = clock.now();
   // Janela que atravessa a meia-noite (22:00 às 06:00) vale nas duas pontas; a conta é a do portão de mensagens.

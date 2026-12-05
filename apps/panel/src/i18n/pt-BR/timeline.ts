@@ -293,6 +293,7 @@ const timeline = {
     plan_quota_exhausted: "A franquia de minutos do plano acabou, e as ligações de saída estão pausadas até o próximo ciclo. A regra se ajusta em FinOps.",
     concurrency_limit: "O limite de chamadas ao mesmo tempo foi atingido (o do plano, ou o da conta do provedor de síntese de voz). Os limites estão em FinOps.",
     cadence_reduced: "A cadência de saída desta linha está reduzida hoje, por excesso de chamadas curtas, e o limite por hora foi atingido.",
+    human_attending: "O número está em atendimento humano, e as ligações automáticas ficam suspensas até a conversa ser devolvida.",
     attempts_exhausted: "O limite de tentativas para esta pessoa tinha sido atingido.",
   },
 };

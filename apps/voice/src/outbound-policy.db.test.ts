@@ -83,6 +83,20 @@ describe("checkOutboundAllowed", { timeout: 120_000 }, () => {
     expect(await check(org, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "do_not_call" });
   });
 
+  it("human_attending: telefone em atendimento humano não recebe ligação do agente; devolver retoma na hora (t969, A3)", async () => {
+    const org = await organization("policy-human");
+    const open = (phone: string): Promise<number> =>
+      withSystem(app, (q) => q.exec("insert into human_handoffs (organization_id, phone_e164, status, requested_by, reason, summary, created_at, updated_at) values ($1, $2, 'waiting', 'agent', 'pediu', 'resumo', $3, $3)", [org, phone, NOON_SP]));
+    await open(TO);
+    expect(await check(org, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "human_attending", message: expect.stringContaining(TO) });
+    // O número é normalizado para E.164 antes de comparar.
+    expect(await check(org, "+55 (31) 99999-8888", at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "human_attending" });
+    // Outro telefone da mesma organização nunca é afetado.
+    expect(await check(org, "+5531977770000", at(NOON_SP.toISOString()))).toEqual({ allowed: true });
+    await withSystem(app, (q) => q.exec("update human_handoffs set status = 'closed', closed_at = $2 where organization_id = $1", [org, NOON_SP]));
+    expect(await check(org, TO, at(NOON_SP.toISOString()))).toEqual({ allowed: true });
+  });
+
   it("outside_window: a janela vale no fuso da política, não em UTC nem no da máquina", async () => {
     const org = await organization("policy-window"); // 09:00 às 20:00, America/Sao_Paulo
     // 11:59 UTC é 08:59 em São Paulo: fora, embora em UTC esteja dentro.
