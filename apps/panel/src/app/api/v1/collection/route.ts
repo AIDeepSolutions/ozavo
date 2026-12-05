@@ -1,4 +1,4 @@
-import { collectionOverview, collectionRulesSchema, saveCollectionSettings } from "@ozavo/core";
+import { collectionOverview, collectionRulesSchema, recordCollectionDiscard, saveCollectionSettings } from "@ozavo/core";
 import { z } from "zod";
 import { collectionHandle } from "../../../../server/collection";
 import { canOperateCollection } from "../../../../ui/collection-access";
@@ -12,4 +12,10 @@ export const GET = collectionHandle({ view: true }, async ({ q, session, deps })
 });
 
 const settings = z.object({ enabled: z.boolean(), accept: z.boolean().optional(), disclaimerVersion: z.string().max(100).optional(), rules: collectionRulesSchema.optional() }).strict();
-export const PUT = collectionHandle({ body: settings }, ({ q, body, session, deps }) => saveCollectionSettings(q, body, session.userId, deps.clock.now()));
+// Desligar apaga os débitos (com histórico e tarefas); o que saiu fica no registro de privacidade.
+export const PUT = collectionHandle({ body: settings }, async ({ q, body, session, deps }) => {
+  const now = deps.clock.now();
+  const saved = await saveCollectionSettings(q, body, session.userId, now);
+  if (saved.discardedDebts > 0) await recordCollectionDiscard(q, saved.discardedDebts, session.userId, now);
+  return saved;
+});

@@ -8,6 +8,8 @@ const collection: typeof ptBR = {
   offReadOnly: "Collections are off. Only an owner or admin can turn them on.",
   offTitle: "Module is off for this company", accept: "I read the notice: I will use test data only, and real use depends on legal and privacy approval.",
   enable: "Turn demo on", disable: "Turn demo off",
+  disableTitle: "Turn collections off and delete the debts?", disableWarning: "The {count} imported debts go with it, along with each one's history and tasks. This cannot be undone: to come back, turn it on again and import the school's file.",
+  disableConfirm: "Turn off and delete", cancel: "Cancel",
   importTitle: "Import debts", importHint: "Up to 1,500 rows. situacao: aberto, pago or contestado. vencimento as dd/mm/yyyy or yyyy-mm-dd. atualizado_em in ISO 8601. https link. Use fictitious data only.",
   template: "Download CSV template", csv: "CSV content", preview: "Validate preview", confirm: "Confirm import", line: "Row", reference: "Reference", status: "Validation",
   result: "Import: {created} new, {updated} updated, {rejected} rejected, {divergent} divergent.",

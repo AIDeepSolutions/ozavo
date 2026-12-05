@@ -1,4 +1,4 @@
-import { PERSONAL_DATA_RETENTION_SETTING, PURGE_PERSONAL_DATA_TASK, eraseRetainedCalls, personalDataRetentionOf, recordOrgEvent, schedulePrivacyPurge, withOrg } from "@ozavo/core";
+import { PERSONAL_DATA_RETENTION_SETTING, PURGE_PERSONAL_DATA_TASK, eraseRetainedCalls, eraseRetainedDebts, personalDataRetentionOf, recordOrgEvent, schedulePrivacyPurge, withOrg } from "@ozavo/core";
 import type { Routine } from "../types";
 
 const DAY_MS = 86400000;
@@ -19,7 +19,9 @@ const routine: Routine = {
       if (days === null) return;
       const before = new Date(now.getTime() - days * DAY_MS);
       const calls = await eraseRetainedCalls(q, { dir: deps.recordingsDir ?? "", before, now });
-      if (calls > 0) await recordOrgEvent(q, "personal_data_purged", { calls, retentionDays: days, before: before.toISOString() }, now);
+      // A cobrança segue o mesmo prazo: débito sem atividade desde `before` sai com histórico e tarefas.
+      const debts = await eraseRetainedDebts(q, { before });
+      if (calls > 0 || debts > 0) await recordOrgEvent(q, "personal_data_purged", { calls, ...(debts > 0 && { debts }), retentionDays: days, before: before.toISOString() }, now);
     });
   },
 };

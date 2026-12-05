@@ -113,4 +113,17 @@ describe("collection API", () => {
     expect((await call(erase, { method: "POST", cookie: owner, body: { phone: PHONE } })).data).toMatchObject({ debts: 1 });
     expect(await withOrg(panel.app, org, (q) => q.many("select * from collection_debts"))).toEqual([]);
   });
+
+  it("deletes the debts when the module is turned off and records it in the privacy history (t826)", async () => {
+    expect((await call(importCsv, { method: "POST", cookie: owner, body: { csv, confirm: true } })).data).toMatchObject({ created: 1 });
+    const off = await call(settings, { method: "PUT", cookie: admin, body: { enabled: false } });
+    expect(off.status).toBe(200); expect(off.data).toMatchObject({ enabled: false, discardedDebts: 1 });
+    expect(await withOrg(panel.app, org, (q) => q.one("select (select count(*)::int from collection_debts) as debts, (select count(*)::int from collection_events) as events, (select count(*)::int from collection_tasks) as tasks"))).toEqual({ debts: 0, events: 0, tasks: 0 });
+    expect(await withOrg(panel.app, org, (q) => q.many("select payload, actor_user_id is not null as actor from organization_events where kind = 'collection_data_discarded'"))).toEqual([{ payload: { debts: 1 }, actor: true }]);
+    // Desligar de novo, já vazio, não repete o registro. O módulo de outra empresa segue como estava.
+    expect((await call(settings, { method: "PUT", cookie: owner, body: { enabled: false } })).data).toMatchObject({ discardedDebts: 0 });
+    expect(await withOrg(panel.app, org, (q) => q.one("select count(*)::int as n from organization_events where kind = 'collection_data_discarded'"))).toEqual({ n: 1 });
+    expect((await call(overview, { cookie: outsider })).data).toMatchObject({ settings: { enabled: true } });
+    expect(panel.voice.requests).toEqual([]);
+  });
 });

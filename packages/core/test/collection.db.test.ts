@@ -153,6 +153,32 @@ describe("collection records and indicators", () => {
   });
 });
 
+describe("turning the module off", () => {
+  it("deletes the debts with history and tasks, only in this company, and keeps the import batches", async () => {
+    const other = await school();
+    await load(other, file({ ref: "O1" }));
+    const org = await school();
+    await load(org, file({ ref: "D1" }, { ref: "D2", status: "pago" }, { ref: "D3", phone: "+5531999990201" }));
+    const first = (await overview(org)).debts.find((d) => d.reference === "D1")!;
+    await run(org, (q) => recordCollectionAction(q, first.id, { kind: "dispute" }, actor, at));
+    const count = (id: string) => run(id, (q) => q.one(
+      `select (select count(*)::int from collection_debts) as debts, (select count(*)::int from collection_events) as events,
+              (select count(*)::int from collection_tasks) as tasks, (select count(*)::int from collection_imports) as imports`));
+    expect(await count(org)).toEqual({ debts: 3, events: 1, tasks: 2, imports: 1 });
+    // Salvar a régua com o módulo ligado não apaga nada.
+    expect(await run(org, (q) => saveCollectionSettings(q, { enabled: true, rules: collectionRulesSchema.parse({}) }, actor, at))).toMatchObject({ enabled: true, discardedDebts: 0 });
+    expect(await count(org)).toMatchObject({ debts: 3 });
+    expect(await run(org, (q) => saveCollectionSettings(q, { enabled: false }, actor, at))).toMatchObject({ enabled: false, discardedDebts: 3 });
+    expect(await count(org)).toEqual({ debts: 0, events: 0, tasks: 0, imports: 1 });
+    expect(await count(other)).toMatchObject({ debts: 1 });
+    // Desligar de novo não tem o que apagar; religar começa vazio.
+    expect(await run(org, (q) => saveCollectionSettings(q, { enabled: false }, actor, at))).toMatchObject({ discardedDebts: 0 });
+    await run(org, (q) => saveCollectionSettings(q, { enabled: true, accept: true, disclaimerVersion: COLLECTION_DISCLAIMER_VERSION }, actor, at));
+    expect((await overview(org)).debts).toEqual([]);
+    expect(await outward(org)).toEqual(NOTHING);
+  });
+});
+
 describe("erasure of the data subject", () => {
   it("removes name, phone, history and tasks, only in this company and even with the module off", async () => {
     const other = await school();
@@ -161,7 +187,8 @@ describe("erasure of the data subject", () => {
     await load(org, file({ ref: "E1" }, { ref: "E2", status: "pago" }, { ref: "KEEP", phone: "+5531999990201" }));
     const first = (await overview(org)).debts.find((d) => d.reference === "E1")!;
     await run(org, (q) => recordCollectionAction(q, first.id, { kind: "dispute" }, actor, at));
-    await run(org, (q) => saveCollectionSettings(q, { enabled: false }, actor, at));
+    // Desligado com débitos é o estado de antes do t826 (ou de um aviso de versão antiga): o apagamento alcança.
+    await run(org, (q) => q.exec("update collection_settings set enabled = false"));
     const options = { dir, phoneE164: "+5531999990200" };
     expect(await run(org, (q) => countCallerData(q, options))).toMatchObject({ debts: 2 });
     expect(await run(org, (q) => eraseCaller(q, { ...options, now: at }))).toMatchObject({ debts: 2 });
