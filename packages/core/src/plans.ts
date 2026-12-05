@@ -70,6 +70,12 @@ async function platformSchoolPrice(q: OrgQuery, plan: SchoolPlanId): Promise<num
   return row?.price ?? null;
 }
 
+/** O mesmo preço lido pelo acesso de sistema: a empresa cliente não o enxerga sob RLS. */
+async function platformSchoolPriceViaSystem(db: Db, plan: SchoolPlanId): Promise<number | null> {
+  const row = await withSystem(db, (q) => q.one<{ price: number | null }>(`select monthly_price_cents as price from (${PLATFORM_PRICES}) p where plan = $1`, [plan]));
+  return row?.price ?? null;
+}
+
 /** O catálogo de escola com o preço que a plataforma gravou, visível a qualquer organização (usa o acesso de sistema). */
 export async function schoolPlanCatalog(db: Db): Promise<Record<SchoolPlanId, SchoolPlanDefinition>> {
   const rows = await withSystem(db, (q) => q.many<{ plan: SchoolPlanId; monthlyPriceCents: number | null }>(`select plan, monthly_price_cents as "monthlyPriceCents" from (${PLATFORM_PRICES}) p`));
@@ -171,10 +177,12 @@ export async function setPlanSubscription(
   actorUserId: string | null = null,
   /** Vai junto no corpo de `plan_changed`: quem trocou, quando é a plataforma que troca o plano de uma empresa. */
   context: Record<string, string> = {},
+  /** Quem chama de dentro da empresa (RLS esconde o preço da plataforma) passa o `Db` para o preço vir pelo acesso de sistema. */
+  db?: Db,
 ): Promise<PlanSubscription> {
   if (q.organizationId === "") throw new Error("setPlanSubscription runs inside withOrg: the plan belongs to one organization");
   // Plano de escola sem preço informado: vale o que a plataforma gravou (nulo = "a definir", gravado como 0).
-  const priced = isSchoolPlan(input.plan) && input.monthlyPriceCents === undefined ? { ...input, monthlyPriceCents: (await platformSchoolPrice(q, input.plan)) ?? undefined } : input;
+  const priced = isSchoolPlan(input.plan) && input.monthlyPriceCents === undefined ? { ...input, monthlyPriceCents: (db ? await platformSchoolPriceViaSystem(db, input.plan) : await platformSchoolPrice(q, input.plan)) ?? undefined } : input;
   const values = resolvePlan(priced);
   const previous = await getPlanSubscription(q);
   const cycleStartedOn = input.cycleStartedOn ?? previous?.cycleStartedOn ?? today;
