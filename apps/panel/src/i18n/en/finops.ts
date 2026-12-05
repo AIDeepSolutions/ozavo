@@ -67,7 +67,7 @@ const finops: FinopsDictionary = {
     sends: "Active sends per month",
     users: "Users",
     of: "{used} of {max}",
-    noChannel: "The channel does not exist yet: the limit is informative and nothing is consumed.",
+    noChannel: "Accumulated in the cycle / limit. The channel is disabled by default.",
     addon: "Recupera add-on (+{text} credits, +{minutes} min, +{sends} sends; plan users): not available yet.",
     none: "This organization has no plan with these limits.",
     billing: "Plan and billing",

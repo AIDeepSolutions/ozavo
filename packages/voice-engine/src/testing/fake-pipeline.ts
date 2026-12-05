@@ -88,6 +88,7 @@ export interface SseReply {
 /** Servidor HTTP falso, em porta 0, que responde Chat Completions em SSE como o teste mandar. */
 export async function startFakeSse(handler: (request: SseRequest, reply: SseReply) => void | Promise<void>) {
   const requests: SseRequest[] = [];
+  const pendingHandlers = new Set<Promise<void>>();
   const server = createServer((incoming, response) => {
     const chunks: Buffer[] = [];
     incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -120,7 +121,9 @@ export async function startFakeSse(handler: (request: SseRequest, reply: SseRepl
         },
         raw: response,
       };
-      void handler(request, reply);
+      const pending = Promise.resolve(handler(request, reply));
+      pendingHandlers.add(pending);
+      void pending.finally(() => pendingHandlers.delete(pending));
     });
   });
   server.listen(0, "127.0.0.1");
@@ -129,6 +132,7 @@ export async function startFakeSse(handler: (request: SseRequest, reply: SseRepl
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     requests,
     async stop(): Promise<void> {
+      await Promise.all([...pendingHandlers]);
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     },

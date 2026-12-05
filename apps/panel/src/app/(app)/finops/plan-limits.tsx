@@ -13,7 +13,7 @@ import type { PlanState, SchoolPlanId } from "../../../ui/types";
 
 export const isSchoolPlanId = (plan: string): plan is SchoolPlanId => plan === "essencial" || plan === "crescimento" || plan === "performance";
 
-/** Os limites de um plano de escola (RF-13). Texto e envios ainda não têm canal: só o limite aparece. */
+/** Os limites e o consumo do plano de escola (RF-13). */
 export function PlanLimits({ state }: { state: PlanState }) {
   const t = useDict(ptBR, en, es);
   const locale = useLocale();
@@ -23,8 +23,8 @@ export function PlanLimits({ state }: { state: PlanState }) {
   const rows: Array<[string, string, string?]> = [
     [t.school.price, plan.monthlyPriceCents === 0 ? t.school.pending : formatBrl(plan.monthlyPriceCents, locale)],
     [t.school.voice, fill(t.school.of, { used: Math.ceil(state.consumedSeconds / 60), max: plan.includedMinutes })],
-    [t.school.text, String(plan.includedTextCredits ?? 0), t.school.noChannel],
-    [t.school.sends, String(plan.includedSends ?? 0), t.school.noChannel],
+    [t.school.text, `${state.messageUsage?.textCredits ?? 0} / ${plan.includedTextCredits ?? 0}`, t.school.noChannel],
+    [t.school.sends, `${state.messageUsage?.sends ?? 0} / ${plan.includedSends ?? 0}`, t.school.noChannel],
     [t.school.users, fill(t.school.of, { used: state.seats.used, max: plan.maxUsers ?? 0 })],
   ];
   return (

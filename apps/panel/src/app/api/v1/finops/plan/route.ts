@@ -1,4 +1,4 @@
-import { PLAN_CATALOG, RECOVERY_ADDON, SCHOOL_PLAN_CATALOG, getPeriodUsage, getPlanSubscription, getSeatUsage, isPlatformOrganization, localDay, planSubscriptionInput, setPlanSubscription } from "@ozavo/core";
+import { PLAN_CATALOG, RECOVERY_ADDON, schoolPlanCatalog, getMessageUsage, getPeriodUsage, getPlanSubscription, getSeatUsage, isPlatformOrganization, localDay, planSubscriptionInput, setPlanSubscription } from "@ozavo/core";
 import { handle } from "../../../../../server/context";
 
 /**
@@ -9,9 +9,10 @@ import { handle } from "../../../../../server/context";
 export const GET = handle({ capability: "billing.read" }, async ({ q, session, deps }) => ({
   subscription: await getPlanSubscription(q),
   catalog: PLAN_CATALOG,
-  school: { catalog: SCHOOL_PLAN_CATALOG, recoveryAddon: RECOVERY_ADDON },
+  school: { catalog: await schoolPlanCatalog(deps.db), recoveryAddon: RECOVERY_ADDON },
   seats: await getSeatUsage(q, deps.clock.now()),
   consumedSeconds: (await getPeriodUsage(q, deps.clock.now()))?.consumedSeconds ?? 0,
+  messageUsage: await getMessageUsage(q, deps.clock.now()),
   platform: session.platformRole === "admin" && (await isPlatformOrganization(q)),
 }));
 

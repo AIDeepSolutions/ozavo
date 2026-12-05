@@ -8,6 +8,8 @@ import { fill } from "../../../../i18n/locales";
 import ptBR from "../../../../i18n/pt-BR/platform-finops";
 import { useDict, useLocale } from "../../../../i18n/provider";
 import { useApi } from "../../../../ui/api";
+import { api } from "../../../../ui/api";
+import { useState } from "react";
 import { formatBrl, formatDateTime, formatMoney, formatPhone } from "../../../../ui/format";
 import { Badge, EmptyState, Notice, PageHeader, Panel, Skeleton } from "../../../../ui/kit";
 import type { PlatformFinopsView } from "../../../../ui/platform-tenants";
@@ -16,6 +18,17 @@ import { LoadFailure, StatusBadge, UsageMeter, planText, useTenantsDict } from "
 import { FixedCostPanel } from "./fixed-cost-panel";
 
 const RATES_TONE = { tenant: "neutral", platform: "neutral", missing: "warn" } as const;
+const SCHOOL_PLANS = ["essencial", "crescimento", "performance"] as const;
+
+function SchoolCatalogEditor() {
+  const t = useDict(ptBR, en, es);
+  const state = useApi<Record<string, { monthlyPriceCents: number | null }>>("/platform/plans");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  if (!state.data) return null;
+  const catalog = state.data;
+  return <Panel title={t.schoolCatalog.title} description={t.schoolCatalog.lead}><div className="grid gap-3 md:grid-cols-3">{SCHOOL_PLANS.map((plan) => <label key={plan} className="grid gap-1"><span className="text-[0.85rem] font-bold">{t.schoolCatalog.plans[plan]}</span><input className="rounded border border-line bg-surface px-2 py-1" inputMode="decimal" value={values[plan] ?? (catalog[plan]?.monthlyPriceCents === null ? "" : String((catalog[plan]?.monthlyPriceCents ?? 0) / 100))} onChange={(event) => setValues({ ...values, [plan]: event.target.value })} placeholder={t.schoolCatalog.pending} /><button type="button" className="rounded bg-ink px-3 py-1 text-inverse" disabled={busy === plan} onClick={() => { const raw = values[plan]?.trim() ?? ""; const cents = raw === "" ? null : Math.round(Number(raw.replace(",", ".")) * 100); if (cents !== null && !Number.isFinite(cents)) return; setBusy(plan); void api("/platform/plans", { method: "PUT", body: { plan, monthlyPriceCents: cents } }).then(() => state.reload()).finally(() => setBusy(null)); }}>{t.schoolCatalog.save}</button></label>)}</div></Panel>;
+}
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -41,6 +54,7 @@ export default function PlatformFinopsPage() {
   return (
     <>
       <PageHeader title={t.title} lead={t.lead} />
+      <SchoolCatalogEditor />
       {data ? <FixedCostPanel key={data.installation.month} data={data.installation} reload={state.reload} /> : null}
       <Notice>{t.transitionNote}</Notice>
       {!data ? <Skeleton lines={5} /> : null}

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createOrganization, openTestDbs } from "../test/helpers";
 import { findInviteByToken } from "./invites";
 import { localDay } from "./metering";
-import { getPlanSubscription } from "./plans";
+import { getPlanSubscription, schoolPlanCatalog } from "./plans";
 import {
   PlatformOnlyError,
   createPlatformTenant,
@@ -11,6 +11,7 @@ import {
   listPlatformTenants,
   renewOwnerInvite,
   setPlatformTenantPlan,
+  setPlatformSchoolPlanPrice,
   setPlatformTenantStatus,
   type PanelTenantInput,
 } from "./platform-tenants";
@@ -59,6 +60,20 @@ describe("quem não é a plataforma", () => {
     await expect(setPlatformTenantStatus(app, client, platformUser, client, "suspended", at(1))).rejects.toBeInstanceOf(PlatformOnlyError);
     await expect(renewOwnerInvite(app, client, platformUser, client, at(1))).rejects.toBeInstanceOf(PlatformOnlyError);
     await expect(listPlatformTenants(app, randomUUID(), at(1))).rejects.toBeInstanceOf(PlatformOnlyError);
+    await expect(setPlatformSchoolPlanPrice(app, client, platformUser, "essencial", 10000, at(1))).rejects.toBeInstanceOf(PlatformOnlyError);
+  });
+});
+
+describe("catálogo escolar", () => {
+  it("grava o preço com papel e ator da plataforma", async () => {
+    expect(await setPlatformSchoolPlanPrice(app, platform, platformUser, "essencial", 12900, at(1))).toBe(true);
+    expect(await withOrg(app, platform, (q) => q.one("select plan, monthly_price_cents, updated_by from platform_school_plan_prices where plan = 'essencial'"))).toMatchObject({ plan: "essencial", monthly_price_cents: 12900, updated_by: platformUser });
+    // A empresa cliente enxerga o preço gravado pela plataforma, e o plano contratado por ela o herda.
+    expect((await schoolPlanCatalog(app)).essencial.monthlyPriceCents).toBe(12900);
+    expect((await schoolPlanCatalog(app)).crescimento.monthlyPriceCents).toBeNull();
+    const viaPlatform = await setPlatformTenantPlan(app, platform, platformUser, client, { plan: "essencial", overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 }, at(1));
+    expect(viaPlatform).toMatchObject({ plan: "essencial", monthlyPriceCents: 12900 });
+    expect(await withOrg(app, platform, (q) => q.one<{ payload: Record<string, unknown>; actor_user_id: string }>("select payload, actor_user_id from organization_events where kind = 'tenant_plan_changed' and payload->>'catalog' = 'true' order by id desc limit 1"))).toMatchObject({ actor_user_id: platformUser, payload: { catalog: true, plan: "essencial", monthlyPriceCents: 12900 } });
   });
 });
 

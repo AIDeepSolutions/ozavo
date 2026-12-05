@@ -173,8 +173,8 @@ async function processCapture(q: OrgQuery, id: string, settings: LeadSettings, a
 }
 
 async function apply(q: OrgQuery, id: string, settings: LeadSettings, at: Date): Promise<void> {
-  const capture = await q.one<{ payload: LeadPayload; source: string; contactBasis: string; receivedAt: Date }>(
-    `select payload, source, contact_basis as "contactBasis", received_at as "receivedAt" from lead_captures where id = $1 and status <> 'processed'`, [id]);
+  const capture = await q.one<{ payload: LeadPayload; source: string; campaign: string | null; contactBasis: string; receivedAt: Date }>(
+    `select payload, source, campaign, contact_basis as "contactBasis", received_at as "receivedAt" from lead_captures where id = $1 and status <> 'processed'`, [id]);
   if (!capture) return;
   const p = capture.payload;
   // A lista configurada vale quando existe: valor fora dela é falha a reprocessar depois de corrigir.
@@ -200,9 +200,9 @@ async function apply(q: OrgQuery, id: string, settings: LeadSettings, at: Date):
     await q.exec("update funnel_contacts set email = coalesce(email, $2) where id = $1", [contactId, p.email]);
   }
   await q.exec(
-    `insert into funnel_opportunities (organization_id, contact_id, unit, period, interest, stage, source, created_at, updated_at)
-     values ($1,$2,$3,$4,$5,'new',$6,$7,$7) on conflict (organization_id, contact_id, unit, period, interest) do nothing`,
-    [q.organizationId, contactId, p.unit ?? "", p.grade ?? "", p.interest ?? "", capture.source, at]);
+    `insert into funnel_opportunities (organization_id, contact_id, unit, period, interest, campaign, stage, source, created_at, updated_at)
+     values ($1,$2,$3,$4,$5,$6,'new',$7,$8,$8) on conflict (organization_id, contact_id, unit, period, interest) do nothing`,
+    [q.organizationId, contactId, p.unit ?? "", p.grade ?? "", p.interest ?? "", capture.campaign ?? "", capture.source, at]);
   const opportunity = await q.one<{ id: string }>("select id from funnel_opportunities where contact_id = $1 and unit = $2 and period = $3 and interest = $4", [contactId, p.unit ?? "", p.grade ?? "", p.interest ?? ""]);
   // Resposta rápida simulada: vence agora dentro da janela, ou na próxima abertura dela.
   await q.exec(

@@ -29,7 +29,7 @@ const TOUCHES = new RegExp(String.raw`\bcampaign_(settings|items|touches)\b|${TA
 
 // Um import relativo terminado em `campaigns` ou `campaign-access` só vale se resolver para um arquivo do MODULE (veja check).
 const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:campaigns|campaign-access|phone|types|with-org|context|api|kit|me|format|errors|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/campaigns)$/;
-const CORE_NAMES = /^(Campaign[A-Za-z]*|CAMPAIGN_[A-Z_]+|campaign[A-Za-z]*|(create|update|preview|approve|schedule|run|simulate|save|set|optOut)Campaign[A-Za-z]*|withOrg)$/;
+const CORE_NAMES = /^(Campaign[A-Za-z]*|CAMPAIGN_[A-Z_]+|campaign[A-Za-z]*|(create|update|preview|approve|schedule|run|simulate|save|set|optOut)Campaign[A-Za-z]*|getPlanSubscription|recordMessageUsage|withOrg)$/;
 const OUTWARD = /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|\.originate\s*\(|enqueueTask|recordEvent\b|WebhookEvent|sendMessage|voiceRequest|XMLHttpRequest|sendBeacon|WebSocket|window\.open|mailto:|tel:|wa\.me|pg_notify|\b(notifications|tasks|follow_ups|calls)\s*\(|\b(from|into|update|join)\s+(notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+)\b/;
 const OUTWARD_TABLES = new RegExp(TABLE("notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+"));
 

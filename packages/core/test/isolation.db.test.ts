@@ -80,6 +80,9 @@ const factories: Record<string, Factory> = {
   usage_ledger: (organization_id, p) => ({ organization_id, call_id: p.calls?.id, engine: "simulated", at }),
   plan_subscriptions: (organization_id) => ({ organization_id, plan: "starter", monthly_price_cents: 49700, included_minutes: 300, max_concurrent_calls: 2, cycle_started_on: "2026-01-15", updated_at: at }),
   usage_alerts: (organization_id) => ({ organization_id, period_start: "2026-01-15", threshold: 80, consumed_seconds: 14400, included_seconds: 18000, at }),
+  plan_message_usage: (organization_id) => ({ organization_id, period_start: "2026-01-15", text_credits: 1, sends: 1, updated_at: at }),
+  plan_message_usage_alerts: (organization_id) => ({ organization_id, period_start: "2026-01-15", metric: "sends", threshold: 80, consumed: 1, included: 2, at }),
+  platform_school_plan_prices: (organization_id, p) => ({ organization_id, plan: "essencial", monthly_price_cents: 100, updated_by: p.users?.id, updated_at: at }),
   overage_charges: (organization_id) => ({
     organization_id,
     period_start: "2026-01-15",
@@ -133,6 +136,7 @@ const APPEND_ONLY_TABLES: Record<string, string> = {
   funnel_stage_events: "auditoria imutável das transições do funil",
   school_visit_events: "histórico das situações da visita; só sai pela cascata do apagamento da visita",
   organization_events: "auditoria dos direitos de quem ligou (registro 0014): registro que se reescreve não prova nada",
+  plan_message_usage_alerts: "alerta de franquia por ciclo; só nasce uma vez por limiar",
 };
 const isAppendOnly = (table: string): boolean => Object.hasOwn(APPEND_ONLY_TABLES, table);
 const PERMISSION_DENIED = { code: "42501", message: expect.stringMatching(/permission denied/) };
