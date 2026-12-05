@@ -1,7 +1,7 @@
 import { encryptSecret, withOrg, withSystem } from "@ozavo/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadWhatsAppConnector } from "@ozavo/tools";
-import { createOrganization, depsFor, fakeFetch, fakeLookup, notificationsOf, openTestDbs, putSetting, secretKey, t0, task } from "../../test/helpers";
+import { createOrganization, depsFor, enableRealSend, fakeFetch, fakeLookup, notificationsOf, openTestDbs, putSetting, secretKey, t0, task } from "../../test/helpers";
 import routine, { FAILURE_REPLY } from "./whatsapp_text_reply";
 
 const { app, owner } = openTestDbs();
@@ -9,7 +9,8 @@ const phone = "+5511999998888";
 
 afterAll(async () => { await app.close(); await owner.close(); });
 
-async function account(org: string, enabled: boolean, template: { name: string; language: string } | null = null, ceiling = 100000): Promise<void> {
+async function account(org: string, enabled: boolean, template: { name: string; language: string } | null = null, ceiling = 100000, realSend = true): Promise<void> {
+  if (realSend) await enableRealSend(app, org);
   await withSystem(app, (q) => q.exec(
     `insert into whatsapp_meta_accounts
       (organization_id, business_account_id, phone_number_id, display_label, access_token_enc, verify_token_enc, app_secret_enc, enabled, message_cost_microcents, cost_ceiling_microcents, reply_template_name, reply_template_language, created_at, updated_at)
@@ -79,11 +80,23 @@ describe("whatsapp_text_reply ponta a ponta", () => {
     expect(await ledger(dnc)).toBe("0");
   });
 
-  it("respeita o horário local de contato: de madrugada nada sai", async () => {
+  it("resposta a mensagem recebida dentro das 24 h sai mesmo fora do horário de contato", async () => {
     const org = await createOrganization(app, "WhatsApp Meta horario"); await account(org, true);
     const night = new Date("2031-03-01T05:00:00Z"); await conversation(org, night);
-    const net = fakeFetch(); await run(org, "wamid.noite", net, night);
-    expect(net.requests).toHaveLength(0); expect(await lastEvent(org)).toMatchObject({ kind: "whatsapp_meta_message_failed", payload: { reason: expect.stringContaining("allowed from") } });
+    const net = fakeFetch(() => new Response(JSON.stringify({ messages: [{ id: "wamid.noite.reply" }] }), { status: 200 }));
+    await run(org, "wamid.noite", net, night);
+    expect(net.requests).toHaveLength(1); expect(await lastEvent(org)).toMatchObject({ kind: "whatsapp_meta_message_sent" });
+  });
+
+  it("fora do horário, quem escreveu ainda é respondido, mas chave real desligada, opt-out e do_not_call seguem barrando", async () => {
+    const night = new Date("2031-03-01T05:00:00Z");
+    const off = await createOrganization(app, "WhatsApp Meta noite sem chave"); await account(off, true, null, 100000, false); await conversation(off, night);
+    const net0 = fakeFetch(); await run(off, "wamid.noite.off", net0, night);
+    expect(net0.requests).toHaveLength(0); expect(await lastEvent(off)).toMatchObject({ kind: "whatsapp_meta_message_failed", payload: { reason: expect.stringContaining("Real sending is turned off") } });
+    const dnc = await createOrganization(app, "WhatsApp Meta noite dnc"); await account(dnc, true); await conversation(dnc, night);
+    await withSystem(app, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'teste')", [dnc, phone]));
+    const net1 = fakeFetch(); await run(dnc, "wamid.noite.dnc", net1, night);
+    expect(net1.requests).toHaveLength(0); expect(await lastEvent(dnc)).toMatchObject({ kind: "whatsapp_meta_message_failed", payload: { reason: expect.stringContaining("do-not-contact") } });
   });
 
   it("fora da janela sem template configurado: recusa, avisa o painel e não chama a Meta", async () => {

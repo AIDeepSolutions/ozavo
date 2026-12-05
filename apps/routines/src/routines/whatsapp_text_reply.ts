@@ -10,7 +10,7 @@ async function apologize(organizationId: string, input: z.infer<typeof payloadSc
   if (connector === null) return;
   try {
     const permit = await withOrg(deps.db, organizationId, async (q) => {
-      const gate = await checkSendAllowed(q, input.phone, "whatsapp", deps.clock);
+      const gate = await checkSendAllowed(q, input.phone, "whatsapp", deps.clock, { inboundResponse: true });
       return gate.allowed ? gate.permit : null;
     });
     if (permit === null) return;
@@ -37,7 +37,8 @@ const routine: Routine = {
         ? { name: account.reply_template_name, language: account.reply_template_language }
         : null;
       if (!withinWindow && template === null) return { refusal: "A janela de atendimento de 24 horas expirou; configure um template aprovado pela Meta." } as const;
-      const gate = await checkSendAllowed(q, input.phone, "whatsapp", deps.clock);
+      // Resposta a quem escreveu dentro das 24 h não depende do horário de contato; fora da janela o template segue a regra de saída.
+      const gate = await checkSendAllowed(q, input.phone, "whatsapp", deps.clock, { inboundResponse: withinWindow });
       if (!gate.allowed) return { refusal: gate.message } as const;
       const cost = Number(account.message_cost_microcents);
       const ceiling = Number(account.cost_ceiling_microcents);
