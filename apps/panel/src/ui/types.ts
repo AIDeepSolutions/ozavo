@@ -14,6 +14,8 @@ export interface Me {
   platform?: boolean;
   /** Permissão específica, calculada no servidor, sem abrir a área de plataforma. */
   salesSimulator?: boolean;
+  /** Perfil financeiro habilitado na organização (`profile.finance_enabled`), calculado no servidor. Só vem para o financeiro. */
+  financeEnabled?: boolean;
 }
 
 export interface Agent {

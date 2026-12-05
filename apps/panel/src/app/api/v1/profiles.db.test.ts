@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { PLAN_CATALOG, PROFILE_ROLES, RECOVERY_ADDON, SCHOOL_PLAN_CATALOG, getPlanSubscription, localDay, setPlanSubscription, withOrg, withSystem } from "@ozavo/core";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -38,6 +39,7 @@ const GRANTS: Record<string, readonly string[]> = {
   "GET leads": ["manager"],
   "GET campaigns": ["manager"], "GET campaigns/[id]": ["manager"], "POST campaigns/[id]/approve": ["manager"],
   "GET finops/plan": ["finance"],
+  "GET collection": ["finance"], "GET collection/indicators": ["finance"],
   "GET audit/events": ["auditor"],
   "POST platform/simulator": ["commercial"],
 };
@@ -198,7 +200,7 @@ describe("school plans (RF-13)", () => {
   it("an invited profile can accept and gets that role", async () => {
     const id = await createOrganization(panel.app, "school accept");
     const owner = await createUser(panel.app, id, "owner");
-    const created = await call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: "auditor-accept@example.test", name: "Pessoa", role: "auditor" } });
+    const created = await call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: `auditor-accept-${randomUUID()}@example.test`, name: "Pessoa", role: "auditor" } });
     const token = (created.data as { link: string }).link.split("/invite/")[1] ?? "";
     const accepted = await call(acceptInvite, { method: "POST", params: { token }, body: { name: "Pessoa", password: "correct horse battery" } });
     expect(accepted.data).toMatchObject({ role: "auditor" });
