@@ -44,6 +44,13 @@ describe("política do modo suporte", () => {
     ["/api/v1/team/invites", "POST", null],
     ["/api/v1/support/exit", "POST", null],
     ["/api/v1/platform/tenants", "GET", "protected_config"],
+    ["/api/v1/handoffs", "GET", "personal_data"],
+    ["/api/v1/handoffs/abc/assume", "POST", "personal_data"],
+    ["/api/v1/handoffs/abc/release", "POST", "personal_data"],
+    ["/api/v1/collection/real", "GET", "protected_config"],
+    ["/api/v1/collection/real", "PUT", "protected_config"],
+    ["/api/v1/collection/debts/abc/charge", "POST", "personal_data"],
+    ["/api/v1/webhooks/asaas-recupera/org1", "POST", null],
   ])("%s %s → %s", (route, method, expected) => {
     expect(supportRefusal(route, method)).toBe(expected);
   });

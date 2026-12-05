@@ -58,6 +58,8 @@ const ROUTES: ReadonlyArray<readonly [string, RouteClass]> = [
   ["/api/v1/follow-ups", "personal"],
   ["/api/v1/visits", "personal"],
   ["/api/v1/collection", "personal"],
+  ["/api/v1/collection/real", "deny"], // liga a cobrança de verdade (chave real por escola): o suporte nunca liga
+  ["/api/v1/handoffs", "personal"], // fila humana: mostra conversa e dado de contato; assumir ou devolver é do atendente da escola
   ["/api/v1/do-not-call", "personal"],
   ["/api/v1/privacy", "personal"],
   ["/api/v1/approvals", "personal"],
@@ -74,6 +76,7 @@ const ROUTES: ReadonlyArray<readonly [string, RouteClass]> = [
   ["/api/v1/forms", "allow"],
   ["/api/v1/hooks", "allow"],
   ["/api/v1/webhooks", "allow"],
+  ["/api/v1/webhooks/asaas-recupera", "allow"], // público, assinado pelo provedor (SESSIONLESS): não tem sessão de suporte
   ["/api/v1/tenants/provision", "allow"],
 ];
 
