@@ -76,6 +76,10 @@ describe("collection API", () => {
     expect((await call(putSetting, { method: "PUT", cookie: owner, params: { key: "profile.finance_enabled" }, body: { value: true } })).status).toBe(200);
     const seen = await call(overview, { cookie: finance });
     expect(seen.status).toBe(200); expect(seen.data).toMatchObject({ settings: { enabled: true }, debts: [{ id }] });
+    // Quem só vê não recebe telefone, link de pagamento nem o flag de não-ligar (M1, t859); dono e admin seguem recebendo.
+    expect(JSON.stringify(seen.data)).not.toContain(PHONE); expect(JSON.stringify(seen.data)).not.toContain("pay.example.com");
+    expect(Object.keys((seen.data as { debts: object[] }).debts[0]!)).not.toContain("excluded");
+    for (const cookie of [owner, admin]) expect((await call(overview, { cookie })).data).toMatchObject({ debts: [{ id, phone: PHONE, link: "https://pay.example.com/t1", excluded: false }] });
     expect((await call(indicators, { cookie: finance, query: period })).status).toBe(200);
     // Operar continua só com dono e administrador, mesmo habilitado.
     const writes = [
