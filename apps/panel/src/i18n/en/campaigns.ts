@@ -1,0 +1,40 @@
+import type ptBR from "../pt-BR/campaigns";
+
+const campaigns: typeof ptBR = {
+  title: "Campaigns", lead: "The 6 funnel playbooks with preview, approval, allowed hours, per-contact limit and a global pause. Dispatch is simulated only: nothing is sent or called.",
+  testMode: "Test mode — use fictitious data only.",
+  noAccess: "Only an owner, admin or manager can see campaigns.",
+  readOnly: "You can see and approve campaigns; creating, scheduling and dispatching is for an owner or admin.",
+  pausedNotice: "Global pause is on: no campaign dispatches.", pause: "Pause all", resume: "Resume",
+  run: "Dispatch due items (simulated)", runResult: "Simulated: {sent} · deferred: {deferred} · cancelled: {cancelled} · stopped: {stopped}",
+  settingsTitle: "Rules", enabled: "Campaigns on for this company",
+  maxTouches: "Maximum contacts per person in the period", periodDays: "Period (days)", maxAttempts: "Attempts per person in a campaign", retryAfterDays: "Interval between attempts (days)",
+  windowStart: "Allowed hours: start", windowEnd: "Allowed hours: end", save: "Save",
+  newTitle: "New campaign", name: "Name", playbook: "Playbook", channel: "Channel", create: "Create draft",
+  grade: "Grade with openings", conditions: "Approved conditions", link: "Form or invitation link (https)", eventName: "Event name (optional)",
+  deadline: "Re-enrollment deadline", pendingIds: "Pending contacts (one id per line)",
+  listTitle: "Campaigns", empty: "No campaigns yet.",
+  status: "Status", counts: "Items", monitor: "Touches / delivered / replies / errors",
+  preview: "Preview", approve: "Approve", schedule: "Schedule", details: "See contacts", hide: "Hide",
+  included: "Would be contacted", excluded: "Left out", reason: "Reason", attempts: "Attempts", due: "Next dispatch", lastResult: "Last result",
+  simulate: "Simulated result", apply: "Record", optOutTitle: "Request not to be contacted (opt-out)", optOutHint: "It lasts forever and cancels anything in progress for this person.", phone: "Phone", optOut: "Record opt-out",
+  playbooks: { historical_lead: "Historical lead", missed_visit: "Missed visit", post_visit: "Post-visit", referral_event: "Referral / event", grade_vacancy: "Openings by grade", re_enrollment: "Re-enrollment" },
+  channels: { text: "Text", call: "Call" },
+  statuses: { draft: "Draft", previewed: "Previewed", approved: "Approved", scheduled: "Scheduled", running: "Running", finished: "Finished", cancelled: "Cancelled" },
+  itemStatuses: { preview: "In preview", skipped: "Left out", queued: "Queued", sent: "Dispatched (simulated)", stopped: "Stopped", cancelled: "Cancelled" },
+  skipReasons: { opt_out: "Asked not to be contacted", do_not_call: "Do-not-call list", other_campaign: "Already in another campaign", no_voluntary_interest: "Referral without expressed interest" },
+  events: {
+    delivered: "Delivered", error: "Error", no_reply: "No reply", opt_out: "Asked to leave",
+    replied: "Replied", visit_scheduled: "Visit booked", not_interested: "Not interested", rescheduled: "Rescheduled", declined: "Declined", human_task: "Human task",
+    enrolled: "Enrollment confirmed", human_negotiation: "Human negotiation", closed: "Closed", new_interest: "New expression of interest",
+    interest_registered: "Interest recorded", reenrolled: "Re-enrollment confirmed", leaving_intent: "Intends to leave", referred_to_human: "Referred",
+    attempts_limit: "Attempt limit", deadline_passed: "Deadline passed",
+  },
+  errors: {
+    module_disabled: "Campaigns are off.", not_found: "Record not found.", invalid_state: "The campaign is not at the right step for this.",
+    preview_required: "Preview before approving.", approval_required: "The campaign must be approved before scheduling.", empty_preview: "The preview has nobody to contact.",
+    channel_not_allowed: "This playbook does not accept that channel.", call_not_allowed: "Calling requires outbound calls to be on.", deadline_passed: "The deadline has passed.",
+    unknown_contacts: "A contact in the list does not exist in this company.", invalid_outcome: "That result is not an exit of this playbook.", invalid_phone: "Invalid phone.", playbook_immutable: "The playbook cannot change after creation.",
+  },
+};
+export default campaigns;

@@ -73,7 +73,13 @@ const RECORD_SQL = `
              'opportunities', (select coalesce(json_agg(json_build_object('unit', o.unit, 'period', o.period, 'interest', o.interest, 'stage', o.stage, 'source', o.source, 'createdAt', o.created_at) order by o.created_at), '[]'::json)
                                  from funnel_opportunities o where o.contact_id = fc.id and o.organization_id = fc.organization_id),
              'responses', (select coalesce(json_agg(json_build_object('channel', r.channel, 'priority', r.priority, 'dueAt', r.due_at, 'closedAt', r.closed_at) order by r.created_at), '[]'::json)
-                             from lead_responses r where r.contact_id = fc.id and r.organization_id = fc.organization_id)
+                             from lead_responses r where r.contact_id = fc.id and r.organization_id = fc.organization_id),
+             'campaigns', (select coalesce(json_agg(json_build_object('campaign', k.name, 'playbook', k.playbook, 'channel', k.channel, 'status', i.status,
+                                 'reason', i.reason, 'skipReason', i.skip_reason, 'stopReason', i.stop_reason, 'attempts', i.attempts, 'createdAt', i.created_at,
+                                 'touches', (select coalesce(json_agg(json_build_object('channel', t.channel, 'simulated', t.simulated, 'at', t.at, 'result', t.result, 'outcome', t.outcome) order by t.at), '[]'::json)
+                                               from campaign_touches t where t.item_id = i.id and t.organization_id = i.organization_id)) order by i.created_at), '[]'::json)
+                             from campaign_items i join campaigns k on k.id = i.campaign_id and k.organization_id = i.organization_id
+                            where i.contact_id = fc.id and i.organization_id = fc.organization_id)
            )
       from funnel_contacts fc
      where fc.phone_e164 = $1

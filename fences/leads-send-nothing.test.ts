@@ -12,7 +12,13 @@ import { REPO_ROOT, expectClean, fixture, isSource, isTest, listFiles, read } fr
 /** Os arquivos do módulo: core, servidor, permissões, rotas e telas (painel e formulário público). */
 const MODULE = /^packages\/core\/src\/leads\.ts$|^apps\/panel\/src\/server\/(leads|lead-intake)\.ts$|^apps\/panel\/src\/ui\/lead-access\.ts$|\/api\/v1\/(leads|forms)\/|\/\(app\)\/leads\/|^apps\/panel\/src\/app\/forms\//;
 /** Fora do módulo, só estes podem citar os dados: apagar e exportar a pedido do titular. */
-const READERS = new Set(["packages/core/src/erasures.ts", "apps/panel/src/app/api/v1/privacy/export/route.ts"]);
+const READERS = new Set([
+  "packages/core/src/erasures.ts",
+  "apps/panel/src/app/api/v1/privacy/export/route.ts",
+  // Campanhas (RF-06, t830): só lê se a captura foi processada, para provar a manifestação voluntária
+  // de quem chegou por indicação. Não lê nem fecha a fila de resposta.
+  "packages/core/src/campaigns.ts",
+]);
 const TOUCHES = /\blead_(capture_settings|captures|responses)\b|\b(captureLead|retryLeadCaptures|leadOverview|closeLeadResponse|saveLeadSettings)\b/;
 
 const IMPORTS = /^(zod|react|node:crypto|\.{1,2}\/(?:.*\/)?(?:leads|lead-intake|lead-access|phone|types|with-org|context|api|api-auth|client-ip|rate-limit|kit|me|format|brand|errors|shell|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/leads)$/;
