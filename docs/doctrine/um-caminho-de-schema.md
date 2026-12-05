@@ -60,6 +60,13 @@ Dois retratos do mesmo schema só ficam iguais enquanto alguém lembra de atuali
   uma tabela inteira, diga no PR.
 - **Dado que deixa de fazer sentido.** Uma coluna nova com valor padrão errado para as linhas
   antigas passa em todo teste e quebra a instalação de alguém.
+- **Guarda que lê dado de tabela com RLS.** Toda tabela de produto tem `FORCE ROW LEVEL SECURITY`.
+  Uma migration que conta linhas para decidir se pode seguir (por exemplo, recusar apagar uma
+  coluna enquanto houver dado que depende dela) vê 0 linhas se o papel que a roda não tem
+  `BYPASSRLS` nem `app.organization_id`, e a guarda passa calada. Abra a migration com
+  `set local row_security = off;`: para esse papel o Postgres passa a recusar a consulta em vez
+  de filtrar. O ensaio como superusuário não pega esse caso; ensaie também com um papel sem
+  `BYPASSRLS`.
 
 ## Documentos relacionados
 
