@@ -25,6 +25,18 @@ export function agendaUnavailable(outcome: string, neverSay = "que está marcado
 }
 
 /**
+ * Outra reserva estava sendo gravada na mesma agenda e a espera passou do prazo: nada foi enviado à agenda.
+ * `done` é o particípio da ação ("marcado", "remarcado", "cancelado").
+ */
+export function agendaBusy(done: string): string {
+  return (
+    `Nada foi ${done}: a agenda estava ocupada gravando outra reserva e este pedido não chegou a ser enviado. Diga à pessoa que a agenda está ocupada ` +
+    "e peça um instante; você pode chamar a ferramenta de novo UMA vez, com os mesmos dados. Se repetir, ofereça anotar o pedido para a equipe retornar " +
+    `(create_task) ou transferir para uma pessoa (transfer_to_human). NÃO diga que foi ${done} nem que ficou pendente.`
+  );
+}
+
+/**
  * A consulta de horários deu ERRO (a agenda não respondeu, ou recusou o pedido): não é falta de vaga.
  * A fala diz isso em voz alta ao modelo, para ele nunca transformar erro em "não há horário".
  */

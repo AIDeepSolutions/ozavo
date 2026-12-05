@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
+import { agendaBusy, agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
+import { AgendaLockBusy } from "../connectors/agenda";
 import { defineTool } from "../define-tool";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
@@ -66,6 +67,7 @@ export function createAgendaRemarcar(deps: ToolDeps = {}) {
           data: { appointmentId: appointment.id, startsAt: appointment.startsAt },
         };
       } catch (error) {
+        if (error instanceof AgendaLockBusy) return { ok: false, message: agendaBusy("remarcado"), diagnostic: agendaFailureDiagnostic(error) };
         return { ok: false, message: agendaUnavailable("o horário não foi remarcado"), diagnostic: agendaFailureDiagnostic(error) };
       }
     },

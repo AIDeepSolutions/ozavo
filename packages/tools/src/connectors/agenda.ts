@@ -99,6 +99,17 @@ export class AgendaSlotTaken extends Error {
   }
 }
 
+/**
+ * Outra reserva desta empresa segurou a trava da agenda por mais tempo que o prazo de espera: nada foi enviado
+ * à agenda. A ferramenta diz isso em voz alta e não abre pendência; pendência é só para escrita que pode ter acontecido.
+ */
+export class AgendaLockBusy extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super("The agenda lock was busy for longer than the lock timeout; nothing was written", options);
+    this.name = "AgendaLockBusy";
+  }
+}
+
 /** Um tipo de atendimento que a agenda conhece, para o agente usar o nome certo. */
 export interface AgendaService {
   name: string;

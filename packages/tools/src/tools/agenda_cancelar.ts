@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
+import { agendaBusy, agendaFailureDiagnostic, agendaNotWired, agendaUnavailable } from "../agenda-speech";
 import { checkWriteAuthorization } from "../authorization";
+import { AgendaLockBusy } from "../connectors/agenda";
 import { defineTool } from "../define-tool";
 import { agendaAvailability, agendaOf, settingsAgendaDeps, type ToolDeps } from "../deps";
 
@@ -65,6 +66,7 @@ export function createAgendaCancelar(deps: ToolDeps = {}) {
           data: { appointmentId: input.appointment_id, startsAt: input.appointment_starts_at, cancelled: true },
         };
       } catch (error) {
+        if (error instanceof AgendaLockBusy) return { ok: false, message: agendaBusy("cancelado"), diagnostic: agendaFailureDiagnostic(error) };
         return { ok: false, message: agendaUnavailable("o compromisso não foi cancelado", "que foi cancelado"), diagnostic: agendaFailureDiagnostic(error) };
       }
     },
