@@ -1,0 +1,3 @@
+import type { IntegrationsDictionary } from "../pt-BR/integrations";
+const integrations: IntegrationsDictionary = { title: "Integration exceptions", lead: "Failures that need review, with reason and attempts.", empty: "No open exceptions.", reason: "Reason", attempts: "Attempts", checked: "checked", divergences: "divergences", reprocess: "Reprocess", discard: "Discard", discardReason: "Discard reason", reports: "Recent reconciliations", queued: "Queued for reprocessing", open: "Open", discarded: "Discarded", disabled: "The integration is disabled for this school." };
+export default integrations;

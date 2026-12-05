@@ -21,6 +21,7 @@ const common = {
     platformAudit: "Trilha da plataforma",
     platformSimulator: "Simulador de venda",
     audit: "Trilha de eventos",
+    integrations: "Exceções de integração",
     settings: "Configurações",
   },
   actions: {

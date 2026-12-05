@@ -23,6 +23,7 @@ const common: CommonDictionary = {
     platformAudit: "Platform audit trail",
     platformSimulator: "Sales simulator",
     audit: "Event trail",
+    integrations: "Integration exceptions",
     settings: "Settings",
   },
   actions: {
