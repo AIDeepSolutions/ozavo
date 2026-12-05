@@ -74,4 +74,14 @@ describe("collection screen", () => {
   it("keeps the first message free of balance, date, link and debt words in every language", () => {
     for (const dict of [ptBR, en, es]) expect(dict.identityMessage).not.toMatch(/[\d{}$€]|R\$|http|débit|dívida|debt|deuda|atras|overdue|venc|boleto|pag|pay|valor|amount/i);
   });
+
+  it("only renders a charge link that is https on the Asaas sandbox host", () => {
+    state.role = "owner"; state.enabled = true;
+    const debt = (id: string, chargeUrl: string) => ({ id, reference: id, name: "Pessoa fictícia", phone: "+5531999990000", dueOn: "2026-12-01", amountCents: 100, status: "open", suspension: null, chargeStatus: "pending", chargeUrl });
+    state.debts = [debt("OK-1", "https://sandbox.asaas.com/i/1"), debt("BAD-1", "javascript:alert(1)"), debt("BAD-2", "http://sandbox.asaas.com/i/2")];
+    const html = render();
+    expect(html).toContain('href="https://sandbox.asaas.com/i/1"');
+    expect(html).not.toContain("javascript:"); expect(html).not.toContain("http://sandbox");
+    state.debts = [];
+  });
 });

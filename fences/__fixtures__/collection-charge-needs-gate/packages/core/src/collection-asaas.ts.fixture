@@ -1,0 +1,4 @@
+import { asaasCollectionClient } from "./asaas-client";
+export const charge = (key: string) => asaasCollectionClient(key, "sandbox");
+async function requireCollectionReal(): Promise<void> {}
+export const later = requireCollectionReal;

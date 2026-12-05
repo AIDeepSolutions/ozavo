@@ -2,7 +2,7 @@
 // só as tabelas `collection_*`: não enfileira tarefa, não notifica, não liga e não envia nada
 // (cerca `collection-sends-nothing`). A fonte da verdade de pagamento é o arquivo da escola.
 import { z } from "zod";
-import { COLLECTION_DISCLAIMER_VERSION, collectionRulesSchema, collectionStep, suspensionOf, type CollectionDebtState, type CollectionRules, type CollectionStep, type CollectionSuspension } from "./collection-rules";
+import { COLLECTION_DISCLAIMER_VERSION, collectionInvoiceUrl, collectionRulesSchema, collectionStep, suspensionOf, type CollectionDebtState, type CollectionRules, type CollectionStep, type CollectionSuspension } from "./collection-rules";
 import { csvRecords } from "./funnel";
 import { toE164 } from "./phone";
 import type { OrgQuery } from "./types";
@@ -48,6 +48,8 @@ export async function saveCollectionSettings(q: OrgQuery, input: { enabled: bool
   // Desligado não guarda dado pessoal: os débitos saem inteiros (nome, telefone, referência, link,
   // valores), e a cascata leva o histórico e as tarefas. `collection_imports` fica: só contagens.
   const discardedDebts = input.enabled ? 0 : await q.exec("delete from collection_debts");
+  // O Recupera real depende do módulo ligado: desligar o módulo desliga a chave junto (os segredos ficam).
+  if (!input.enabled) await q.exec("update collection_real_settings set enabled = false, updated_at = $1 where enabled", [at]);
   return { ...(await collectionSettings(q)), discardedDebts };
 }
 
@@ -242,17 +244,21 @@ async function recordCollectionEvent(q: OrgQuery, debtId: string, kind: EventKin
     [q.organizationId, debtId, kind, at, actorId, extra.promisedOn ?? null, extra.amountCents ?? null]);
 }
 
-export interface CollectionDebt extends CollectionDebtState { id: string; reference: string; name: string; phone: string; amountCents: number; link: string | null; attempts: number }
+export interface CollectionDebt extends CollectionDebtState { id: string; reference: string; name: string; phone: string; amountCents: number; link: string | null; attempts: number;
+  /** Cobrança mais recente do Recupera real (sandbox), se houver. */
+  chargeStatus: "pending" | "received" | "overdue" | "refunded" | null; chargeUrl: string | null }
 const DEBTS_SQL = `
   select d.id, d.reference, d.guardian_name as name, d.phone_e164 as phone, d.due_on::text as "dueOn", d.amount_cents as "amountCents", d.status,
          d.payment_link as link, d.source_updated_at as "sourceUpdatedAt", d.divergent, d.disputed, d.agreement_pending as "agreementPending",
          d.promised_on::text as "promisedOn",
          exists (select 1 from do_not_call n where n.e164 = d.phone_e164) as excluded,
-         (select count(*)::int from collection_events e where e.debt_id = d.id and e.kind = 'attempt') as attempts
+         (select count(*)::int from collection_events e where e.debt_id = d.id and e.kind = 'attempt') as attempts,
+         (select c.status from collection_charges c where c.debt_id = d.id order by c.created_at desc, c.id limit 1) as "chargeStatus",
+         (select c.invoice_url from collection_charges c where c.debt_id = d.id order by c.created_at desc, c.id limit 1) as "chargeUrl"
     from collection_debts d where ($1::uuid is null or d.id = $1) order by d.due_on, d.reference`;
 
 async function loadDebts(q: OrgQuery, id: string | null = null): Promise<CollectionDebt[]> {
-  return (await q.many<CollectionDebt>(DEBTS_SQL, [id])).map((d) => ({ ...d, amountCents: Number(d.amountCents) }));
+  return (await q.many<CollectionDebt>(DEBTS_SQL, [id])).map((d) => ({ ...d, amountCents: Number(d.amountCents), chargeUrl: collectionInvoiceUrl(d.chargeUrl) }));
 }
 
 export interface CollectionTask { id: string; debtId: string; reference: string; reason: TaskReason; createdAt: Date }
@@ -372,6 +378,8 @@ export interface CollectionIndicators {
   /** Pagamento com contato, promessa ou acordo registrado antes. Associação no tempo, não causa. */
   associated: CollectionAmount;
   spontaneous: CollectionAmount;
+  /** Recupera real (sandbox): cobranças geradas e recebidas no período, e o que está em aberto agora. */
+  charges: { generated: CollectionAmount; received: CollectionAmount; open: CollectionAmount };
 }
 
 export async function collectionIndicators(q: OrgQuery, period: { from: string; until: string }, at: Date): Promise<CollectionIndicators> {
@@ -389,7 +397,18 @@ export async function collectionIndicators(q: OrgQuery, period: { from: string; 
       group by 1, 2`, [period.from, period.until]);
   const total = (kind: EventKind, associated?: boolean): CollectionAmount => rows.filter((r) => r.kind === kind && (associated === undefined || r.associated === associated))
     .reduce((sum, r) => ({ count: sum.count + r.count, amountCents: sum.amountCents + Number(r.amount) }), { count: 0, amountCents: 0 });
+  const charge = await q.one<{ generated: number; generated_cents: string; received: number; received_cents: string; open: number; open_cents: string }>(
+    `with zone as (select coalesce((select timezone from outbound_policy limit 1), 'America/Sao_Paulo') as name)
+     select count(*) filter (where (c.created_at at time zone zone.name)::date between $1::date and $2::date)::int as generated,
+            coalesce(sum(c.amount_cents) filter (where (c.created_at at time zone zone.name)::date between $1::date and $2::date), 0) as generated_cents,
+            count(*) filter (where c.status = 'received' and (c.received_at at time zone zone.name)::date between $1::date and $2::date)::int as received,
+            coalesce(sum(c.amount_cents) filter (where c.status = 'received' and (c.received_at at time zone zone.name)::date between $1::date and $2::date), 0) as received_cents,
+            count(*) filter (where c.status in ('pending','overdue'))::int as open,
+            coalesce(sum(c.amount_cents) filter (where c.status in ('pending','overdue')), 0) as open_cents
+       from zone left join collection_charges c on true`, [period.from, period.until]);
+  const amountOf = (count: number | undefined, cents: string | undefined): CollectionAmount => ({ count: count ?? 0, amountCents: Number(cents ?? 0) });
   return {
+    charges: { generated: amountOf(charge?.generated, charge?.generated_cents), received: amountOf(charge?.received, charge?.received_cents), open: amountOf(charge?.open, charge?.open_cents) },
     eligibleContacts: new Set(free.map((d) => d.phone)).size,
     overdueTrackedCents: debts.filter((d) => d.status !== "paid" && d.dueOn < today).reduce((sum, d) => sum + d.amountCents, 0),
     suspended: debts.length - free.length,
@@ -401,3 +420,6 @@ export async function collectionIndicators(q: OrgQuery, period: { from: string; 
     spontaneous: total("payment", false),
   };
 }
+
+/** Para `collection-asaas.ts` (o Recupera real) gravar no mesmo caminho do resto do módulo, sem copiar a regra. */
+export const collectionInternals = { requireEnabled, lock, localToday, openTask, recordCollectionEvent, loadDebts };

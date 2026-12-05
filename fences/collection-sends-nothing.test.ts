@@ -4,18 +4,24 @@
 //   nenhum arquivo do módulo importa o que sai da instalação, e nenhum outro lê os dados dele.
 // teto: confere texto de import e de chamada, não o grafo inteiro. Um nome novo de envio exportado
 //   por um dos módulos permitidos passaria; a lista de nomes aceitos do core cobre isso.
+//   t949: o Recupera real (collection-asaas.ts e o webhook) entra no módulo com exceção NOMEADA: só ele
+//   importa o cliente do Asaas (sandbox), e a cerca `collection-charge-needs-gate` cobra a chave e o gate.
+//   Nenhum arquivo do módulo importa envio de mensagem, ligação ou fila.
 // revisar em: 2027-03-04
 import { describe, it, expect } from "vitest";
 import { REPO_ROOT, expectClean, fixture, isSource, isTest, listFiles, read } from "./_lib";
 
 /** Os arquivos do módulo: o que é novo aqui entra pela primeira expressão. */
-const MODULE = /(^|\/)collection(-rules|-access)?\.tsx?$|\/api\/v1\/collection\/|\/\(app\)\/collection\//;
+const MODULE = /(^|\/)collection(-rules|-access|-asaas)?\.tsx?$|\/api\/v1\/collection\/|\/api\/v1\/webhooks\/asaas-recupera\/|\/\(app\)\/collection\//;
 /** Fora do módulo, só estes podem citar os dados: apagar e exportar a pedido do titular, e o índice. */
 const READERS = new Set(["packages/core/src/erasures.ts", "apps/panel/src/app/api/v1/privacy/export/route.ts"]);
-const TOUCHES = /\bcollection_(settings|imports|debts|events|tasks)\b|\b(previewCollectionPlan|collectionOverview|previewCollectionImport|confirmCollectionImport|recordCollectionAction)\b/;
+const TOUCHES = /\bcollection_(settings|imports|debts|events|tasks|charges|real_settings|asaas_events)\b|\b(previewCollectionPlan|collectionOverview|previewCollectionImport|confirmCollectionImport|recordCollectionAction)\b/;
 
-const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:collection(-rules|-access)?|funnel|phone|types|context|api|kit|live|me|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/collection)$/;
-const CORE_NAMES = /^(Collection[A-Za-z]*|COLLECTION_[A-Z_]+|collection[A-Za-z]*|(save|preview|confirm|record|close)Collection[A-Za-z]*)$/;
+const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:collection(-rules|-access|-link)?|funnel|phone|types|context|api|kit|live|me|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/collection)$/;
+const CORE_NAMES = /^(Collection[A-Za-z]*|COLLECTION_[A-Z_]+|collection[A-Za-z]*|(save|preview|confirm|record|close|generate|handle)Collection[A-Za-z]*)$/;
+/** A única exceção de import: o arquivo do Recupera real fala com o Asaas (sandbox), grava evento e decifra segredo. */
+const ASAAS_FILE = /(^|\/)collection-asaas\.ts$/;
+const ASAAS_IMPORTS = /^(node:crypto|\.\/(asaas-client|events|secrets|with-org))$/;
 const OUTWARD = /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|\.originate\s*\(|enqueueTask|recordEvent|WebhookEvent|sendMessage|XMLHttpRequest|sendBeacon|WebSocket|window\.open|mailto:|tel:|wa\.me|pg_notify|\b(notifications|tasks|follow_ups|calls)\s*\(|\b(from|into|update|join)\s+(notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+)\b/;
 
 const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -35,7 +41,7 @@ function check(root: string): string[] {
       if (from === "@ozavo/core") {
         const names = (match[1] ?? "").replace(/[{}]/g, "").split(",").map((n) => n.trim().replace(/^type\s+/, "")).filter(Boolean);
         for (const name of names) if (!CORE_NAMES.test(name)) violations.push(`${file}: importa \`${name}\` do core`);
-      } else if (!IMPORTS.test(from)) violations.push(`${file}: importa "${from}"`);
+      } else if (!IMPORTS.test(from) && !(ASAAS_FILE.test(file) && ASAAS_IMPORTS.test(from))) violations.push(`${file}: importa "${from}"`);
     }
   }
   return violations;
@@ -49,6 +55,7 @@ describe("collection-sends-nothing", () => {
   it("reprova envio dentro do módulo e leitura dos débitos por uma rotina", () => {
     expect(check(fixture("collection-sends-nothing"))).toEqual([
       "apps/routines/src/routines/dun.ts: lê ou aciona a cobrança fora do módulo",
+      'packages/core/src/collection-asaas.ts: importa "./send-gate"',
       "packages/core/src/collection.ts: usa algo que envia, liga, enfileira ou sai da instalação",
       'packages/core/src/collection.ts: importa "./queue"',
     ]);

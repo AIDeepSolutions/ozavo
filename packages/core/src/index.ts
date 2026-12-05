@@ -67,6 +67,7 @@ export * from "./real-send";
 export * from "./profiles";
 export * from "./collection-rules";
 export * from "./collection";
+export * from "./collection-asaas";
 export * from "./leads";
 export * from "./campaigns";
 export * from "./visits";

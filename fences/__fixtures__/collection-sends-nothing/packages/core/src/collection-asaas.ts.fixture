@@ -1,0 +1,3 @@
+import { checkSendAllowed } from "./send-gate";
+import { asaasCollectionClient } from "./asaas-client";
+export const x = [checkSendAllowed, asaasCollectionClient];

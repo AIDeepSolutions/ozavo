@@ -18,7 +18,7 @@ export function collectionHandle<S extends ZodType = ZodType<undefined>>(options
       return await fn(args);
     } catch (error) {
       if (!(error instanceof CollectionError)) throw error;
-      const status = error.message === "not_found" ? 404 : error.message.includes("csv") ? 400 : 409;
+      const status = error.message === "not_found" ? 404 : error.message.includes("csv") ? 400 : error.message === "asaas_unavailable" ? 502 : 409;
       throw new ApiError(status, error.message, "Collections refused the request.");
     }
   });
