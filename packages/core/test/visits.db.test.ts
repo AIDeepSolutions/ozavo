@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { createApiKey } from "../src/api-keys";
 import { countCallerData, eraseCaller } from "../src/erasures";
 import { confirmFunnelImport } from "../src/funnel";
 import type { OrgQuery } from "../src/types";
@@ -84,6 +85,16 @@ describe("reminder and confirmation (C1)", () => {
     expect(await queueAt(org, hours(24))).toEqual(["confirmation:scheduled:blocked@0h", "reminder:reminder_window:blocked@24h"]);
   });
 
+  it("blocks what would be sent to a contact who opted out only in the funnel (not on the do-not-call list)", async () => {
+    const org = await school();
+    const header = "nome,telefone,email,identificador,origem,estagio,interesse,ultimo_contato,base_contato,situacao,motivo_perda";
+    await run(org, (q) => confirmFunnelImport(q, `${header}\nResponsável Fictícia,+5531999990304,,id,site,qualified,1º ano,,consentimento,active,`, actor, at));
+    await run(org, (q) => q.exec("update funnel_contacts set opted_out = true where phone_e164 = '+5531999990304'"));
+    expect(await run(org, (q) => q.one("select count(*)::int as n from do_not_call where e164 = '+5531999990304'"))).toEqual({ n: 0 });
+    await book(org, "+5531999990304");
+    expect(await queueAt(org, hours(24))).toEqual(["confirmation:scheduled:blocked@0h", "reminder:reminder_window:blocked@24h"]);
+  });
+
   it("replays the same request key without a second visit, and refuses the key for another request", async () => {
     const org = await school();
     const first = await book(org, "+5531999990303", VISIT_AT, { requestKey: "crm-1" });
@@ -92,6 +103,52 @@ describe("reminder and confirmation (C1)", () => {
     await expect(book(org, "+5531999990303", hours(72), { requestKey: "crm-1" })).rejects.toThrow("idempotency_conflict");
     expect((await run(org, (q) => visitOverview(q, at))).visits).toHaveLength(1);
     expect(await queueAt(org, at)).toHaveLength(2);
+  });
+
+  it("refuses to replay the creation when the appointment reference differs, and replays when it is the same", async () => {
+    const org = await school();
+    const first = await book(org, "+5531999990305", VISIT_AT, { requestKey: "crm-ref", appointmentRef: "AG-1" });
+    expect((await book(org, "+5531999990305", VISIT_AT, { requestKey: "crm-ref", appointmentRef: "AG-1" })).replay).toBe(true);
+    expect(first.visit.appointmentRef).toBe("AG-1");
+    await expect(book(org, "+5531999990305", VISIT_AT, { requestKey: "crm-ref", appointmentRef: "AG-2" })).rejects.toThrow("idempotency_conflict");
+    await expect(book(org, "+5531999990305", VISIT_AT, { requestKey: "crm-ref" })).rejects.toThrow("idempotency_conflict");
+  });
+
+  it("refuses a request key across creating and reporting, in both directions", async () => {
+    const org = await school();
+    const { visit } = await book(org, "+5531999990306", VISIT_AT, { requestKey: "shared-1" });
+    // A chave da criação não serve para relatar.
+    await expect(report(org, visit.id, { status: "confirmed", requestKey: "shared-1" }, hours(1))).rejects.toThrow("idempotency_conflict");
+    // A chave de um relato não serve para criar.
+    await report(org, visit.id, { status: "confirmed", requestKey: "shared-2" }, hours(1));
+    await expect(book(org, "+5531999990307", VISIT_AT, { requestKey: "shared-2" })).rejects.toThrow("idempotency_conflict");
+    expect((await run(org, (q) => visitOverview(q, hours(1)))).visits).toHaveLength(1);
+  });
+});
+
+describe("funnel signature by API key (R2)", () => {
+  const header = "nome,telefone,email,identificador,origem,estagio,interesse,ultimo_contato,base_contato,situacao,motivo_perda";
+  async function keyedBooking(disable: boolean): Promise<{ stage: string; events: number }> {
+    const org = await school();
+    const phone = "+5531999990350";
+    await run(org, (q) => confirmFunnelImport(q, `${header}\nResponsável Fictícia,${phone},,id,site,qualified,1º ano,,consentimento,active,`, actor, at));
+    const creator = randomUUID();
+    await run(org, (q) => q.exec("insert into users (id,organization_id,name,email,password_hash,role) values ($1,$2,'Criador',$3,'x','owner')", [creator, org, `${creator}@example.com`]));
+    const key = await run(org, (q) => createApiKey(q, { name: "escola", scopes: ["visits:report"], createdBy: creator }, at));
+    if ("refused" in key) throw new Error("key refused");
+    if (disable) await run(org, (q) => q.exec("update users set disabled_at = $2 where id = $1", [creator, at]));
+    await run(org, (q) => createVisit(q, { guardianName: "Responsável Fictícia", phone, startsAt: VISIT_AT.toISOString(), requestKey: "k-r2" }, { apiKeyId: key.id }, at));
+    return (await run(org, (q) => q.one<{ stage: string; events: number }>(
+      `select o.stage, (select count(*)::int from funnel_stage_events e where e.opportunity_id = o.id and e.reason = 'visit_scheduled') as events
+         from funnel_opportunities o join funnel_contacts c on c.id = o.contact_id where c.phone_e164 = $1`, [phone]))) as { stage: string; events: number };
+  }
+
+  it("moves the funnel stage on behalf of the key's creator while the creator is active", async () => {
+    expect(await keyedBooking(false)).toEqual({ stage: "scheduled", events: 1 });
+  });
+
+  it("leaves the funnel stage alone when the key's creator was deactivated", async () => {
+    expect(await keyedBooking(true)).toEqual({ stage: "qualified", events: 0 });
   });
 });
 

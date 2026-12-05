@@ -178,7 +178,9 @@ async function syncFunnel(q: OrgQuery, opportunityId: string | null, status: Vis
 async function actorOf(q: OrgQuery, actor: VisitActor): Promise<string | null> {
   if (actor.userId) return actor.userId;
   if (!actor.apiKeyId) return null;
-  return (await q.one<{ createdBy: string | null }>(`select created_by as "createdBy" from api_keys where id=$1`, [actor.apiKeyId]))?.createdBy ?? null;
+  // Criador desativado não assina: sem criador ativo a etapa do funil não muda.
+  return (await q.one<{ createdBy: string }>(
+    `select k.created_by as "createdBy" from api_keys k join users u on u.id = k.created_by where k.id=$1 and u.disabled_at is null`, [actor.apiKeyId]))?.createdBy ?? null;
 }
 
 // --- visitas ----------------------------------------------------------------------------------
@@ -268,10 +270,13 @@ export async function createVisit(q: OrgQuery, input: VisitCreateInput, actor: V
     if (prior) {
       const visit = await loadVisit(q, prior.id);
       if (!visit) throw new VisitError("not_found");
-      const same = visit.phone === phone && visit.guardianName === name && visit.startsAt.getTime() === startsAt.getTime() && visit.opportunityId === opportunityId;
+      const same = visit.phone === phone && visit.guardianName === name && visit.startsAt.getTime() === startsAt.getTime() && visit.opportunityId === opportunityId
+        && visit.appointmentRef === (input.appointmentRef ?? null);
       if (!same) throw new VisitError("idempotency_conflict");
       return { visit, replay: true };
     }
+    // A chave já usada num relato (POST /visits/[id]) não vale para criar.
+    if (await q.one("select 1 as x from school_visit_events where request_key=$1", [input.requestKey])) throw new VisitError("idempotency_conflict");
   }
   const row = await q.one<{ id: string }>(
     `insert into school_visits (organization_id, opportunity_id, guardian_name, phone_e164, starts_at, appointment_ref, request_key, created_at, updated_at)
@@ -305,6 +310,8 @@ export async function reportVisit(q: OrgQuery, visitId: string, input: VisitRepo
   await settle(q, at);
   const startsAt = input.status === "scheduled" ? new Date(input.startsAt) : null;
   if (input.requestKey) {
+    // A chave já usada para criar uma visita (POST /visits) não vale para relatar.
+    if (await q.one("select 1 as x from school_visits where request_key=$1", [input.requestKey])) throw new VisitError("idempotency_conflict");
     const prior = await q.one<{ visitId: string; to: VisitStatus; startsAt: Date | null }>(
       `select visit_id as "visitId", to_status as "to", starts_at as "startsAt" from school_visit_events where request_key=$1`, [input.requestKey]);
     if (prior) {
