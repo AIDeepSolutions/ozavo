@@ -216,6 +216,10 @@ export async function requireSession(request: Request, deps: ServerDeps = server
   const session = await findSession(deps, readCookie(request, SESSION_COOKIE));
   if (!session) throw new ApiError(401, "unauthenticated", "Sign in to continue.");
   if (!roleAllows(session.role, capability)) throw new ApiError(403, "forbidden", "Your role does not have access to this.");
+  // Sessão de suporte (t954): dado pessoal e envio real são recusados, e toda mudança é registrada
+  // ANTES de rodar (se o registro falhar, a ação não acontece). Mora aqui, e não só em `handle`, para
+  // que nenhuma rota que pega sessão (gravação, SSE) escape da guarda (t969, A1 e A2).
+  if (session.support) await guardSupport(request, session, deps);
   return session;
 }
 
@@ -298,9 +302,7 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
       // O perfil já passou pela matriz em `requireSession`; `configure` é a regra da equipe.
       if (options.configure && isStaffRole(session.role)) requireRole(session);
       const params = (await context.params) ?? {};
-      // Sessão de suporte (t954): dado pessoal e envio real são recusados, e toda mudança é
-      // registrada ANTES de rodar (se o registro falhar, a ação não acontece).
-      if (session.support) await guardSupport(request, session, deps);
+      // A guarda do modo suporte já passou em `requireSession`.
       // Id malformado nunca chega ao banco: para quem chama, é só um registro que não existe.
       if (params.id !== undefined && !UUID.test(params.id)) throw new ApiError(404, "not_found", "Not found.");
       const base: Base<z.output<S>> = { request, session, params, body: await parseBody(request, options.body), url: new URL(request.url), deps };

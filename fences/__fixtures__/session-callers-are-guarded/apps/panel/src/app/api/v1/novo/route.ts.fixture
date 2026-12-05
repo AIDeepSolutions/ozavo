@@ -1,0 +1,2 @@
+import { findSession } from "../../../../server/context";
+export const GET = async () => findSession();

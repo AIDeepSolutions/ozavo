@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyRoute, supportRefusal } from "./support-policy";
+import { canonicalPath, classifyRoute, supportRefusal } from "./support-policy";
 
 const API = path.resolve(import.meta.dirname, "../app/api/v1");
 const routes = (readdirSync(API, { recursive: true }) as string[])
@@ -53,5 +53,17 @@ describe("política do modo suporte", () => {
     ["/api/v1/webhooks/asaas-recupera/org1", "POST", null],
   ])("%s %s → %s", (route, method, expected) => {
     expect(supportRefusal(route, method)).toBe(expected);
+  });
+});
+
+describe("caminho canônico (t969)", () => {
+  it("decodifica uma vez, e a classe é a do caminho decodificado", () => {
+    expect(canonicalPath("/api/v1/surveys/%69nvites")).toBe("/api/v1/surveys/invites");
+    expect(supportRefusal("/api/v1/surveys/%69nvites", "GET")).toBe(supportRefusal("/api/v1/surveys/invites", "GET"));
+  });
+
+  it.each(["/api/v1/a%2fb", "/api/v1/a%2Fb", "/api/v1/a%5cb", "/api/v1/a%ZZ", "/api/v1/%2569nvites", "/api/v1/./x", "/api/v1/../x", "/api//x"])("%s é ambíguo: sem canônico e recusado", (raw) => {
+    expect(canonicalPath(raw)).toBeNull();
+    expect(supportRefusal(raw, "GET")).toBe("protected_config");
   });
 });

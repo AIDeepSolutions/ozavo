@@ -237,7 +237,7 @@ export function startSupportSession(db: Db, platformId: string, actorUserId: str
     const standin = await q.one<{ id: string }>(
       `insert into users (organization_id, email, name, password_hash, role, disabled_at, support_standin)
        values ($1, $2, 'Suporte da plataforma', '!', 'admin', $3, true)
-       on conflict (organization_id) where support_standin do update set name = users.name returning id`,
+       on conflict (organization_id) where support_standin do update set name = users.name, role = 'admin', disabled_at = coalesce(users.disabled_at, $3) returning id`,
       [tenantId, `suporte+${tenantId}@support.invalid`, now],
     );
     if (!standin) throw new Error("support stand-in missing");

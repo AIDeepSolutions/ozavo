@@ -88,11 +88,30 @@ export function classifyRoute(path: string): RouteClass | null {
   return best?.routeClass ?? null;
 }
 
+/**
+ * O caminho como o roteador o entende: decodificado uma vez (`/surveys/%69nvites` é `/surveys/invites`).
+ * `null` quando é ambíguo e não se deve adivinhar: escape inválido, barra ou contrabarra escapada,
+ * segmento `.` ou `..`, barra dupla, ou escape que sobra depois de decodificar (escape duplo).
+ */
+export function canonicalPath(raw: string): string | null {
+  let path: string;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  if (/%2f/i.test(raw) || /%5c/i.test(raw) || path.includes("\\") || path.includes("%") || path.includes("//")) return null;
+  if (path.split("/").some((segment) => segment === "." || segment === "..")) return null;
+  return path;
+}
+
 export type SupportRefusal = "personal_data" | "real_send" | "protected_config";
 
 /** Por que a sessão de suporte não pode chamar esta rota, ou `null` se pode. */
-export function supportRefusal(path: string, method: string): SupportRefusal | null {
+export function supportRefusal(rawPath: string, method: string): SupportRefusal | null {
   const reads = method === "GET" || method === "HEAD";
+  const path = canonicalPath(rawPath);
+  if (path === null) return "protected_config";
   switch (classifyRoute(path)) {
     case "allow":
       return null;

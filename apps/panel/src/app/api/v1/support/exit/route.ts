@@ -14,4 +14,3 @@ export const POST = handle({}, async ({ request, deps, session }) => {
   const restored = back && back.support === null && back.userId === session.support.actorUserId ? saved : undefined;
   return new Reply({ returnTo: restored ? "/platform/tenants" : "/login" }, { "set-cookie": [restored ? sessionCookie(restored, deps) : supportCookie(SESSION_COOKIE, "", deps, 0), supportCookie(RETURN_COOKIE, "", deps, 0)] });
 });
-
