@@ -3,7 +3,9 @@ import type ptBR from "../pt-BR/collection";
 const collection: typeof ptBR = {
   title: "Collections", lead: "Imported debts, schedule preview and indicators. Nothing is sent, called or charged.",
   disclaimer: "Demonstration with test data — pending legal and privacy approval.",
-  noAccess: "Only an owner or admin can use collections.",
+  noAccess: "Only an owner, an admin or an enabled finance profile can see collections.",
+  readOnly: "Read only: finance sees debts, tasks and indicators. Turning on, importing, rules and records stay with an owner or admin.",
+  offReadOnly: "Collections are off. Only an owner or admin can turn them on.",
   offTitle: "Module is off for this company", accept: "I read the notice: I will use test data only, and real use depends on legal and privacy approval.",
   enable: "Turn demo on", disable: "Turn demo off",
   importTitle: "Import debts", importHint: "Up to 1,500 rows. situacao: aberto, pago or contestado. vencimento as dd/mm/yyyy or yyyy-mm-dd. atualizado_em in ISO 8601. https link. Use fictitious data only.",

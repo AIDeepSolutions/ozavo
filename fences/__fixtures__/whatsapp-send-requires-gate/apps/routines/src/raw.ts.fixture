@@ -1,0 +1,8 @@
+// Fixture: fala direto com o WAHA, por fora de sendWhatsApp.
+import { checkSendAllowed } from "@ozavo/core";
+import { wahaSendText } from "@ozavo/tools/waha";
+
+export async function raw(options: never): Promise<void> {
+  void checkSendAllowed;
+  await wahaSendText(options, "s1", "5531900000000@c.us", "Oi");
+}

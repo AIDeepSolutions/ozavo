@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { phoneOfWhatsAppId } from "@ozavo/core";
+import { assertSendPermit, consumeSendPermit, phoneOfWhatsAppId, type SendPermit } from "@ozavo/core";
 
 /**
  * Cliente do WAHA, o serviço da própria instalação que mantém a sessão do WhatsApp lido por
@@ -181,7 +181,10 @@ export async function wahaCheckExists(options: WahaOptions, name: string, e164: 
   return result.chatId;
 }
 
-export async function wahaSendText(options: WahaOptions, name: string, chatId: string, text: string): Promise<void> {
+/** Exige o passe do portão: a sessão `name` tem de ser a da organização dele. O passe é gasto aqui. */
+export async function wahaSendText(options: WahaOptions, name: string, chatId: string, text: string, permit: SendPermit): Promise<void> {
+  if (name !== wahaSessionName(permit.organizationId)) throw new Error("Send refused: the permit is for another organization");
+  consumeSendPermit(permit, "whatsapp", permit.organizationId);
   await call(options, "/api/sendText", anyObject, { method: "POST", body: { session: name, chatId, text } });
 }
 
@@ -194,7 +197,9 @@ export async function wahaSendText(options: WahaOptions, name: string, chatId: s
  * para o número como ele é, e quem chama fica sabendo por `addressVerified: false`. Chave
  * recusada, WAHA fora do ar e resposta fora do contrato continuam sendo falha.
  */
-export async function sendViaWaha(options: WahaOptions, name: string, message: { to: string; text: string }): Promise<{ addressVerified: boolean }> {
+export async function sendViaWaha(options: WahaOptions, name: string, message: { to: string; text: string }, permit: SendPermit): Promise<{ addressVerified: boolean }> {
+  assertSendPermit(permit, "whatsapp", message.to, permit.organizationId);
+  if (name !== wahaSessionName(permit.organizationId)) throw new Error("Send refused: the permit is for another organization");
   const session = await wahaGetSession(options, name);
   if (session?.status !== "WORKING") {
     throw new WahaError("session_not_working", `The WhatsApp number of this installation is not connected (session is ${session?.status ?? "missing"}): connect it in Settings → WhatsApp`);
@@ -210,6 +215,6 @@ export async function sendViaWaha(options: WahaOptions, name: string, message: {
     addressVerified = false;
   }
   if (chatId === null) throw new WahaError("number_not_on_whatsapp", `${message.to} is not on WhatsApp`);
-  await wahaSendText(options, name, chatId, message.text);
+  await wahaSendText(options, name, chatId, message.text, permit);
   return { addressVerified };
 }

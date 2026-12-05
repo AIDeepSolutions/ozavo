@@ -1,4 +1,4 @@
-import { readTenantProfile, toE164, type Clock, type OrgQuery } from "@ozavo/core";
+import { isWithinLocalWindow, readTenantProfile, toE164, type Clock, type OrgQuery } from "@ozavo/core";
 
 export type OutboundRefusalCode = "tenant_suspended" | "outbound_disabled" | "outside_window" | "do_not_call" | "daily_cap_reached" | "attempts_exhausted";
 export type OutboundDecision = { allowed: true } | { allowed: false; code: OutboundRefusalCode; message: string };
@@ -13,18 +13,6 @@ interface PolicyRow {
 }
 
 const refuse = (code: OutboundRefusalCode, message: string): OutboundDecision => ({ allowed: false, code, message });
-
-const minutesOf = (time: string): number => {
-  const [hours = "0", minutes = "0"] = time.split(":");
-  return Number(hours) * 60 + Number(minutes);
-};
-
-/** Minutos desde a meia-noite no fuso da política. Nunca o fuso da máquina. */
-function localMinutes(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(at);
-  const part = (type: string): number => Number(parts.find((candidate) => candidate.type === type)?.value ?? 0);
-  return part("hour") * 60 + part("minute");
-}
 
 /**
  * Toda ligação feita pelo agente passa por aqui antes de existir. As contagens leem `calls`:
@@ -50,12 +38,8 @@ export async function checkOutboundAllowed(q: OrgQuery, toE164Input: string, clo
   if (blocked) return refuse("do_not_call", `${to} is on the do-not-call list.`);
 
   const now = clock.now();
-  const minute = localMinutes(now, policy.timezone);
-  const start = minutesOf(policy.window_start);
-  const end = minutesOf(policy.window_end);
-  // Janela que atravessa a meia-noite (22:00 às 06:00) vale nas duas pontas.
-  const inWindow = start <= end ? minute >= start && minute < end : minute >= start || minute < end;
-  if (!inWindow) {
+  // Janela que atravessa a meia-noite (22:00 às 06:00) vale nas duas pontas; a conta é a do portão de mensagens.
+  if (!isWithinLocalWindow(now, policy.window_start, policy.window_end, policy.timezone)) {
     return refuse("outside_window", `Outbound calls are allowed from ${policy.window_start.slice(0, 5)} to ${policy.window_end.slice(0, 5)} (${policy.timezone}).`);
   }
 

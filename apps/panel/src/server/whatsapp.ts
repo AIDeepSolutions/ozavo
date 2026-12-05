@@ -1,6 +1,6 @@
-import { enqueueTask, withOrg, type OrgQuery } from "@ozavo/core";
+import { checkSendAllowed, enqueueTask, withOrg, type OrgQuery } from "@ozavo/core";
 import { loadWhatsAppConnector, sendWhatsApp } from "@ozavo/tools/whatsapp";
-import { WahaError, sendViaWaha, wahaEnsureSession, wahaGetQr, wahaGetSession, wahaLogoutSession, wahaSessionName, wahaStartSession, wahaStopSession, type WahaSession } from "@ozavo/tools/waha";
+import { WahaError, wahaEnsureSession, wahaGetQr, wahaGetSession, wahaLogoutSession, wahaSessionName, wahaStartSession, wahaStopSession, type WahaSession } from "@ozavo/tools/waha";
 import { z } from "zod";
 import en from "../i18n/en/whatsapp";
 import es from "../i18n/es/whatsapp";
@@ -299,16 +299,22 @@ async function setServiceWanted(q: OrgQuery, session: Session, wanted: boolean, 
 export async function sendTest(deps: ServerDeps, session: Session, to: string | null, locale: Locale): Promise<{ to: string; addressVerified: boolean }> {
   if (!to) throw new ApiError(400, "whatsapp_contact_required", "Save your own WhatsApp number in My contact first.");
   const text = TEST_MESSAGE[locale];
-  const connector = await withOrg(deps.db, session.organizationId, (q) => loadWhatsAppConnector(q, deps.secretKey));
+  // O teste passa pelo mesmo portão de todo envio (opt-out e lista de não contatar valem até para
+  // o número da própria equipe).
+  const { connector, gate } = await withOrg(deps.db, session.organizationId, async (q) => ({
+    connector: await loadWhatsAppConnector(q, deps.secretKey),
+    gate: await checkSendAllowed(q, to, "whatsapp", deps.clock),
+  }));
+  if (!gate.allowed) throw new ApiError(409, "whatsapp_send_blocked", `refused by send gate (${gate.code}): ${gate.message}`);
   if (connector !== null && connector.type !== "waha") {
     try {
-      const { addressVerified } = await sendWhatsApp(connector, { to, text }, { fetch: deps.fetch, lookup: deps.lookup });
+      const { addressVerified } = await sendWhatsApp(connector, { to, text }, gate.permit, { fetch: deps.fetch, lookup: deps.lookup });
       return { to, addressVerified };
     } catch (error) {
       // Recusa do destino é frase da tela; o detalhe técnico vai junto e fica no log.
       throw new ApiError(502, "whatsapp_connector_refused", error instanceof Error ? error.message : String(error));
     }
   }
-  const { addressVerified } = await waha(() => sendViaWaha(deps.waha, wahaSessionName(session.organizationId), { to, text }));
+  const { addressVerified } = await waha(() => sendWhatsApp({ type: "waha", session: wahaSessionName(session.organizationId) }, { to, text }, gate.permit, { waha: deps.waha }));
   return { to, addressVerified };
 }

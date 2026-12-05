@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { encryptSecret, withSystem, type ApprovalOutcome, type Db } from "@ozavo/core";
+import { checkSendAllowed, encryptSecret, withSystem, type ApprovalOutcome, type Db, type OrgQuery, type SendPermit } from "@ozavo/core";
 import { createCall, createOrganization } from "../../core/test/helpers";
 import { autoCommitOrgQuery } from "../src/org-query";
 import type { ToolContext } from "../src/types";
@@ -191,4 +191,15 @@ export async function seedCallerHistory(
     }
     return ids;
   });
+}
+
+/**
+ * Passe do portão de envio para um teste sem banco: um `OrgQuery` vazio da organização `organizationId` (sem opt-out, sem lista de
+ * não contatar, sem equipe, política padrão) e o relógio às 12:00 de Brasília, dentro da janela.
+ */
+export async function permitFor(to: string, organizationId: string = randomUUID()): Promise<SendPermit> {
+  const empty: OrgQuery = { organizationId, one: async () => null, many: async () => [], exec: async () => 0 };
+  const decision = await checkSendAllowed(empty, to, "whatsapp", { now: () => t0 });
+  if (!decision.allowed) throw new Error(`test permit refused: ${decision.code}`);
+  return decision.permit;
 }

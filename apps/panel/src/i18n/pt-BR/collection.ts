@@ -1,7 +1,9 @@
 const collection = {
   title: "Cobrança", lead: "Débitos importados, prévia da régua e indicadores. Nada é enviado, ligado ou cobrado.",
   disclaimer: "Demonstração com dados de teste — depende de aprovação jurídica e de privacidade.",
-  noAccess: "Só dono ou administrador usa a cobrança.",
+  noAccess: "Só dono, administrador ou o financeiro habilitado vê a cobrança.",
+  readOnly: "Somente leitura: o financeiro vê débitos, tarefas e indicadores. Ligar, importar, regras e registros ficam com dono ou administrador.",
+  offReadOnly: "A cobrança está desligada. Só dono ou administrador pode ligar.",
   offTitle: "Módulo desligado nesta empresa", accept: "Li o aviso: vou usar somente dados de teste, e o uso real depende de aprovação jurídica e de privacidade.",
   enable: "Ligar demonstração", disable: "Desligar demonstração",
   importTitle: "Importar débitos", importHint: "Até 1.500 linhas. Situação: aberto, pago ou contestado. Vencimento em dd/mm/aaaa ou aaaa-mm-dd. atualizado_em em ISO 8601. Link em https. Use somente dados fictícios.",

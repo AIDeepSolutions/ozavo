@@ -15,4 +15,17 @@ describe("menu dos perfis da escola", () => {
     expect(profileSeesItem({ role: "finance" }, "calls")).toBe(false);
     expect(profileSeesItem({ role: "commercial", salesSimulator: true }, "calls")).toBe(false);
   });
+
+  it("o financeiro só vê a cobrança com o perfil habilitado; nenhum outro perfil a vê", () => {
+    expect(profileSeesItem({ role: "finance", financeEnabled: true }, "collection")).toBe(true);
+    expect(profileSeesItem({ role: "finance", financeEnabled: false }, "collection")).toBe(false);
+    expect(profileSeesItem({ role: "finance" }, "collection")).toBe(false);
+    expect(profileSeesItem({ role: "finance", financeEnabled: true }, "finops")).toBe(true);
+    for (const role of ["manager", "attendant", "auditor", "commercial"] as const) expect(profileSeesItem({ role, financeEnabled: true }, "collection")).toBe(false);
+  });
+
+  it("só o gestor, entre os perfis da escola, vê a pesquisa de satisfação no menu", () => {
+    expect(profileSeesItem({ role: "manager" }, "surveys")).toBe(true);
+    for (const role of ["attendant", "finance", "auditor", "commercial"] as const) expect(profileSeesItem({ role }, "surveys")).toBe(false);
+  });
 });

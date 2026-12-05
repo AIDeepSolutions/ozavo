@@ -65,10 +65,58 @@ const RECORD_SQL = `
            )
       from collection_debts b
      where b.phone_e164 = $1
+    union all
+    select fc.created_at, null, 6, 0,
+           json_build_object(
+             'type', 'funnel_contact', 'contact', fc.id, 'name', fc.name, 'phone', fc.phone_e164, 'email', fc.email,
+             'source', fc.source, 'contactBasis', fc.contact_basis, 'optedOut', fc.opted_out, 'createdAt', fc.created_at,
+             'opportunities', (select coalesce(json_agg(json_build_object('unit', o.unit, 'period', o.period, 'interest', o.interest, 'stage', o.stage, 'source', o.source, 'createdAt', o.created_at) order by o.created_at), '[]'::json)
+                                 from funnel_opportunities o where o.contact_id = fc.id and o.organization_id = fc.organization_id),
+             'responses', (select coalesce(json_agg(json_build_object('channel', r.channel, 'priority', r.priority, 'dueAt', r.due_at, 'closedAt', r.closed_at) order by r.created_at), '[]'::json)
+                             from lead_responses r where r.contact_id = fc.id and r.organization_id = fc.organization_id),
+             'campaigns', (select coalesce(json_agg(json_build_object('campaign', k.name, 'playbook', k.playbook, 'channel', k.channel, 'status', i.status,
+                                 'reason', i.reason, 'skipReason', i.skip_reason, 'stopReason', i.stop_reason, 'attempts', i.attempts, 'createdAt', i.created_at,
+                                 'touches', (select coalesce(json_agg(json_build_object('channel', t.channel, 'simulated', t.simulated, 'at', t.at, 'result', t.result, 'outcome', t.outcome) order by t.at), '[]'::json)
+                                               from campaign_touches t where t.item_id = i.id and t.organization_id = i.organization_id)) order by i.created_at), '[]'::json)
+                             from campaign_items i join campaigns k on k.id = i.campaign_id and k.organization_id = i.organization_id
+                            where i.contact_id = fc.id and i.organization_id = fc.organization_id),
+             'retention', json_build_object(
+               'feedback', (select coalesce(json_agg(json_build_object('source', f.source, 'survey', s.name, 'answers', f.answers, 'comment', f.comment, 'signal', f.signal, 'createdAt', f.created_at) order by f.created_at), '[]'::json)
+                              from contact_feedback f left join surveys s on s.id = f.survey_id and s.organization_id = f.organization_id
+                             where f.contact_id = fc.id and f.organization_id = fc.organization_id),
+               'tasks', (select coalesce(json_agg(json_build_object('kind', t.kind, 'reason', t.reason, 'rating', t.rating, 'questionId', t.question_id, 'summary', t.summary, 'status', t.status, 'createdAt', t.created_at, 'closedAt', t.closed_at) order by t.created_at), '[]'::json)
+                           from retention_tasks t where t.contact_id = fc.id and t.organization_id = fc.organization_id),
+               'invites', (select coalesce(json_agg(json_build_object('survey', s.name, 'status', i.status, 'skipReason', i.skip_reason, 'createdAt', i.created_at) order by i.created_at), '[]'::json)
+                             from survey_invites i join surveys s on s.id = i.survey_id and s.organization_id = i.organization_id
+                            where i.contact_id = fc.id and i.organization_id = fc.organization_id))
+           )
+      from funnel_contacts fc
+     where fc.phone_e164 = $1
+    union all
+    select lc.received_at, null, 7, 0,
+           json_build_object(
+             'type', 'lead_capture', 'capture', lc.id, 'channel', lc.channel, 'status', lc.status, 'phone', lc.phone_e164,
+             'source', lc.source, 'campaign', lc.campaign, 'utm', lc.utm, 'contactBasis', lc.contact_basis,
+             'consentVersion', lc.consent_version, 'payload', lc.payload, 'receivedAt', lc.received_at
+           )
+      from lead_captures lc
+     where lc.phone_e164 = $1
+    union all
+    select v.created_at, null, 8, 0,
+           json_build_object(
+             'type', 'school_visit', 'visit', v.id, 'name', v.guardian_name, 'phone', v.phone_e164, 'startsAt', v.starts_at,
+             'appointmentRef', v.appointment_ref, 'status', v.status, 'createdAt', v.created_at, 'updatedAt', v.updated_at,
+             'history', (select coalesce(json_agg(json_build_object('from', e.from_status, 'to', e.to_status, 'startsAt', e.starts_at, 'at', e.at) order by e.at), '[]'::json)
+                           from school_visit_events e where e.visit_id = v.id and e.organization_id = v.organization_id),
+             'simulatedQueue', (select coalesce(json_agg(json_build_object('kind', m.kind, 'reason', m.reason, 'dueAt', m.due_at, 'status', m.status) order by m.due_at), '[]'::json)
+                           from school_visit_messages m where m.visit_id = v.id and m.organization_id = v.organization_id)
+           )
+      from school_visits v
+     where v.phone_e164 = $1
   )
   select line from record order by sort_at, call_id nulls last, rank, seq`;
 
-type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" | "collection_debt" } & Record<string, unknown>;
+type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" | "collection_debt" | "funnel_contact" | "lead_capture" | "school_visit" } & Record<string, unknown>;
 
 /**
  * Exporta a ficha de um telefone como NDJSON e registra quem exportou, de qual telefone e quando,
@@ -83,7 +131,7 @@ export const POST = handle({ body: z.object({ phone }), configure: true }, async
     if (line.type === "call") line.recording = await access(recordingPath(deps.recordingsDir, q.organizationId, String(line.call))).then(() => true, () => false);
   }
   const count = (type: Line["type"]): number => lines.filter((line) => line.type === type).length;
-  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}) };
+  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}), ...(count("funnel_contact") > 0 ? { contacts: count("funnel_contact"), leadCaptures: count("lead_capture") } : {}), ...(count("school_visit") > 0 ? { visits: count("school_visit") } : {}) };
   await recordOrgEvent(q, "caller_data_exported", { phone: body.phone, ...counts }, now, session.userId);
   return { phone: body.phone, exportedAt: now, counts, content: lines.map((line) => `${JSON.stringify(line)}\n`).join("") };
 });

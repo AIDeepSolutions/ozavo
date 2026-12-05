@@ -7,7 +7,7 @@ import es from "../../../i18n/es/collection";
 import { fill } from "../../../i18n/locales";
 import { useDict, useLocale } from "../../../i18n/provider";
 import { ApiFailure, api, useApi } from "../../../ui/api";
-import { canUseCollection } from "../../../ui/collection-access";
+import { canOperateCollection, seesCollection } from "../../../ui/collection-access";
 import { useNow } from "../../../ui/live";
 import { useMe } from "../../../ui/me";
 import { Button, Field, Notice, PageHeader, Panel, Select, TextArea, TextInput } from "../../../ui/kit";
@@ -31,15 +31,19 @@ const money = (cents: number, locale: string): string => new Intl.NumberFormat(l
 
 export default function CollectionPage() {
   const t = useDict(ptBR, en, es);
-  const allowed = canUseCollection(useMe()?.role);
+  const me = useMe();
+  const allowed = seesCollection(me);
+  // O financeiro (RF-11) só vê: nenhum botão de ligar, importar, prévia, regra ou registro.
+  const operates = allowed && canOperateCollection(me?.role);
   const overview = useApi<CollectionOverview>(allowed ? "/collection" : null);
   const data = overview.data;
   return <>
     <PageHeader title={t.title} lead={t.lead} />
     <Notice tone="warn">{t.disclaimer}</Notice>
     {!allowed ? <Notice>{t.noAccess}</Notice> : null}
-    {data && !data.settings.enabled ? <Enable version={data.settings.disclaimerVersion} reload={overview.reload} /> : null}
-    {data?.settings.enabled ? <>
+    {allowed && !operates ? <Notice>{t.readOnly}</Notice> : null}
+    {data && !data.settings.enabled ? operates ? <Enable version={data.settings.disclaimerVersion} reload={overview.reload} /> : <Notice>{t.offReadOnly}</Notice> : null}
+    {data?.settings.enabled ? operates ? <>
       <Import reload={overview.reload} />
       <Plan reload={overview.reload} />
       <Tasks data={data} reload={overview.reload} />
@@ -47,6 +51,10 @@ export default function CollectionPage() {
       <Indicators />
       <Rules rules={data.settings.rules} reload={overview.reload} />
       <Disable reload={overview.reload} />
+    </> : <>
+      <Tasks data={data} />
+      <Debts data={data} />
+      <Indicators />
     </> : null}
   </>;
 }
@@ -105,26 +113,28 @@ function Plan({ reload }: { reload(): void }) {
   </Panel>;
 }
 
-function Tasks({ data, reload }: { data: CollectionOverview; reload(): void }) {
+/** Sem `reload`, só leitura: a lista sem os botões de concluir e de devolver à régua. */
+function Tasks({ data, reload }: { data: CollectionOverview; reload?: () => void }) {
   const t = useDict(ptBR, en, es); const action = useRun();
-  const close = (id: string, release: boolean) => action.run(async () => { await api(`/collection/tasks/${id}`, { body: { release } }); reload(); });
+  const close = (id: string, release: boolean) => action.run(async () => { await api(`/collection/tasks/${id}`, { body: { release } }); reload?.(); });
   return <Panel title={t.tasksTitle}>
     {data.tasks.length === 0 ? <p>{t.tasksEmpty}</p> : null}
     {data.tasks.map((task) => <div key={task.id} className="flex flex-wrap items-center gap-3"><span>{task.reference} · {t.suspensions[task.reason]}</span>
-      <Button busy={action.busy} onClick={() => close(task.id, false)}>{t.close}</Button>
-      {task.reason !== "paid" && task.reason !== "stale" ? <Button busy={action.busy} onClick={() => close(task.id, true)}>{t.release}</Button> : null}
+      {reload ? <Button busy={action.busy} onClick={() => close(task.id, false)}>{t.close}</Button> : null}
+      {reload && task.reason !== "paid" && task.reason !== "stale" ? <Button busy={action.busy} onClick={() => close(task.id, true)}>{t.release}</Button> : null}
     </div>)}
     {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
   </Panel>;
 }
 
-function Debts({ data, reload }: { data: CollectionOverview; reload(): void }) {
+/** Sem `reload`, só leitura: os débitos sem o formulário de registro. */
+function Debts({ data, reload }: { data: CollectionOverview; reload?: () => void }) {
   const t = useDict(ptBR, en, es); const locale = useLocale();
   return <Panel title={t.debtsTitle}>
     {data.debts.length === 0 ? <p>{t.empty}</p> : null}
     {data.debts.map((debt) => <div key={debt.id} className="grid gap-2 border-t border-line pt-3">
       <p><strong>{debt.reference}</strong> · {t.responsible}: {debt.name} · {t.dueOn}: {debt.dueOn} · {t.amount}: {money(debt.amountCents, locale)} · {t.situation}: {t.debtStatuses[debt.status]}{debt.suspension ? ` · ${t.suspensions[debt.suspension]}` : null}</p>
-      {debt.status !== "paid" ? <Record id={debt.id} reload={reload} /> : null}
+      {reload && debt.status !== "paid" ? <Record id={debt.id} reload={reload} /> : null}
     </div>)}
   </Panel>;
 }

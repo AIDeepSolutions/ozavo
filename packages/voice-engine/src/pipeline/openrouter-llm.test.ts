@@ -441,8 +441,14 @@ describe("corrida entre provedores e disjuntor (ligação de 25/11: o Together e
     const server = await startFakeSse((_request, reply) => reply.write({ provider: "Together", choices: [{ delta: { content: "Oi" }, finish_reason: null }] }));
     stops.push(() => server.stop());
     const abort = new AbortController();
-    setTimeout(() => abort.abort(), 80);
-    const events = await collect(streamChatResilient({ apiKey: "k", baseUrl: server.url, messages, tools: [], profile, signal: abort.signal }));
+    // O corte vem depois do primeiro pedaço ouvido, e não de um relógio: sob carga o relógio chegava antes.
+    const events: LlmEvent[] = [];
+    // Prazo do primeiro pedaço folgado pelo mesmo motivo: o que se prova aqui é o corte, não a troca de provedor.
+    for await (const event of streamChatResilient({ apiKey: "k", baseUrl: server.url, messages, tools: [], profile: { ...profile, firstTokenTimeoutMs: 5000 }, signal: abort.signal })) {
+      events.push(event);
+      if (event.type === "text") abort.abort();
+    }
+    expect(events[0]).toMatchObject({ type: "text" });
     expect(events.filter((event) => event.type === "usage")).toHaveLength(1);
     expect(events.some((event) => event.type === "retry")).toBe(false);
   });

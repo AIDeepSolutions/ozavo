@@ -247,6 +247,12 @@ interface HandleOptions<S extends ZodType, R> {
   after?: (result: R, args: AfterArgs<z.output<S>>) => Promise<unknown>;
 }
 
+/** Se a organização habilitou o perfil financeiro (`FINANCE_PROFILE_SETTING`). Ausente vale desligado. */
+export async function financeProfileEnabled(q: OrgQuery): Promise<boolean> {
+  const enabled = await q.one<{ value: unknown }>("select value from settings where key = $1", [FINANCE_PROFILE_SETTING]);
+  return enabled?.value === true;
+}
+
 /** Embrulha uma rota autenticada: sessão, papel, entrada validada, `withOrg` e envelope de resposta. */
 export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
   options: HandleOptions<S, R>,
@@ -273,8 +279,7 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
         }
         // O financeiro só vê cobrança quando a organização habilitou.
         if (session.role === "finance" && options.capability === "billing.read") {
-          const enabled = await q.one<{ value: unknown }>("select value from settings where key = $1", [FINANCE_PROFILE_SETTING]);
-          if (enabled?.value !== true) throw new ApiError(403, "profile_disabled", "The finance profile is not enabled for this organization.");
+          if (!(await financeProfileEnabled(q))) throw new ApiError(403, "profile_disabled", "The finance profile is not enabled for this organization.");
         }
         return fn({ ...base, q });
       });

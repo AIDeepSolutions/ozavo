@@ -46,7 +46,7 @@ interface NotesRetention {
 interface Exported {
   phone: string;
   exportedAt: string;
-  counts: { calls: number; events: number; doNotCall: boolean; followUps: number; notes: number; debts?: number };
+  counts: { calls: number; events: number; doNotCall: boolean; followUps: number; notes: number; debts?: number; visits?: number };
   content: string;
 }
 
@@ -59,6 +59,7 @@ interface ErasureCounts {
   notes: number;
   recordings: number;
   debts?: number;
+  visits?: number;
 }
 interface ErasurePreview extends ErasureCounts {
   phone: string;
@@ -66,11 +67,11 @@ interface ErasurePreview extends ErasureCounts {
 }
 
 const numberOf = (value: unknown): number => (typeof value === "number" ? value : 0);
-const hasRecord = (counts: Exported["counts"]): boolean => counts.calls > 0 || counts.doNotCall || counts.followUps > 0 || counts.notes > 0 || (counts.debts ?? 0) > 0;
-const hasErasable = (counts: ErasureCounts): boolean => counts.calls + counts.followUps + counts.notifications + counts.approvals + counts.notes + counts.recordings + (counts.debts ?? 0) > 0;
+const hasRecord = (counts: Exported["counts"]): boolean => counts.calls > 0 || counts.doNotCall || counts.followUps > 0 || counts.notes > 0 || (counts.debts ?? 0) > 0 || (counts.visits ?? 0) > 0;
+const hasErasable = (counts: ErasureCounts): boolean => counts.calls + counts.followUps + counts.notifications + counts.approvals + counts.notes + counts.recordings + (counts.debts ?? 0) + (counts.visits ?? 0) > 0;
 
-const countsLine = ({ calls, events, followUps, notifications, approvals, notes, recordings, debts }: ErasureCounts, t: PrivacyDictionary): string =>
-  fill(t.erasureCounts, { calls, events, followUps, notifications, approvals, notes, recordings }) + (debts ? ` ${fill(t.erasureDebts, { debts })}` : "");
+const countsLine = ({ calls, events, followUps, notifications, approvals, notes, recordings, debts, visits }: ErasureCounts, t: PrivacyDictionary): string =>
+  fill(t.erasureCounts, { calls, events, followUps, notifications, approvals, notes, recordings }) + (debts ? ` ${fill(t.erasureDebts, { debts })}` : "") + (visits ? ` ${fill(t.erasureVisits, { visits })}` : "");
 
 /**
  * O que a tela recusa antes de mandar: fora de 30 a 365, ou acima do prazo de guarda das conversas
