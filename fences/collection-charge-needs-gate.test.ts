@@ -26,7 +26,8 @@ function check(root: string): string[] {
     if (!/\basaasCollectionClient\b/.test(source)) continue;
     if (file !== CHARGER) { violations.push(`${file}: só ${CHARGER} chama o cliente da cobrança do Recupera`); continue; }
     const call = source.search(/\basaasCollectionClient\s*\(/);
-    const gate = source.search(/\brequireCollectionReal\s*\(/);
+    // A CHAMADA (`await requireCollectionReal(`), e não a declaração da função, que sempre vem antes.
+    const gate = source.search(/\bawait\s+requireCollectionReal\s*\(/);
     if (gate === -1 || gate > call) violations.push(`${file}: chama o Asaas antes de \`requireCollectionReal\``);
   }
   return violations;

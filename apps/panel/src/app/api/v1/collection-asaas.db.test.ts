@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { COLLECTION_CSV_COLUMNS, COLLECTION_DISCLAIMER_VERSION, COLLECTION_REAL_GATE_VERSION, withOrg } from "@ozavo/core";
 import { NOW, call, createOrganization, createUser, startPanel } from "../../../../test/kit";
 import { GET as overview, PUT as settings } from "./collection/route";
@@ -88,5 +88,27 @@ describe("Recupera real API", () => {
     expect((await call(realPut, { method: "PUT", cookie: owner, body: { enabled: false } })).status).toBe(200);
     expect((await hook(token.webhookToken, { id: "evt_2", event: "PAYMENT_RECEIVED", dateCreated: "2026-03-01 15:00:00", payment: { id: "pay_sandbox_1", value: 100 } })).status).toBe(403);
     expect((await call(charge, { method: "POST", cookie: owner, params: { id: debtId } })).code).toBe("real_disabled");
+  });
+  it("falha do banco no webhook vira 503 e fica no stderr, sem corpo e sem token (t969, A6)", async () => {
+    const token = (await call(realPut, { method: "PUT", cookie: owner, body: { enabled: true, rotateWebhookToken: true } })).data as { webhookToken: string };
+    const written: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+    const realDb = panel.deps.db;
+    // Um banco que cai: a mensagem do erro carrega o token de propósito, para provar que ela não é copiada.
+    panel.deps.db = new Proxy(realDb, { get: () => { throw new Error(`connection lost ${token.webhookToken}`); } });
+    try {
+      const result = await hook(token.webhookToken, { id: "evt_segredo_do_corpo", event: "PAYMENT_RECEIVED", dateCreated: "2026-03-01 15:00:00", payment: { id: "pay_x", value: 1 } });
+      expect(result.status).toBe(503);
+    } finally {
+      panel.deps.db = realDb;
+      stderr.mockRestore();
+    }
+    const log = written.join("");
+    expect(log).toContain("asaas-recupera webhook failed");
+    expect(log).not.toContain(token.webhookToken);
+    expect(log).not.toContain("evt_segredo_do_corpo");
   });
 });
