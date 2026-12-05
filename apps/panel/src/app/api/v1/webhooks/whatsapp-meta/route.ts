@@ -46,10 +46,13 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const parsed = parseMetaWebhook(raw);
     const accounts = await withSystem(deps.db, (q) => q.many<{ organization_id: string; phone_number_id: string; app_secret_enc: string }>("select organization_id, phone_number_id, app_secret_enc from whatsapp_meta_accounts where enabled"));
+    let signed = false;
+    // O mesmo aplicativo Meta pode servir contas de várias organizações: processa todas as compatíveis antes de responder.
     for (const account of accounts) {
       const appSecret = readable(account.app_secret_enc, deps.secretKey);
       if (appSecret === null) { await reportUnreadable(deps, account.organization_id); continue; }
       if (!verifyMetaSignature(raw, signature, appSecret)) continue;
+      signed = true;
       await withOrg(deps.db, account.organization_id, async (q) => {
         for (const message of parsed.messages.filter((candidate) => candidate.phoneNumberId === account.phone_number_id)) {
           const phone = toE164(message.phone);
@@ -67,9 +70,8 @@ export async function POST(request: Request): Promise<Response> {
           await q.exec("update whatsapp_meta_messages set status = $2 where message_id = $1", [status.messageId, status.status]);
         }
       });
-      return Response.json({ ok: true });
     }
-    return new Response("Forbidden", { status: 403 });
+    return signed ? Response.json({ ok: true }) : new Response("Forbidden", { status: 403 });
   } catch (error) {
     return failure(error);
   }

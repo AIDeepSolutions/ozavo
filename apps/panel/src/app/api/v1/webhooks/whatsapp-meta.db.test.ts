@@ -89,4 +89,27 @@ describe("webhook oficial Meta", () => {
       await withSystem(panel.app, (q) => q.exec("delete from whatsapp_meta_accounts where organization_id = $1", [broken]));
     }
   });
+
+  it("um webhook com números de duas organizações (mesmo aplicativo Meta) processa as duas contas antes de responder", async () => {
+    const second = await createOrganization(panel.app, "Meta segunda conta");
+    const secondPhone = "phone-route-second";
+    await withSystem(panel.app, (q) => q.exec(
+      `insert into whatsapp_meta_accounts (organization_id, business_account_id, phone_number_id, access_token_enc, verify_token_enc, app_secret_enc, enabled, created_at, updated_at)
+       values ($1, 'business-second', $2, $3, $4, $5, true, now(), now())`,
+      [second, secondPhone, encryptSecret("access2", secretKey), encryptSecret("verify-second", secretKey), encryptSecret(appSecret, secretKey)],
+    ));
+    try {
+      const message = (id: string, phone: string) => ({ id, from: "5511999997777", timestamp: "1796500000", type: "text", text: { body: "Oi" } });
+      const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [
+        { id: "biz1", changes: [{ field: "messages", value: { metadata: { phone_number_id: phoneId }, messages: [message("wamid.duasorgs.a", phoneId)] } }] },
+        { id: "biz2", changes: [{ field: "messages", value: { metadata: { phone_number_id: secondPhone }, messages: [message("wamid.duasorgs.b", secondPhone)] } }] },
+      ] });
+      expect((await post(raw, metaSignature(raw, appSecret))).status).toBe(200);
+      expect(await count("select count(*)::text as n from whatsapp_meta_messages where message_id = 'wamid.duasorgs.a' and organization_id = $1", org)).toBe(1);
+      expect(await count("select count(*)::text as n from whatsapp_meta_messages where message_id = 'wamid.duasorgs.b' and organization_id = $1", second)).toBe(1);
+      expect(await count("select count(*)::text as n from tasks where kind = 'whatsapp_text_reply' and organization_id = $1 and payload->>'messageId' = 'wamid.duasorgs.b'", second)).toBe(1);
+    } finally {
+      await withSystem(panel.app, (q) => q.exec("delete from whatsapp_meta_accounts where organization_id = $1", [second]));
+    }
+  });
 });
