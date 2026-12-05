@@ -128,9 +128,9 @@ export interface Result {
 /** Chama o manipulador da rota direto, como o Next chamaria. */
 export async function call(
   handler: Handler | ((request: Request) => Promise<Response>),
-  options: { method?: string; cookie?: string; body?: unknown; params?: Record<string, string>; query?: string; headers?: Record<string, string>; origin?: string } = {},
+  options: { method?: string; cookie?: string; body?: unknown; params?: Record<string, string>; query?: string; headers?: Record<string, string>; origin?: string; path?: string } = {},
 ): Promise<Result> {
-  const request = new Request(`${options.origin ?? "https://panel.test"}/api/v1/x${options.query ?? ""}`, {
+  const request = new Request(`${options.origin ?? "https://panel.test"}${options.path ?? "/api/v1/x"}${options.query ?? ""}`, {
     method: options.method ?? "GET",
     headers: { ...(options.cookie && { cookie: options.cookie }), ...(options.body !== undefined && { "content-type": "application/json" }), ...options.headers },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),

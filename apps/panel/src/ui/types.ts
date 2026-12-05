@@ -16,6 +16,8 @@ export interface Me {
   salesSimulator?: boolean;
   /** Perfil financeiro habilitado na organização (`profile.finance_enabled`), calculado no servidor. Só vem para o financeiro. */
   financeEnabled?: boolean;
+  /** Sessão de suporte da plataforma (t954): o aviso fixo mostra a empresa e quando acaba. */
+  support?: { organizationName: string; expiresAt: string };
 }
 
 export interface Agent {

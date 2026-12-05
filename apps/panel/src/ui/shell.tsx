@@ -211,6 +211,29 @@ function ThemeToggle({ initial }: { initial: Theme }) {
   );
 }
 
+/** Aviso fixo do modo suporte: quem está dentro, até quando, e a saída a qualquer momento. */
+function SupportBanner({ support }: { support: { organizationName: string; expiresAt: string } }) {
+  const t = useDict(ptBR, en, es).shell.support;
+  const locale = useLocale();
+  const [busy, setBusy] = useState(false);
+  const leave = (): void => {
+    setBusy(true);
+    void api<{ returnTo: string }>("/support/exit", { method: "POST" }).then(
+      (data) => window.location.assign(data.returnTo),
+      () => window.location.assign("/login"),
+    );
+  };
+  return (
+    <div role="status" className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-warn bg-warn-soft px-4 py-2 lg:px-10">
+      <strong>{fill(t.banner, { company: support.organizationName })}</strong>
+      <span className="text-[0.87rem]">{fill(t.until, { time: formatDateTime(support.expiresAt, locale) })}</span>
+      <button type="button" disabled={busy} onClick={leave} className="ml-auto h-8 cursor-pointer rounded-xs border border-warn px-3 font-bold hover:bg-sunken">
+        {t.exit}
+      </button>
+    </div>
+  );
+}
+
 function Brand() {
   return (
     <Link href="/calls" className="flex items-center rounded-xs">
@@ -296,6 +319,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
 
   return (
     <MeContext.Provider value={me}>
+    {me.support ? <SupportBanner support={me.support} /> : null}
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="hidden border-r border-line bg-surface lg:block">
         <div className="sticky top-0 flex h-dvh flex-col gap-6 px-3 py-5">
