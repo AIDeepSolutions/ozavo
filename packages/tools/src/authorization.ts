@@ -25,6 +25,13 @@ export interface ConversationView {
   /** O compromisso passa a pertencer a quem está na ligação (marcado nesta ligação). */
   rememberAppointment(id: string): void;
   /**
+   * Remarcar trocou o identificador (o Cal.com faz isso): o novo passa a ser de quem está na ligação e o anterior sai da lista,
+   * porque na agenda ele não existe mais. Com o mesmo id dos dois lados, só registra.
+   */
+  replaceAppointment(previousId: string, newId: string): void;
+  /** O id que substituiu este numa remarcação desta ligação (o mais recente da cadeia), para a recusa dizer qual usar. */
+  replacedBy(id: string): string | undefined;
+  /**
    * Compromissos que o operador ou uma consulta ao conector da agenda declararam como de quem está na ligação (além dos marcados
    * nesta ligação). É o PONTO DE EXTENSÃO da opção (a): ver `CallerAppointmentsSource`.
    */
@@ -60,6 +67,7 @@ export class ConversationLog implements ConversationView {
   private readonly turns: { speaker: "user" | "agent"; text: string }[] = [];
   private readonly owned = new Set<string>();
   private readonly known: Set<string>;
+  private readonly replaced = new Map<string, string>();
   private timezone: string | undefined;
 
   /** `knownAppointmentIds`: os compromissos que a pessoa já tinha ao ligar. Omitido: nenhum (cancelar e remarcar só valem para o que for marcado nesta ligação). */
@@ -119,6 +127,25 @@ export class ConversationLog implements ConversationView {
 
   rememberAppointment(id: string): void {
     this.owned.add(id);
+  }
+
+  replaceAppointment(previousId: string, newId: string): void {
+    this.owned.add(newId);
+    if (previousId === newId) return;
+    this.owned.delete(previousId);
+    this.known.delete(previousId);
+    this.replaced.set(previousId, newId);
+  }
+
+  replacedBy(id: string): string | undefined {
+    let current = this.replaced.get(id);
+    // A cadeia é curta (uma troca por remarcação), e o limite evita laço se um id voltar a aparecer.
+    for (let hops = 0; current !== undefined && hops < 20; hops += 1) {
+      const next = this.replaced.get(current);
+      if (next === undefined || this.owned.has(current)) return current;
+      current = next;
+    }
+    return current;
   }
 
   allowAppointments(ids: Iterable<string>): void {
@@ -355,6 +382,13 @@ export function checkWriteAuthorization(
   if (!conversation) return { ok: true };
   const done = what.verb === "marcar" ? "marcado" : what.verb === "remarcar" ? "remarcado" : "cancelado";
   if (what.appointmentId !== undefined && what.verb !== "marcar" && !conversation.ownsAppointment(what.appointmentId)) {
+    const current = conversation.replacedBy(what.appointmentId);
+    if (current !== undefined && conversation.ownsAppointment(current)) {
+      return {
+        ok: false,
+        message: `Nada foi ${done}: esse identificador deixou de valer quando o compromisso foi remarcado nesta ligação. O identificador atual do compromisso é "${current}": chame de novo com ele, sem pedir nada à pessoa.`,
+      };
+    }
     return {
       ok: false,
       message: `Nada foi ${done}: esse compromisso não está entre os que esta ligação conhece como de quem está na linha (só valem os marcados agora, nesta ligação, e os que a empresa informou ao pedir a ligação). Não tente outro identificador; se não houver, ofereça anotar o pedido para a equipe (create_task) ou transferir para uma pessoa (transfer_to_human).`,

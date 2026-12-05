@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { safeFetch, type SafeFetchOptions } from "../net/safe-fetch";
-import { AgendaBookingFieldProblem, type AgendaBookingField, type AgendaClient, type AgendaService, type BookRequest } from "./agenda";
+import { AgendaBookingFieldProblem, AgendaServiceUnknown, type AgendaBookingField, type AgendaClient, type AgendaService, type BookRequest } from "./agenda";
 
 /**
  * A agenda pelo Cal.com (API v2, autenticada por chave de API da conta).
@@ -56,7 +56,7 @@ const slotsSchema = z.object({ data: z.record(z.string(), z.array(z.object({ sta
 const cancelSchema = z.object({ status: z.string() });
 const bookingSchema = z.object({ data: z.object({ uid: z.string().min(1), start: z.string().min(1) }) });
 
-export class AgendaServiceUnknown extends Error {}
+export { AgendaServiceUnknown };
 
 /** O Cal.com respondeu, mas recusou: repetir o mesmo pedido não muda nada. */
 class CalcomHttpError extends Error {}
@@ -131,7 +131,7 @@ export function createCalcomAgenda(config: CalcomConfig, net: SafeFetchOptions =
     const service = config.services.find((candidate) => candidate.name.trim().toLocaleLowerCase("pt-BR") === wanted);
     if (service) return service.eventTypeId;
     if (/^\d+$/.test(serviceType.trim())) return Number(serviceType.trim());
-    throw new AgendaServiceUnknown(`Unknown service type ${JSON.stringify(serviceType)}`);
+    throw new AgendaServiceUnknown(serviceType);
   };
   const callOnce = async (path: string, version: string, method: "GET" | "POST", body?: object, personal: ReadonlyArray<string | undefined> = []): Promise<unknown> => {
     const response = await safeFetch(

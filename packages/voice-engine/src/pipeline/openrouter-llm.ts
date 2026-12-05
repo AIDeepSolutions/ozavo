@@ -16,8 +16,8 @@
  *
  * Medido em 2026-11-16 nesta VPS: primeiro token em 617 ms, uma resposta curta em pt-BR,
  * google/gemini-2.5-flash. Function calling foi verificado com servidor falso, não com conta
- * real. O uso final pode faltar em aborto/erro: nesse caso reserva todo o teto de saída e
- * estima a entrada por bytes, ao preço de reserva, sem contar novamente o extrato recebido.
+ * real. O uso final pode faltar em aborto/erro: nesse caso o custo é estimado (`estimateAbortedUsage`) pelos
+ * tokens do texto enviado e pelo que o modelo chegou a gerar, ao preço de reserva, sem contar novamente o extrato recebido.
  */
 import { z } from "zod";
 import type { ToolSpec } from "../types";
@@ -29,6 +29,15 @@ export const OPENROUTER_API_URL = "https://openrouter.ai/api/v1";
 export const OPENROUTER_MODEL = LLM_PROFILES.a.model;
 /** Centavos por milhão de tokens, usados só quando o OpenRouter não declara o custo. */
 export const FALLBACK_PRICING = { inputCentsPerMillion: 500, outputCentsPerMillion: 2000 } as const;
+
+/**
+ * Bytes de JSON por token, para estimar a entrada de um pedido sem extrato. Medido no t773 (dez/2026): pedidos abortados somavam
+ * ~19 a 21 mil bytes de mensagens e ferramentas, e os pedidos completos da mesma conversa declaravam ~6 mil tokens, cerca de 3,2
+ * bytes por token. Três arredonda para cima (mais tokens), então a estimativa segue acima do extrato real.
+ */
+export const BYTES_PER_TOKEN_ESTIMATE = 3;
+/** Tokens de saída somados ao que chegou num pedido abortado: o que o provedor gerou e ainda não tinha entregado quando o corte chegou. */
+export const ABORT_OUTPUT_MARGIN_TOKENS = 64;
 
 export type ChatMessage =
   | { role: "system" | "user"; content: string }
@@ -190,6 +199,25 @@ function usageOf(raw: NonNullable<z.infer<typeof chunkSchema>["usage"]>, observe
 }
 
 /**
+ * O uso de um pedido que terminou sem extrato (barge-in, pedido adiantado descartado, erro no meio). Um aborto também custa, e o
+ * teto da chamada precisa vê-lo; mas a conta era bytes como tokens e todo o teto de saída, cerca de três vezes a entrada real mais
+ * uma resposta inteira que ninguém gerou, e isso encerrava ligação curta por teto de custo (t776).
+ *
+ * - Entrada: os bytes de mensagens e ferramentas divididos por `BYTES_PER_TOKEN_ESTIMATE`, arredondados para cima.
+ * - Saída: o que chegou até o corte (texto, raciocínio, chamada de função), na mesma razão, mais `ABORT_OUTPUT_MARGIN_TOKENS`,
+ *   nunca acima do teto de saída do pedido.
+ * - Preço: o de reserva (`FALLBACK_PRICING`), acima do dos modelos em uso, e sem desconto de cache.
+ */
+export function estimateAbortedUsage(request: Pick<ChatRequest, "messages" | "tools" | "maxTokens" | "profile">, generatedBytes: number): { prompt_tokens: number; completion_tokens: number } {
+  const sentBytes = Buffer.byteLength(JSON.stringify(request.messages)) + Buffer.byteLength(JSON.stringify(request.tools));
+  const maxTokens = request.maxTokens ?? (request.profile ?? llmProfileOf(undefined)).maxTokens;
+  return {
+    prompt_tokens: Math.ceil(sentBytes / BYTES_PER_TOKEN_ESTIMATE),
+    completion_tokens: Math.min(maxTokens, Math.ceil(generatedBytes / BYTES_PER_TOKEN_ESTIMATE) + ABORT_OUTPUT_MARGIN_TOKENS),
+  };
+}
+
+/**
  * Faz o pedido e entrega o texto em pedaços, as chamadas de função já completas (no fim) e o uso.
  * Pedido abortado (barge-in) termina sem erro. HTTP fora de 2xx lança `LlmHttpError`.
  */
@@ -223,6 +251,8 @@ export async function* streamChat(request: ChatRequest): AsyncGenerator<LlmEvent
   let firstSeen = false;
   let finishReason: string | undefined;
   let provider: string | undefined;
+  // O que o modelo já entregou (texto, raciocínio, chamada de função): base da saída estimada se o pedido for cortado.
+  let generatedBytes = 0;
   const model = request.model ?? (request.profile ?? llmProfileOf(undefined)).model;
   try {
     while (!finished) {
@@ -261,6 +291,7 @@ export async function* streamChat(request: ChatRequest): AsyncGenerator<LlmEvent
         for (const choice of chunk.choices ?? []) {
           if (choice.finish_reason) finishReason = choice.finish_reason;
           const content = choice.delta?.content;
+          generatedBytes += Buffer.byteLength(content ?? "") + Buffer.byteLength(choice.delta?.reasoning ?? "") + Buffer.byteLength(choice.delta?.reasoning_content ?? "");
           if (request.markFirst && !firstSeen && (content || choice.delta?.reasoning || choice.delta?.reasoning_content || (choice.delta?.tool_calls?.length ?? 0) > 0)) {
             firstSeen = true;
             yield { type: "first" };
@@ -271,6 +302,7 @@ export async function* streamChat(request: ChatRequest): AsyncGenerator<LlmEvent
             if (part.id) call.id = part.id;
             if (part.function?.name) call.name += part.function.name;
             if (part.function?.arguments) call.arguments += part.function.arguments;
+            generatedBytes += Buffer.byteLength(part.function?.name ?? "") + Buffer.byteLength(part.function?.arguments ?? "");
             calls.set(part.index, call);
           }
         }
@@ -284,10 +316,9 @@ export async function* streamChat(request: ChatRequest): AsyncGenerator<LlmEvent
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
     if (!usageReceived) {
-      // Um aborto também custa. Sem extrato final, estima a entrada por byte e todo o teto
-      // de saída: conserva o teto da chamada mesmo quando o usuário interrompe cada resposta.
-      const promptTokens = Buffer.byteLength(JSON.stringify(request.messages)) + Buffer.byteLength(JSON.stringify(request.tools));
-      yield { type: "usage", usage: usageOf({ prompt_tokens: promptTokens, completion_tokens: request.maxTokens ?? (request.profile ?? llmProfileOf(undefined)).maxTokens }, { model }) };
+      // Um aborto também custa. Sem extrato final, entra a estimativa: o teto da chamada continua valendo mesmo quando
+      // a pessoa interrompe cada resposta, sem cobrar a resposta inteira que não foi gerada.
+      yield { type: "usage", usage: usageOf(estimateAbortedUsage(request, generatedBytes), { model }) };
     }
   }
   if (request.signal?.aborted) return;
