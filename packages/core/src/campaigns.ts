@@ -308,7 +308,7 @@ async function nextSlot(q: OrgQuery, from: Date, settings: CampaignSettings): Pr
 
 // --- execução simulada ------------------------------------------------------------------------
 
-export interface CampaignRunResult { paused: boolean; sent: number; deferred: number; cancelled: number; stopped: number }
+export interface CampaignRunResult { paused: boolean; sent: number; textSent: number; deferred: number; cancelled: number; stopped: number }
 
 /**
  * Dispara, em SIMULAÇÃO, os itens vencidos das campanhas agendadas. Cada disparo é só um toque
@@ -319,7 +319,7 @@ export interface CampaignRunResult { paused: boolean; sent: number; deferred: nu
 export async function runCampaigns(q: OrgQuery, at: Date): Promise<CampaignRunResult> {
   await lock(q);
   const settings = await requireEnabled(q);
-  const result: CampaignRunResult = { paused: settings.paused, sent: 0, deferred: 0, cancelled: 0, stopped: 0 };
+  const result: CampaignRunResult = { paused: settings.paused, sent: 0, textSent: 0, deferred: 0, cancelled: 0, stopped: 0 };
   if (settings.paused) return result;
   const items = await q.many<{ id: string; contactId: string; campaignId: string; channel: CampaignChannel; playbook: CampaignPlaybookId; params: Record<string, unknown>; optedOut: boolean; dnc: boolean }>(
     `select i.id, i.contact_id as "contactId", i.campaign_id as "campaignId", k.channel, k.playbook, k.params, c.opted_out as "optedOut",
@@ -359,6 +359,7 @@ export async function runCampaigns(q: OrgQuery, at: Date): Promise<CampaignRunRe
     await q.exec("update campaign_items set status = 'sent', attempts = attempts + 1, due_at = null, updated_at = $2 where id = $1", [item.id, at]);
     await q.exec("update campaigns set status = 'running', updated_at = $2 where id = $1 and status = 'scheduled'", [item.campaignId, at]);
     result.sent++;
+    if (item.channel === "text") result.textSent++;
   }
   await settle(q, at);
   return result;

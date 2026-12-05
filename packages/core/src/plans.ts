@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { recordOrgEvent } from "./events";
-import type { OrgQuery } from "./types";
+import type { Db, OrgQuery } from "./types";
+import { withSystem } from "./with-org";
 
 /**
  * Motor de planos. O catálogo mora aqui, e a organização guarda em `plan_subscriptions` a cópia
@@ -55,6 +56,25 @@ export const SCHOOL_PLAN_CATALOG: Readonly<Record<SchoolPlanId, SchoolPlanDefini
   crescimento: { monthlyPriceCents: null, includedTextCredits: 500, includedMinutes: 400, includedSends: 2_000, maxUsers: 3 },
   performance: { monthlyPriceCents: null, includedTextCredits: 900, includedMinutes: 750, includedSends: 4_000, maxUsers: 5 },
 };
+
+/** O preço dos planos de escola mora na organização da plataforma (só ela grava); vale a gravação mais recente. */
+const PLATFORM_PRICES = `select distinct on (plan) plan, monthly_price_cents from platform_school_plan_prices
+  where organization_id in (select id from organizations where platform) order by plan, updated_at desc`;
+
+/**
+ * Preços negociados pela plataforma, lidos sob a organização da plataforma. Só enxerga a linha quem
+ * está nela ou usa o acesso de sistema; numa transação de empresa cliente a RLS esconde e o preço fica nulo.
+ */
+async function platformSchoolPrice(q: OrgQuery, plan: SchoolPlanId): Promise<number | null> {
+  const row = await q.one<{ price: number | null }>(`select monthly_price_cents as price from (${PLATFORM_PRICES}) p where plan = $1`, [plan]);
+  return row?.price ?? null;
+}
+
+/** O catálogo de escola com o preço que a plataforma gravou, visível a qualquer organização (usa o acesso de sistema). */
+export async function schoolPlanCatalog(db: Db): Promise<Record<SchoolPlanId, SchoolPlanDefinition>> {
+  const rows = await withSystem(db, (q) => q.many<{ plan: SchoolPlanId; monthlyPriceCents: number | null }>(`select plan, monthly_price_cents as "monthlyPriceCents" from (${PLATFORM_PRICES}) p`));
+  return Object.fromEntries(SCHOOL_PLAN_IDS.map((plan) => [plan, { ...SCHOOL_PLAN_CATALOG[plan], monthlyPriceCents: rows.find((row) => row.plan === plan)?.monthlyPriceCents ?? SCHOOL_PLAN_CATALOG[plan].monthlyPriceCents }])) as Record<SchoolPlanId, SchoolPlanDefinition>;
+}
 
 /**
  * Adicional Recupera (RF-13): soma à franquia e herda os usuários. Não é contratável: o módulo
@@ -153,7 +173,9 @@ export async function setPlanSubscription(
   context: Record<string, string> = {},
 ): Promise<PlanSubscription> {
   if (q.organizationId === "") throw new Error("setPlanSubscription runs inside withOrg: the plan belongs to one organization");
-  const values = resolvePlan(input);
+  // Plano de escola sem preço informado: vale o que a plataforma gravou (nulo = "a definir", gravado como 0).
+  const priced = isSchoolPlan(input.plan) && input.monthlyPriceCents === undefined ? { ...input, monthlyPriceCents: (await platformSchoolPrice(q, input.plan)) ?? undefined } : input;
+  const values = resolvePlan(priced);
   const previous = await getPlanSubscription(q);
   const cycleStartedOn = input.cycleStartedOn ?? previous?.cycleStartedOn ?? today;
   const saved = await q.one<PlanSubscription>(

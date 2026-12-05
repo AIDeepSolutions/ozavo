@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withOrg } from "@ozavo/core";
+import { localDay, setPlanSubscription, withOrg } from "@ozavo/core";
 import { call, createOrganization, createUser, startPanel } from "../../../../test/kit";
 import { GET as overview, POST as create, PUT as settings } from "./campaigns/route";
 import { GET as detail, PUT as update } from "./campaigns/[id]/route";
@@ -86,7 +86,18 @@ describe("campaigns (RF-06) routes, test mode", () => {
     expect((await call(approve, { method: "POST", cookie: manager, params })).data).toMatchObject({ status: "approved" });
     expect((await call(schedule, { method: "POST", cookie: manager, params, body: {} })).status).toBe(403);
     expect((await call(schedule, { method: "POST", cookie: owner, params, body: {} })).data).toMatchObject({ status: "scheduled" });
-    expect((await call(run, { method: "POST", cookie: owner })).data).toEqual({ paused: false, sent: 2, deferred: 0, cancelled: 0, stopped: 0 });
+    // Plano de escola com franquia mínima (2 textos, 2 envios): o run simulado é o único alimentador do contador.
+    await withOrg(panel.app, org, async (q) => {
+      const { day } = await localDay(q, panel.clock.at);
+      await setPlanSubscription(q, { plan: "essencial", overageRule: "pause_outbound", overagePriceCentsPerMinute: 0 }, panel.clock.at, day);
+      await q.exec("update plan_subscriptions set included_text_credits = 2, included_sends = 2 where organization_id = $1", [org]);
+    });
+    expect((await call(run, { method: "POST", cookie: owner })).data).toEqual({ paused: false, sent: 2, textSent: 2, deferred: 0, cancelled: 0, stopped: 0 });
+    // O alerta de 80% e 100% nasce pela rota, por métrica, uma vez só.
+    expect(await withOrg(panel.app, org, (q) => q.many("select metric, threshold from plan_message_usage_alerts order by metric, threshold"))).toEqual([
+      { metric: "sends", threshold: 80 }, { metric: "sends", threshold: 100 }, { metric: "text_credits", threshold: 80 }, { metric: "text_credits", threshold: 100 },
+    ]);
+    expect(await withOrg(panel.app, org, (q) => q.many("select payload->>'metric' as metric, payload->>'threshold' as threshold from organization_events where kind = 'plan_usage_alert' order by 1, 2"))).toHaveLength(4);
     const items = (await call(detail, { cookie: manager, params })).data as { items: { id: string; phone: string; status: string }[] };
     expect(items.items.map((i) => i.status)).toEqual(["sent", "sent"]);
     expect((await call(detail, { cookie: outsider, params })).status).toBe(404);

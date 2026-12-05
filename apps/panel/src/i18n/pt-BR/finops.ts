@@ -65,7 +65,7 @@ const finops = {
     sends: "Envios ativos por mês",
     users: "Usuários",
     of: "{used} de {max}",
-    noChannel: "O canal ainda não existe: o limite é informativo e não há consumo.",
+    noChannel: "Consumo acumulado no ciclo / limite. O canal ainda está desligado por padrão.",
     addon: "Adicional Recupera (+{text} créditos, +{minutes} min, +{sends} envios; usuários do plano): ainda indisponível.",
     none: "Esta organização não tem plano com esses limites.",
     billing: "Plano e cobrança",

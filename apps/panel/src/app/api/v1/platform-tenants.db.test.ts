@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { withOrg, withSystem } from "@ozavo/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { call, createOrganization, createUser, startPanel } from "../../../../test/kit";
+import { GET as getPlan } from "./finops/plan/route";
+import { PUT as putSchoolPrice } from "./platform/plans/route";
 import { GET as getInvite } from "./invites/[token]/route";
 import { GET as platformFinops } from "./platform/finops/route";
 import { PUT as setRcdName } from "./platform/tenants/[id]/rcd/route";
@@ -51,6 +53,18 @@ beforeAll(async () => {
   neighbour = await createOrganization(panel.app, "cliente vizinha");
 });
 afterAll(() => panel.close());
+
+describe("preço dos planos de escola (RF-13, t947)", () => {
+  it("só a plataforma grava; a empresa cliente enxerga o preço gravado", async () => {
+    const body = { plan: "performance", monthlyPriceCents: 35_900 };
+    expect((await call(putSchoolPrice, { method: "PUT", body })).status).toBe(401);
+    expect((await call(putSchoolPrice, { method: "PUT", cookie: clientOwner, body })).status).toBe(403);
+    expect((await call(putSchoolPrice, { method: "PUT", cookie: platformOperator, body })).status).toBe(403);
+    expect(((await call(getPlan, { cookie: clientOwner })).data as { school: { catalog: { performance: { monthlyPriceCents: number | null } } } }).school.catalog.performance.monthlyPriceCents).toBeNull();
+    expect((await call(putSchoolPrice, { method: "PUT", cookie: platformOwner, body })).status).toBe(200);
+    expect(((await call(getPlan, { cookie: clientOwner })).data as { school: { catalog: { performance: { monthlyPriceCents: number | null } } } }).school.catalog.performance.monthlyPriceCents).toBe(35_900);
+  });
+});
 
 describe("nova empresa pela tela", () => {
   it("cria, devolve o link de convite uma vez e a empresa aparece na lista", async () => {

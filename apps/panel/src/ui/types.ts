@@ -324,6 +324,7 @@ export interface PlanState {
   school: { catalog: Record<SchoolPlanId, SchoolPlanView>; recoveryAddon: { includedTextCredits: number; includedMinutes: number; includedSends: number } };
   seats: { used: number; max: number | null };
   consumedSeconds: number;
+  messageUsage: { period: { start: string; end: string }; textCredits: number; sends: number; includedTextCredits: number | null; includedSends: number | null } | null;
   catalog: Record<Exclude<PlanId, "custom" | SchoolPlanId>, { monthlyPriceCents: number; includedMinutes: number; maxConcurrentCalls: number }>;
 }
 

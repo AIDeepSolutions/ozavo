@@ -2,7 +2,7 @@ import { recordOrgEvent } from "./events";
 import { normalizeRcdName, type RcdLogoSet } from "./rcd";
 import { getFinopsSummary, type FinopsSummary } from "./finops";
 import { DEFAULT_TIMEZONE, getPeriodUsage, localDay } from "./metering";
-import { PLAN_IDS, setPlanSubscription, type PlanId, type PlanSubscription, type PlanSubscriptionInput } from "./plans";
+import { PLAN_IDS, SCHOOL_PLAN_IDS, setPlanSubscription, type PlanId, type PlanSubscription, type PlanSubscriptionInput, type SchoolPlanId } from "./plans";
 import { issueOwnerInvite, provisionTenant, type OwnerInvite, type ProvisionInput, type TenantStatus } from "./tenants";
 import type { Db, OrgEventKind, OrgQuery } from "./types";
 import { withSystem } from "./with-org";
@@ -409,6 +409,16 @@ export function setPlatformTenantPlan(db: Db, platformId: string, actorUserId: s
     const saved = await setPlanSubscription(scoped, input, now, day, null, { byOrganizationId: platformId, byUserId: actorUserId });
     await recordOrgEvent({ ...q, organizationId: platformId }, "tenant_plan_changed", { tenantId, plan: saved.plan, includedMinutes: saved.includedMinutes, overageRule: saved.overageRule }, now, actorUserId);
     return saved;
+  });
+}
+
+export function setPlatformSchoolPlanPrice(db: Db, platformId: string, actorUserId: string, plan: SchoolPlanId, monthlyPriceCents: number | null, now: Date): Promise<boolean> {
+  return asPlatform(db, platformId, async (q) => {
+    if (!SCHOOL_PLAN_IDS.includes(plan) || (monthlyPriceCents !== null && (!Number.isInteger(monthlyPriceCents) || monthlyPriceCents < 0))) return false;
+    await q.exec(`insert into platform_school_plan_prices (organization_id, plan, monthly_price_cents, updated_by, updated_at)
+      values ($1,$2,$3,$4,$5) on conflict (organization_id, plan) do update set monthly_price_cents=excluded.monthly_price_cents, updated_by=excluded.updated_by, updated_at=excluded.updated_at`, [platformId, plan, monthlyPriceCents, actorUserId, now]);
+    await recordOrgEvent({ ...q, organizationId: platformId }, "tenant_plan_changed", { catalog: true, plan, monthlyPriceCents }, now, actorUserId);
+    return true;
   });
 }
 

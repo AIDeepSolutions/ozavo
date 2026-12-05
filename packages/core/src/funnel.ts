@@ -146,12 +146,12 @@ export function funnelCsv(rows: unknown[][]): string {
   return rows.map(row => row.map(value => { const s = String(value ?? ""); return `"${(/^[\s]*[=+@-]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`; }).join(",")).join("\r\n");
 }
 
-export interface FunnelFilters { from?: string; until?: string; source?: string }
-export interface FunnelOpportunity { id: string; name: string; phone: string; unit: string; period: string; interest: string; stage: FunnelStage; source: string; lossReason: string | null }
+export interface FunnelFilters { from?: string; until?: string; source?: string; campaign?: string; unit?: string }
+export interface FunnelOpportunity { id: string; name: string; phone: string; unit: string; period: string; campaign: string; interest: string; stage: FunnelStage; source: string; lossReason: string | null }
 export async function funnelReport(q: OrgQuery, filters: FunnelFilters) {
-  const params = [filters.from || null, filters.until || null, filters.source || null];
-  const where = `($1::date is null or o.created_at >= $1::date) and ($2::date is null or o.created_at < $2::date + interval '1 day') and ($3::text is null or o.source=$3)`;
-  const items = await q.many<FunnelOpportunity>(`select o.id,c.name,c.phone_e164 as phone,o.unit,o.period,o.interest,o.stage,o.source,o.loss_reason as "lossReason" from funnel_opportunities o join funnel_contacts c on c.id=o.contact_id where ${where} order by o.created_at desc,o.id`, params);
+  const params = [filters.from || null, filters.until || null, filters.source || null, filters.campaign || null, filters.unit || null];
+  const where = `($1::date is null or o.created_at >= $1::date) and ($2::date is null or o.created_at < $2::date + interval '1 day') and ($3::text is null or o.source=$3) and ($4::text is null or o.campaign=$4) and ($5::text is null or o.unit=$5)`;
+  const items = await q.many<FunnelOpportunity>(`select o.id,c.name,c.phone_e164 as phone,o.unit,o.period,o.campaign,o.interest,o.stage,o.source,o.loss_reason as "lossReason" from funnel_opportunities o join funnel_contacts c on c.id=o.contact_id where ${where} order by o.created_at desc,o.id`, params);
   // Coorte por criação: cada oportunidade entra uma vez por etapa, mesmo após reversões.
   const reached = await q.many<{ stage: FunnelStage; count: number }>(`select e.to_stage as stage,count(distinct o.id)::int as count from funnel_opportunities o join funnel_stage_events e on e.opportunity_id=o.id where ${where} group by e.to_stage`, params);
   const stages = FUNNEL_STAGES.map((stage, i) => {
@@ -162,5 +162,5 @@ export async function funnelReport(q: OrgQuery, filters: FunnelFilters) {
   });
   const losses = Object.create(null) as Record<string, number>;
   for (const item of items) if (item.stage === "lost") losses[item.lossReason ?? ""] = (losses[item.lossReason ?? ""] ?? 0) + 1;
-  return { items, stages, losses, csv: funnelCsv([["id","name","phone","unit","period","interest","stage","source","loss_reason"], ...items.map(o => [o.id,o.name,o.phone,o.unit,o.period,o.interest,o.stage,o.source,o.lossReason])]), contacts: new Set(items.map(o => o.phone)).size, enrolled: items.filter(o => o.stage === "enrolled").length };
+  return { items, stages, losses, csv: funnelCsv([["id","name","phone","unit","period","campaign","interest","stage","source","loss_reason"], ...items.map(o => [o.id,o.name,o.phone,o.unit,o.period,o.campaign,o.interest,o.stage,o.source,o.lossReason])]), contacts: new Set(items.map(o => o.phone)).size, enrolled: items.filter(o => o.stage === "enrolled").length };
 }
