@@ -91,6 +91,7 @@ const GATE_REFUSAL: Record<SendRefusalCode, string> = {
   do_not_call: "Nada foi enviado: este número está na lista de não contatar desta empresa. Não insista no envio; passe a informação por voz.",
   outside_window: "Nada foi enviado: está fora do horário permitido para mensagens a contatos. Passe a informação por voz ou anote para a equipe enviar depois (create_task).",
   invalid_phone: "Nada foi enviado: o número de destino não é um telefone válido. Passe a informação por voz.",
+  human_attending: "Nada foi enviado: uma pessoa da equipe está atendendo este contato e a automação está suspensa. Passe a informação por voz ou anote para a equipe (create_task).",
 };
 
 export function createSendWhatsApp(deps: ToolDeps = {}) {

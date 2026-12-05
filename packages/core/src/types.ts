@@ -110,7 +110,7 @@ export const PLATFORM_EVENT_KINDS = ["operation_settings_changed", "asaas_events
 /** A chave de acionamento de uma linha de telefonia: ligar ou desligar, com o ator (`trunk_activation_changed`). */
 export const TELEPHONY_EVENT_KINDS = ["trunk_activation_changed"] as const;
 
-export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...TELEPHONY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "real_send_changed", "survey_lifecycle_changed", "asaas_subscription_changed", "asaas_config_changed", "agent_prompt_assisted", "whatsapp_meta_configuration_changed", "whatsapp_meta_message_received", "whatsapp_meta_message_sent", "whatsapp_meta_message_failed"] as const;
+export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...TELEPHONY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "real_send_changed", "survey_lifecycle_changed", "asaas_subscription_changed", "asaas_config_changed", "agent_prompt_assisted", "whatsapp_meta_configuration_changed", "whatsapp_meta_message_received", "whatsapp_meta_message_sent", "whatsapp_meta_message_failed", "human_handoff_requested", "human_handoff_assumed", "human_handoff_released", "human_handoff_suppressed"] as const;
 
 export type OrgEventKind = (typeof ORG_EVENT_KINDS)[number];
 

@@ -321,9 +321,10 @@ export async function runCampaigns(q: OrgQuery, at: Date): Promise<CampaignRunRe
   const settings = await requireEnabled(q);
   const result: CampaignRunResult = { paused: settings.paused, sent: 0, textSent: 0, deferred: 0, cancelled: 0, stopped: 0 };
   if (settings.paused) return result;
-  const items = await q.many<{ id: string; contactId: string; campaignId: string; channel: CampaignChannel; playbook: CampaignPlaybookId; params: Record<string, unknown>; optedOut: boolean; dnc: boolean }>(
+  const items = await q.many<{ id: string; contactId: string; campaignId: string; channel: CampaignChannel; playbook: CampaignPlaybookId; params: Record<string, unknown>; optedOut: boolean; dnc: boolean; human: boolean }>(
     `select i.id, i.contact_id as "contactId", i.campaign_id as "campaignId", k.channel, k.playbook, k.params, c.opted_out as "optedOut",
-            exists (select 1 from do_not_call d where d.e164 = c.phone_e164) as dnc
+            exists (select 1 from do_not_call d where d.e164 = c.phone_e164) as dnc,
+            exists (select 1 from human_handoffs h where h.phone_e164 = c.phone_e164 and h.status <> 'closed') as human
        from campaign_items i join campaigns k on k.id = i.campaign_id join funnel_contacts c on c.id = i.contact_id
       where i.status = 'queued' and i.due_at <= $1 and k.status in ('scheduled', 'running')
       order by i.due_at, i.id for update of i`, [at]);
@@ -332,6 +333,10 @@ export async function runCampaigns(q: OrgQuery, at: Date): Promise<CampaignRunRe
     if (item.optedOut || item.dnc) {
       await q.exec("update campaign_items set status = 'cancelled', stop_reason = $2, due_at = null, updated_at = $3 where id = $1", [item.id, item.optedOut ? "opt_out" : "do_not_call", at]);
       result.cancelled++;
+      continue;
+    }
+    if (item.human) {
+      // Uma pessoa atende este contato: o item fica na fila, sem tocar, e volta quando ela devolver.
       continue;
     }
     if (item.playbook === "re_enrollment" && (await pastDeadline(q, item.params, at))) {

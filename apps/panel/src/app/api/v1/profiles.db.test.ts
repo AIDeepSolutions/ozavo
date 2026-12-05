@@ -33,6 +33,7 @@ const GRANTS: Record<string, readonly string[]> = {
   // Visitas (t828): gestor e atendimento operam; ligar e configurar (PUT) é só da equipe dona/admin.
   "GET visits": MANAGER_AND_ATTENDANT, "POST visits": MANAGER_AND_ATTENDANT, "POST visits/[id]": MANAGER_AND_ATTENDANT,
   "GET follow-ups": MANAGER_AND_ATTENDANT, "GET follow-ups/owners": MANAGER_AND_ATTENDANT, "PATCH follow-ups/[id]": MANAGER_AND_ATTENDANT, "POST follow-ups/[id]/close": MANAGER_AND_ATTENDANT,
+  "GET handoffs": MANAGER_AND_ATTENDANT, "POST handoffs": MANAGER_AND_ATTENDANT, "POST handoffs/[id]/assume": MANAGER_AND_ATTENDANT, "POST handoffs/[id]/release": MANAGER_AND_ATTENDANT,
   "GET approvals": ["manager"], "POST approvals/[id]/decide": ["manager"],
   "GET knowledge": ["manager"], "POST knowledge": ["manager"], "GET knowledge/usage": ["manager"], "POST knowledge/search": ["manager"],
   "GET knowledge/[id]": ["manager"], "PATCH knowledge/[id]": ["manager"], "DELETE knowledge/[id]": ["manager"],

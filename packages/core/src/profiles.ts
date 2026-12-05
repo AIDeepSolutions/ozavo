@@ -25,14 +25,16 @@ export const CAPABILITIES = [
   "audit.read",
   "sales.simulate",
   "visits.work",
+  "handoff.work",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 export const PROFILE_CAPABILITIES: Readonly<Record<ProfileRole, readonly Capability[]>> = {
   // `visits.work`: visitas e follow-up (RF-03). O gestor aprova os playbooks de recuperação (RF-11).
-  manager: ["self", "notifications", "funnel.read", "funnel.work", "funnel.import", "followups.work", "approvals.decide", "knowledge.read", "knowledge.write", "visits.work"],
+  manager: ["self", "notifications", "funnel.read", "funnel.work", "funnel.import", "followups.work", "approvals.decide", "knowledge.read", "knowledge.write", "visits.work", "handoff.work"],
+  // `handoff.work`: fila de atendimento humano de texto (RF-04); só quem atende e o gestor entram.
   // RF-11: "atendimento gerencia oportunidades e visitas" — opera visitas, não as configura.
-  attendant: ["self", "notifications", "funnel.read", "funnel.work", "followups.work", "visits.work"],
+  attendant: ["self", "notifications", "funnel.read", "funnel.work", "followups.work", "visits.work", "handoff.work"],
   // `billing.read` do financeiro ainda depende de a organização habilitar (`FINANCE_PROFILE_SETTING`).
   finance: ["self", "billing.read"],
   auditor: ["self", "audit.read"],
