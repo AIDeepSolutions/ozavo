@@ -13,7 +13,13 @@ import { REPO_ROOT, expectClean, fixture, isSource, isTest, listFiles, read } fr
 /** Os arquivos do módulo: core, servidor, permissões, rotas e tela. */
 const MODULE = /^packages\/core\/src\/campaigns\.ts$|^apps\/panel\/src\/server\/campaigns\.ts$|^apps\/panel\/src\/ui\/campaign-access\.ts$|\/api\/v1\/campaigns\/|\/\(app\)\/campaigns\//;
 /** Fora do módulo, só estes podem citar os dados: apagar e exportar a pedido do titular. */
-const READERS = new Set(["packages/core/src/erasures.ts", "apps/panel/src/app/api/v1/privacy/export/route.ts"]);
+const READERS = new Set([
+  "packages/core/src/erasures.ts",
+  "apps/panel/src/app/api/v1/privacy/export/route.ts",
+  // Pesquisa de satisfação (RF-07, t831): só lê o limite de frequência e os toques/itens em andamento,
+  // para não pesquisar quem já foi contatado. Não cria, agenda nem dispara campanha.
+  "packages/core/src/surveys.ts",
+]);
 const TOUCHES = /\bcampaign_(settings|items|touches)\b|\b(from|into|update|join)\s+campaigns\b|\b(createCampaign|updateCampaign|previewCampaign|approveCampaign|scheduleCampaign|runCampaigns|simulateCampaignEvent|optOutCampaignContact|setCampaignPause|saveCampaignSettings|campaignOverview|campaignDetail)\b/;
 
 const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:campaigns|campaign-access|phone|types|with-org|context|api|kit|me|format|errors|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/campaigns)$/;
