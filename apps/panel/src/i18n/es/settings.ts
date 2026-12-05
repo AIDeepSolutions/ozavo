@@ -149,6 +149,20 @@ const settings: SettingsDictionary = {
   voicemailMaxSecondsHint: "De 5 a 300, contados después del aviso. El valor de fábrica es 60. El mensaje termina 4 segundos después de la última voz.",
   saveVoicemail: "Guardar buzón de voz",
   saveInboundLimit: "Guardar límite",
+  metaTitle: "WhatsApp oficial de Meta",
+  metaLead: "Configura Cloud API de Meta. La cuenta queda apagada hasta activar esta opción; los tokens y el secreto de la app quedan cifrados en el servidor.",
+  metaBusinessAccount: "ID de la cuenta comercial",
+  metaPhoneNumber: "ID del número en Meta",
+  metaDisplayLabel: "Identificación del número",
+  metaAccessToken: "Token de acceso",
+  metaVerifyToken: "Token de verificación del webhook",
+  metaAppSecret: "Secreto de la app",
+  metaMessageCost: "Costo por mensaje, en microcentavos de dólar",
+  metaCostCeiling: "Tope de costo, en microcentavos de dólar (0 = sin tope)",
+  metaTemplateName: "Nombre de la plantilla aprobada para respuestas después de 24 horas",
+  metaTemplateLanguage: "Idioma de la plantilla (por ejemplo, es_ES)",
+  metaEnabled: "Activar WhatsApp oficial de Meta",
+  metaSave: "Guardar configuración de Meta",
 };
 
 export default settings;
