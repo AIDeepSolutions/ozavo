@@ -8,6 +8,8 @@ const collection: typeof ptBR = {
   offReadOnly: "La cobranza está apagada. Solo el dueño o un administrador puede activarla.",
   offTitle: "Módulo apagado en esta empresa", accept: "Leí el aviso: usaré solo datos de prueba, y el uso real depende de aprobación jurídica y de privacidad.",
   enable: "Activar demostración", disable: "Desactivar demostración",
+  disableTitle: "¿Desactivar la cobranza y borrar las deudas?", disableWarning: "Las {count} deudas importadas se van con ella, con el historial y las tareas de cada una. No se puede deshacer: para volver, actívela de nuevo e importe el archivo de la escuela.",
+  disableConfirm: "Desactivar y borrar", cancel: "Cancelar",
   importTitle: "Importar deudas", importHint: "Hasta 1.500 filas. situacao: aberto, pago o contestado. vencimento en dd/mm/aaaa o aaaa-mm-dd. atualizado_em en ISO 8601. Enlace https. Use solo datos ficticios.",
   template: "Descargar modelo CSV", csv: "Contenido CSV", preview: "Validar vista previa", confirm: "Confirmar importación", line: "Fila", reference: "Referencia", status: "Validación",
   result: "Importación: {created} nuevos, {updated} actualizados, {rejected} rechazados, {divergent} divergentes.",

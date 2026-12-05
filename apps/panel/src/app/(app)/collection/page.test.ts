@@ -29,6 +29,13 @@ describe("collection screen", () => {
     const html = render();
     for (const text of [ptBR.disclaimer, ptBR.importTitle, ptBR.planTitle, ptBR.indicatorsTitle, ...[ptBR.events.before_due, ptBR.events.early_overdue, ptBR.events.persistent_overdue, ptBR.events.agreement_request, ptBR.events.payment_promise]]) expect(html).toContain(text);
   });
+  it("turning off only opens the confirmation: the first render never shows the button that deletes", () => {
+    state.role = "owner"; state.enabled = true;
+    const html = render();
+    expect(html).toContain(ptBR.disable);
+    expect(html).not.toContain(ptBR.disableConfirm);
+    for (const dict of [ptBR, en, es]) expect(dict.disableWarning).toContain("{count}");
+  });
   it("offers nothing to an operator", () => {
     state.role = "operator"; state.enabled = true;
     const html = render();

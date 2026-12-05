@@ -96,7 +96,9 @@ function describe(entry: Entry, t: PrivacyDictionary, locale: Locale): string {
     case "personal_data_retention_changed":
       return fill(t.history.personal_data_retention_changed, { who, from: personalSpan(p.from), to: personalSpan(p.to) });
     case "personal_data_purged":
-      return fill(t.history.personal_data_purged, { count: numberOf(p.calls), days: numberOf(p.retentionDays) });
+      return fill(t.history.personal_data_purged, { count: numberOf(p.calls), days: numberOf(p.retentionDays) }) + (numberOf(p.debts) > 0 ? ` ${fill(t.purgedDebts, { count: numberOf(p.debts) })}` : "");
+    case "collection_data_discarded":
+      return fill(t.history.collection_data_discarded, { who, count: numberOf(p.debts) });
     case "recording_retention_changed":
       return fill(t.history.recording_retention_changed, { who, from: span(p.from), to: span(p.to) });
     case "recordings_purged":

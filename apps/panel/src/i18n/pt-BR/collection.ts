@@ -6,6 +6,8 @@ const collection = {
   offReadOnly: "A cobrança está desligada. Só dono ou administrador pode ligar.",
   offTitle: "Módulo desligado nesta empresa", accept: "Li o aviso: vou usar somente dados de teste, e o uso real depende de aprovação jurídica e de privacidade.",
   enable: "Ligar demonstração", disable: "Desligar demonstração",
+  disableTitle: "Desligar a cobrança e apagar os débitos?", disableWarning: "Os {count} débitos importados saem junto, com o histórico e as tarefas de cada um. Não há como desfazer: para voltar, ligue de novo e importe o arquivo da escola.",
+  disableConfirm: "Desligar e apagar", cancel: "Cancelar",
   importTitle: "Importar débitos", importHint: "Até 1.500 linhas. Situação: aberto, pago ou contestado. Vencimento em dd/mm/aaaa ou aaaa-mm-dd. atualizado_em em ISO 8601. Link em https. Use somente dados fictícios.",
   template: "Baixar modelo CSV", csv: "Conteúdo CSV", preview: "Validar prévia", confirm: "Confirmar importação", line: "Linha", reference: "Referência", status: "Validação",
   result: "Importação: {created} novos, {updated} atualizados, {rejected} rejeitados, {divergent} divergentes.",

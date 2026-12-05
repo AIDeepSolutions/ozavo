@@ -134,3 +134,35 @@ it("usa erased_at como defesa mesmo quando o título não contém marcador", asy
     expect(await q.one("select closing_note from follow_ups where id = $1", [row!.id])).toEqual({ closing_note: null });
   });
 });
+
+it("expurga os débitos de cobrança sem atividade no prazo, com histórico e tarefas, só da empresa e registra na linha do tempo", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ozavo-lgpd-debts-"));
+  try {
+    const org = await createOrganization(app, "LGPD debts");
+    const other = await createOrganization(app, "LGPD debts foreign");
+    const off = await createOrganization(app, "LGPD debts no retention");
+    const debt = (organizationId: string, reference: string, age: number) => withOrg(app, organizationId, async q => (await q.one<{ id: string }>(
+      `insert into collection_debts (organization_id, reference, guardian_name, phone_e164, due_on, amount_cents, status, source_updated_at, created_at, updated_at)
+       values ($1, $2, 'Pessoa fictícia', $3, '2030-12-10', 10000, 'open', $4, $4, $4) returning id`, [organizationId, reference, PHONE, ago(age)]))!.id);
+    const old = await debt(org, "OLD", 40);
+    await debt(org, "RECENT", 10);
+    await debt(org, "BOUNDARY", 30);
+    const touched = await debt(org, "TOUCHED", 40);
+    const tasked = await debt(org, "TASKED", 40);
+    await debt(other, "OLD", 40);
+    await debt(off, "OLD", 40);
+    await withOrg(app, org, async q => {
+      await q.exec("insert into collection_events (organization_id, debt_id, kind, at) values ($1, $2, 'attempt', $3), ($1, $4, 'attempt', $5)", [org, old, ago(35), touched, ago(5)]);
+      await q.exec("insert into collection_tasks (organization_id, debt_id, reason, created_at, closed_at) values ($1, $2, 'stale', $3, null), ($1, $4, 'stale', $3, $5)", [org, old, ago(35), tasked, ago(2)]);
+    });
+    await putSetting(app, org, "privacy.personal_data_retention_days", 30, false);
+    await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
+    await purge.run(task(org, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
+    await purge.run(task(off, "purge_personal_data"), depsFor(app, { recordingsDir: dir }));
+    expect(await withOrg(app, org, q => q.many("select reference from collection_debts order by reference"))).toEqual([{ reference: "BOUNDARY" }, { reference: "RECENT" }, { reference: "TASKED" }, { reference: "TOUCHED" }]);
+    expect(await withOrg(app, org, q => q.one("select (select count(*)::int from collection_events where debt_id = $1) as events, (select count(*)::int from collection_tasks where debt_id = $1) as tasks", [old]))).toEqual({ events: 0, tasks: 0 });
+    expect(await withOrg(app, other, q => q.many("select reference from collection_debts"))).toEqual([{ reference: "OLD" }]);
+    expect(await withOrg(app, off, q => q.many("select reference from collection_debts"))).toEqual([{ reference: "OLD" }]);
+    expect(await withOrg(app, org, q => q.many("select payload from organization_events where kind = 'personal_data_purged'"))).toEqual([{ payload: { calls: 0, debts: 1, retentionDays: 30, before: ago(30).toISOString() } }]);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

@@ -22,6 +22,7 @@ import { canSeeLeads } from "./lead-access";
 import { canSeeSurveys } from "./survey-access";
 import { canUseVisits } from "./visits-access";
 import { formatDateTime } from "./format";
+import { Notice } from "./kit";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
 import { profileSeesItem } from "./profile-nav";
@@ -230,6 +231,8 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.
   const outside = !staff && !items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   const home = items[0]?.href;
+  // Perfil sem nenhuma tela liberada (o financeiro antes de a organização habilitar): um aviso, e não a página em branco.
+  const noScreens = !staff && items.length === 0;
   const router = useRouter();
   useEffect(() => {
     if (outside && home) router.replace(home);
@@ -336,7 +339,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
             </div>
           </div>
         ) : null}
-        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{outside ? null : children}</main>
+        <main className="rise mx-auto grid max-w-[1160px] gap-8 px-4 py-6 lg:px-10 lg:py-10">{noScreens ? <Notice>{t.shell.noScreens}</Notice> : outside ? null : children}</main>
         <footer className="grid gap-3 border-t border-line px-4 py-3 lg:hidden">
           {account}
           <BrandSignature />

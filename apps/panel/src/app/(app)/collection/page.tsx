@@ -50,7 +50,7 @@ export default function CollectionPage() {
       <Debts data={data} reload={overview.reload} />
       <Indicators />
       <Rules rules={data.settings.rules} reload={overview.reload} />
-      <Disable reload={overview.reload} />
+      <Disable debts={data.debts.length} reload={overview.reload} />
     </> : <>
       <Tasks data={data} />
       <Debts data={data} />
@@ -68,12 +68,18 @@ function Enable({ version, reload }: { version: string; reload(): void }) {
   </Panel>;
 }
 
-function Disable({ reload }: { reload(): void }) {
-  const t = useDict(ptBR, en, es); const action = useRun();
-  return <div className="grid justify-start gap-2">
-    <Button busy={action.busy} onClick={() => action.run(async () => { await api("/collection", { method: "PUT", body: { enabled: false } }); reload(); })}>{t.disable}</Button>
+// Desligar apaga os débitos: o primeiro botão só abre a confirmação, que diz o que vai junto.
+function Disable({ debts, reload }: { debts: number; reload(): void }) {
+  const t = useDict(ptBR, en, es); const action = useRun(); const [asking, setAsking] = useState(false);
+  if (!asking) return <div className="grid justify-start gap-2"><Button onClick={() => setAsking(true)}>{t.disable}</Button></div>;
+  return <Panel title={t.disableTitle}>
+    <Notice tone="warn">{fill(t.disableWarning, { count: debts })}</Notice>
+    <div className="flex gap-2">
+      <Button onClick={() => setAsking(false)}>{t.cancel}</Button>
+      <Button variant="danger" busy={action.busy} onClick={() => action.run(async () => { await api("/collection", { method: "PUT", body: { enabled: false } }); setAsking(false); reload(); })}>{t.disableConfirm}</Button>
+    </div>
     {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
-  </div>;
+  </Panel>;
 }
 
 function Import({ reload }: { reload(): void }) {

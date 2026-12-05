@@ -177,22 +177,24 @@ describe("school plans (RF-13)", () => {
   it("limits users on invite and on re-enable, only in school plans", async () => {
     const id = await createOrganization(panel.app, "school seats");
     const owner = await createUser(panel.app, id, "owner");
-    const invite = (email: string, role: Role = "attendant") => call(createInvite, { cookie: owner.cookie, method: "POST", body: { email, name: "Pessoa", role } });
+    // E-mail único por rodada: o convite fixo colidia num banco já usado por outra rodada (t825, t837).
+    const run = randomUUID();
+    const invite = (name: string, role: Role = "attendant") => call(createInvite, { cookie: owner.cookie, method: "POST", body: { email: `${name}-${run}@example.test`, name: "Pessoa", role } });
     // Plano anterior (sem limite de usuários) não trava.
     await contract(id, "starter");
     const old = await createOrganization(panel.app, "no limit");
     const oldOwner = await createUser(panel.app, old, "owner");
     for (let i = 0; i < 4; i++) {
-      expect((await call(createInvite, { cookie: oldOwner.cookie, method: "POST", body: { email: `free-${i}@example.test`, name: "Pessoa", role: "operator" } })).status).toBe(200);
+      expect((await call(createInvite, { cookie: oldOwner.cookie, method: "POST", body: { email: `free-${i}-${run}@example.test`, name: "Pessoa", role: "operator" } })).status).toBe(200);
     }
 
     await contract(id, "essencial");
     // Os perfis podem ser convidados (dono + 4 enchem os 5 lugares do Performance).
     await contract(id, "performance");
-    for (const role of PROFILE_ROLES.slice(0, 4)) expect((await invite(`${role}-seat@example.test`, role)).status).toBe(200);
-    expect((await invite("sixth@example.test")).code).toBe("user_limit");
+    for (const role of PROFILE_ROLES.slice(0, 4)) expect((await invite(`${role}-seat`, role)).status).toBe(200);
+    expect((await invite("sixth")).code).toBe("user_limit");
     // Reconvidar o mesmo e-mail não ocupa outro lugar.
-    expect((await invite("manager-seat@example.test", "manager")).status).toBe(200);
+    expect((await invite("manager-seat", "manager")).status).toBe(200);
 
     const disabled = await createUser(panel.app, id, "attendant");
     await withOrg(panel.app, id, (q) => q.exec("update users set disabled_at = $2 where id = $1", [disabled.id, NOW]));

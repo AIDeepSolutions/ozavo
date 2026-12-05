@@ -227,6 +227,28 @@ export async function eraseRetainedCalls(q: OrgQuery, options: { dir: string; be
   return rows.length;
 }
 
+/**
+ * Expurgo por idade da cobrança: sai o débito sem nenhuma atividade desde `before` (importação que
+ * o mudou, dado da escola, registro humano ou tarefa). A linha inteira sai, e a cascata leva o
+ * histórico e as tarefas dela, como no pedido do titular. Vale com o módulo desligado também.
+ * Débito parado há mais que o prazo já estava suspenso por dado velho; se a escola o mandar de
+ * novo, ele entra como novo. `collection_imports` fica: só tem contagens e quem importou.
+ */
+export async function eraseRetainedDebts(q: OrgQuery, options: { before: Date }): Promise<number> {
+  if (q.organizationId === "") throw new Error("eraseRetainedDebts runs inside withOrg, never withSystem");
+  return q.exec(
+    `delete from collection_debts d
+      where greatest(d.created_at, d.updated_at, d.source_updated_at) < $1
+        and not exists (select 1 from collection_events e where e.debt_id = d.id and e.at >= $1)
+        and not exists (select 1 from collection_tasks t where t.debt_id = d.id and (t.created_at >= $1 or t.closed_at >= $1))`,
+    [options.before]);
+}
+
+/** Linha do tempo de quem desligou a cobrança: quantos débitos saíram junto, e por quem. */
+export async function recordCollectionDiscard(q: OrgQuery, debts: number, actorUserId: string, now: Date): Promise<void> {
+  await recordOrgEvent(q, "collection_data_discarded", { debts }, now, actorUserId);
+}
+
 async function eraseSelectedCalls(q: OrgQuery, options: { dir: string; phoneE164: string | null; now: Date; ids: string[]; wholeCaller: boolean }): Promise<ErasureCounts> {
   const { dir, phoneE164, now, ids, wholeCaller } = options;
   // O expurgo por idade alcança somente relações com estas chamadas. Um telefone igual numa nota
