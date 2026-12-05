@@ -110,6 +110,17 @@ export class AgendaLockBusy extends Error {
   }
 }
 
+/**
+ * O tipo de atendimento pedido não existe na agenda da empresa: nada foi consultado nem gravado. Não é falha da agenda;
+ * a ferramenta devolve ao modelo os nomes cadastrados (`AgendaClient.services`) para ele chamar de novo com o certo.
+ */
+export class AgendaServiceUnknown extends Error {
+  constructor(readonly serviceType: string) {
+    super(`Unknown service type ${JSON.stringify(serviceType)}`);
+    this.name = "AgendaServiceUnknown";
+  }
+}
+
 /** Um tipo de atendimento que a agenda conhece, para o agente usar o nome certo. */
 export interface AgendaService {
   name: string;

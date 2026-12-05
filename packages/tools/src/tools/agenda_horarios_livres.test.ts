@@ -1,6 +1,71 @@
 import { describe, expect, it } from "vitest";
 import { AGORA, HORARIOS_LIVRES, contextoDaAgenda, crmSimulado } from "../../test/agenda";
+import { createCalcomAgenda } from "../connectors/agenda-calcom";
 import { createAgendaHorariosLivres } from "./agenda_horarios_livres";
+import { createAgendaMarcar } from "./agenda_marcar";
+
+/** Cal.com falso: guarda os pedidos e responde o que o teste enfileirou. */
+function calcomFalso(respostas: Array<{ status: number; body: unknown }>) {
+  const pedidos: string[] = [];
+  const fetch = (async (url: string) => {
+    pedidos.push(url);
+    const resposta = respostas.shift() ?? { status: 500, body: {} };
+    return new Response(JSON.stringify(resposta.body), { status: resposta.status });
+  }) as unknown as typeof globalThis.fetch;
+  const agenda = createCalcomAgenda(
+    { apiKey: "cal_live_teste", timezone: "America/Sao_Paulo", services: [{ name: "Conversa inicial", eventTypeId: 41 }, { name: "Demonstração de agentes", eventTypeId: 42 }] },
+    { fetch, lookup: async () => ["93.184.216.34"] },
+  );
+  return { agenda, pedidos };
+}
+
+describe("tipo de atendimento que a agenda não tem (t777)", () => {
+  it("a consulta devolve os nomes cadastrados, não diz que a agenda não respondeu, e com o nome certo consulta", async () => {
+    const { agenda, pedidos } = calcomFalso([{ status: 200, body: { status: "success", data: { "2026-11-18": [{ start: "2026-11-18T09:00:00.000-03:00", end: "2026-11-18T09:30:00.000-03:00" }] } } }]);
+    const tool = createAgendaHorariosLivres({ agenda });
+
+    const errado = await tool.run({ service_type: "Visita escolar" }, contextoDaAgenda());
+    expect(errado).toMatchObject({ ok: false, noEffect: true, data: { error: "unknown_service_type" } });
+    expect(errado.message).toContain('O tipo de atendimento "Visita escolar" não existe na agenda');
+    expect(errado.message).toContain('"Conversa inicial"; "Demonstração de agentes"');
+    expect(errado.message).not.toContain("não respondeu");
+    expect(errado.message).not.toContain("ERRO DE CONSULTA");
+    expect(errado.diagnostic).toContain("AgendaServiceUnknown");
+    // Nada foi pedido ao Cal.com com o nome errado.
+    expect(pedidos).toEqual([]);
+
+    const certo = await tool.run({ service_type: "demonstração de agentes" }, contextoDaAgenda());
+    expect(certo.ok).toBe(true);
+    expect(pedidos).toHaveLength(1);
+    expect(new URL(pedidos[0] ?? "").searchParams.get("eventTypeId")).toBe("42");
+  });
+
+  it("marcar com tipo desconhecido devolve os nomes, sem pedido ao Cal.com e sem abrir pendência", async () => {
+    const { agenda, pedidos } = calcomFalso([]);
+    const result = await createAgendaMarcar({ agenda }).run({ service_type: "Visita escolar", starts_at: "2026-11-18T14:00:00-03:00", confirmed: true }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, noEffect: true });
+    expect(result.message).toContain("nada foi marcado");
+    expect(result.message).toContain('"Conversa inicial"; "Demonstração de agentes"');
+    expect(result.message).not.toContain("não respondeu");
+    expect(result.message).not.toContain("pendência");
+    expect(pedidos).toEqual([]);
+  });
+
+  it("falha de verdade do Cal.com continua sendo erro de consulta, sem lista de nomes", async () => {
+    const { agenda } = calcomFalso([{ status: 503, body: {} }]);
+    const result = await createAgendaHorariosLivres({ agenda }).run({ service_type: "Conversa inicial" }, contextoDaAgenda());
+    expect(result).toMatchObject({ ok: false, data: { error: "query_failed" } });
+    expect(result.message).toContain("ERRO DE CONSULTA");
+    expect(result.message).not.toContain("não existe na agenda");
+  });
+
+  it("agenda sem nenhum tipo cadastrado: a fala não manda tentar outro nome", async () => {
+    const agenda = createCalcomAgenda({ apiKey: "cal_live_teste", timezone: "America/Sao_Paulo", services: [] }, { fetch: (async () => new Response("{}", { status: 500 })) as unknown as typeof globalThis.fetch, lookup: async () => ["93.184.216.34"] });
+    const result = await createAgendaHorariosLivres({ agenda }).run({ service_type: "Visita escolar" }, contextoDaAgenda());
+    expect(result.message).toContain("não tem nenhum tipo de atendimento cadastrado");
+    expect(result.message).toContain("create_task");
+  });
+});
 
 describe("agenda_horarios_livres", () => {
   it("consulta a janela pedida e devolve os horários livres com fuso", async () => {

@@ -37,6 +37,26 @@ export function agendaBusy(done: string): string {
 }
 
 /**
+ * O tipo de atendimento pedido não está cadastrado na agenda: a agenda respondeu, e o erro é de nome. A fala entrega ao modelo
+ * os nomes cadastrados (configuração do operador, não dado de quem ligou) para ele chamar de novo com o certo.
+ * `outcome` é o que deixou de acontecer ("os horários não foram consultados", "nada foi marcado").
+ */
+export function agendaServiceUnknown(outcome: string, asked: string, registered: ReadonlyArray<{ name: string }>): string {
+  const names = registered.map((service) => `"${service.name}"`);
+  if (names.length === 0) {
+    return (
+      `O tipo de atendimento "${asked}" não existe na agenda, e ${outcome}. A agenda não tem nenhum tipo de atendimento cadastrado, então não adianta tentar outro nome. ` +
+      "Diga à pessoa que não dá para mexer na agenda agora e ofereça anotar o pedido para a equipe retornar (create_task) ou transferir para uma pessoa (transfer_to_human). NÃO invente horário."
+    );
+  }
+  return (
+    `O tipo de atendimento "${asked}" não existe na agenda, e ${outcome}. A agenda está funcionando: o problema é só o nome. ` +
+    `Os tipos de atendimento cadastrados são: ${names.join("; ")}. Chame a ferramenta de novo com o service_type igual a um desses nomes, o que corresponde ao que a pessoa pediu, sem dizer a ela que houve erro. ` +
+    "Se nenhum corresponde, diga que esse atendimento não é marcado por aqui e ofereça anotar o pedido para a equipe retornar (create_task) ou transferir para uma pessoa (transfer_to_human). NÃO invente horário."
+  );
+}
+
+/**
  * A consulta de horários deu ERRO (a agenda não respondeu, ou recusou o pedido): não é falta de vaga.
  * A fala diz isso em voz alta ao modelo, para ele nunca transformar erro em "não há horário".
  */
