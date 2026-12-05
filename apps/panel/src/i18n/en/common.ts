@@ -38,6 +38,7 @@ const common: CommonDictionary = {
     retry: "Try again",
   },
   shell: {
+    support: { banner: "Support mode — {company}", until: "Valid until {time}. Everything you do is logged.", exit: "Leave support mode" },
     mainNav: "Main navigation",
     noScreens: "Your profile has no screens enabled in this organization yet. Ask the owner or an admin.",
     language: "Language",
@@ -109,6 +110,9 @@ const common: CommonDictionary = {
     platform_scope: "Only the organization that runs this installation can create a key that provisions companies.",
     platform_only: "Only the organization that runs this installation can change plans and operation limits.",
     platform_role: "Your platform role does not allow this. Ask a platform admin.",
+    support_personal_data: "Support mode does not show transcripts, recordings or contacts' personal data.",
+    support_real_send: "Support mode does not send messages or place calls.",
+    support_protected: "Support mode cannot change secrets, plan, keys or the system.",
     agenda_not_google: "Save the Google calendar before authorizing.",
     network: "The panel did not answer. Check your connection and try again.",
     internal_error: "We had a problem on the server. Nothing was changed. Try again in a moment.",

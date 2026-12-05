@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const theme = jar.get(THEME_COOKIE)?.value;
   return (
     <LiveProvider>
-      <Shell me={{ name: session.name, email: session.email, role: session.role, platform, salesSimulator: salesSimulatorAccess(session.organizationId, platformOrganization) !== null, financeEnabled }} theme={theme === "light" || theme === "dark" ? theme : undefined}>
+      <Shell me={{ name: session.name, email: session.email, role: session.role, platform, salesSimulator: salesSimulatorAccess(session.organizationId, platformOrganization) !== null, financeEnabled, support: session.support ? { organizationName: session.support.organizationName, expiresAt: session.support.expiresAt.toISOString() } : undefined }} theme={theme === "light" || theme === "dark" ? theme : undefined}>
         {children}
       </Shell>
     </LiveProvider>

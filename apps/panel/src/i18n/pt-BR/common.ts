@@ -36,6 +36,7 @@ const common = {
     retry: "Tentar de novo",
   },
   shell: {
+    support: { banner: "Modo suporte — {company}", until: "Vale até {time}. Tudo o que você faz fica registrado.", exit: "Sair do modo suporte" },
     mainNav: "Navegação principal",
     noScreens: "Seu perfil ainda não tem telas liberadas nesta organização. Peça ao dono ou a um administrador.",
     language: "Idioma",
@@ -107,6 +108,9 @@ const common = {
     platform_scope: "Só a organização que administra esta instalação cria chave que provisiona empresas.",
     platform_only: "Só a organização que administra esta instalação altera plano e limites de operação.",
     platform_role: "Seu papel de plataforma não permite esta ação. Peça a um administrador da plataforma.",
+    support_personal_data: "Modo suporte não mostra transcrições, gravações nem dados pessoais de contatos.",
+    support_real_send: "Modo suporte não envia mensagens nem faz ligações.",
+    support_protected: "Modo suporte não altera segredos, plano, chaves nem o sistema.",
     agenda_not_google: "Salve a agenda do Google antes de autorizar.",
     network: "O painel não respondeu. Confira sua conexão e tente de novo.",
     internal_error: "Tivemos um problema no servidor. Nada foi alterado. Tente de novo em instantes.",

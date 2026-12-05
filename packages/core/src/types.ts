@@ -110,7 +110,13 @@ export const PLATFORM_EVENT_KINDS = ["operation_settings_changed", "asaas_events
 /** A chave de acionamento de uma linha de telefonia: ligar ou desligar, com o ator (`trunk_activation_changed`). */
 export const TELEPHONY_EVENT_KINDS = ["trunk_activation_changed"] as const;
 
-export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...TELEPHONY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "real_send_changed", "survey_lifecycle_changed", "asaas_subscription_changed", "asaas_config_changed", "agent_prompt_assisted", "whatsapp_meta_configuration_changed", "whatsapp_meta_message_received", "whatsapp_meta_message_sent", "whatsapp_meta_message_failed"] as const;
+/**
+ * A plataforma cuida da equipe de uma empresa e entra nela em modo suporte (t954). Gravados dos dois
+ * lados; o autor é o usuário da plataforma e o motivo da entrada acompanha cada ação.
+ */
+export const SUPPORT_EVENT_KINDS = ["tenant_user_invited", "tenant_user_invite_renewed", "tenant_user_changed", "support_session_started", "support_session_ended", "support_action", "support_action_refused"] as const;
+
+export const ORG_EVENT_KINDS = [...PRIVACY_EVENT_KINDS, ...TELEPHONY_EVENT_KINDS, ...ACCESS_EVENT_KINDS, ...PLAN_EVENT_KINDS, ...WEBHOOK_EVENT_KINDS, ...KNOWLEDGE_EVENT_KINDS, ...PLATFORM_EVENT_KINDS, "real_send_changed", "survey_lifecycle_changed", "asaas_subscription_changed", "asaas_config_changed", "agent_prompt_assisted", "whatsapp_meta_configuration_changed", "whatsapp_meta_message_received", "whatsapp_meta_message_sent", "whatsapp_meta_message_failed", ...SUPPORT_EVENT_KINDS] as const;
 
 export type OrgEventKind = (typeof ORG_EVENT_KINDS)[number];
 

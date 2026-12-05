@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { DEFAULT_RECORDINGS_DIR, FINANCE_PROFILE_SETTING, PlatformOnlyError, createDb, hashToken, isPlatformOrganization, isStaffRole, loadConfig, roleAllows, systemClock, verifyPassword, withOrg, withSystem, type Capability, type Clock, type Db, type OrgQuery, type ProfileRole, type StaffRole } from "@ozavo/core";
+import { DEFAULT_RECORDINGS_DIR, FINANCE_PROFILE_SETTING, PlatformAdminOnlyError, PlatformOnlyError, createDb, hashToken, isPlatformOrganization, isStaffRole, loadConfig, roleAllows, systemClock, verifyPassword, withOrg, withSystem, type Capability, type Clock, type SupportContext, recordSupportAction, recordSupportRefusal, type Db, type OrgQuery, type ProfileRole, type StaffRole } from "@ozavo/core";
 import { wahaFromEnv, type WahaOptions } from "@ozavo/tools/waha";
 import type { z, ZodType } from "zod";
 import { trustedProxyHops } from "./client-ip";
+import { supportRefusal } from "./support-policy";
 
 export type Role = StaffRole | ProfileRole;
 /**
@@ -19,6 +20,11 @@ export interface Session {
   platformRole: PlatformRole | null;
   name: string;
   email: string;
+  /**
+   * Sessão de suporte da plataforma (t954): quando preenchida, `organizationId` e `userId` são os da
+   * EMPRESA (o usuário de suporte dela), e quem age de verdade é `support.actorUserId`.
+   */
+  support: SupportContext | null;
 }
 
 export interface ServerDeps {
@@ -95,12 +101,19 @@ export class ApiError extends Error {
 export class Reply {
   constructor(
     readonly data: unknown,
-    readonly headers: Record<string, string>,
+    /** Valor com lista = um `Set-Cookie` para cada item. */
+    readonly headers: Record<string, string | string[]>,
   ) {}
 }
 
+function withHeaders(headers: Record<string, string | string[]>): Headers {
+  const out = new Headers();
+  for (const [name, value] of Object.entries(headers)) for (const item of Array.isArray(value) ? value : [value]) out.append(name, item);
+  return out;
+}
+
 function success(result: unknown): Response {
-  if (result instanceof Reply) return Response.json({ ok: true, data: result.data }, { headers: result.headers });
+  if (result instanceof Reply) return Response.json({ ok: true, data: result.data }, { headers: withHeaders(result.headers) });
   return Response.json({ ok: true, data: result ?? null });
 }
 
@@ -109,6 +122,7 @@ export function failure(error: unknown): Response {
   if (error instanceof ApiError) return send(error.status, error.code, error.message);
   // A segunda conferência do core (área de plataforma): a rota já devia ter barrado antes.
   if (error instanceof PlatformOnlyError) return send(403, error.code, error.message);
+  if (error instanceof PlatformAdminOnlyError) return send(403, error.code, error.message);
   const pgCode = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
   if (pgCode === "23505") return send(409, "already_exists", "A record with these values already exists.");
   // Chave estrangeira composta com a organização: apontar para linha de outra organização cai aqui.
@@ -165,14 +179,33 @@ export async function createSession(q: OrgQuery, user: { id: string; organizatio
  */
 export async function findSession(deps: ServerDeps, token: string | undefined): Promise<Session | null> {
   if (!token) return null;
-  return withSystem(deps.db, (q) =>
-    q.one<Session>(
-      `select s.id, s.user_id as "userId", s.organization_id as "organizationId", u.role, u.platform_role as "platformRole", u.name, u.email
-         from sessions s join users u on u.id = s.user_id and u.organization_id = s.organization_id
-        where s.token_hash = $1 and s.expires_at > $2 and u.disabled_at is null`,
+  const row = await withSystem(deps.db, (q) =>
+    q.one<Omit<Session, "support"> & { supportActorId: string | null; supportActorName: string | null; supportOrgId: string | null; supportReason: string | null; supportExpiresAt: Date; organizationName: string }>(
+      // Sessão comum: a pessoa precisa estar ativa. Sessão de suporte: o dono da linha é o usuário de
+      // suporte da empresa (sempre desativado, nunca entra pelo login) e quem vale é o ator, que
+      // precisa continuar ativo e com papel de plataforma `admin`; o papel de plataforma não passa
+      // para dentro da empresa.
+      `select s.id, s.user_id as "userId", s.organization_id as "organizationId", u.role,
+              case when s.support_actor_user_id is null then u.platform_role end as "platformRole",
+              u.name, u.email, s.support_actor_user_id as "supportActorId", a.name as "supportActorName",
+              s.support_platform_org_id as "supportOrgId", s.support_reason as "supportReason", s.expires_at as "supportExpiresAt", o.name as "organizationName"
+         from sessions s
+         join users u on u.id = s.user_id and u.organization_id = s.organization_id
+         join organizations o on o.id = s.organization_id
+         left join users a on a.organization_id = s.support_platform_org_id and a.id = s.support_actor_user_id
+        where s.token_hash = $1 and s.expires_at > $2
+          and ((s.support_actor_user_id is null and u.disabled_at is null)
+            or (s.support_actor_user_id is not null and u.support_standin and a.disabled_at is null and a.platform_role = 'admin'))`,
       [hashToken(token), deps.clock.now()],
     ),
   );
+  if (!row) return null;
+  const { supportActorId, supportActorName, supportOrgId, supportReason, supportExpiresAt, organizationName, ...session } = row;
+  const support: SupportContext | null =
+    supportActorId !== null && supportOrgId !== null && supportReason !== null
+      ? { actorUserId: supportActorId, actorName: supportActorName ?? "", platformOrganizationId: supportOrgId, reason: supportReason, expiresAt: supportExpiresAt, organizationName }
+      : null;
+  return { ...session, support };
 }
 
 /**
@@ -265,6 +298,9 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
       // O perfil já passou pela matriz em `requireSession`; `configure` é a regra da equipe.
       if (options.configure && isStaffRole(session.role)) requireRole(session);
       const params = (await context.params) ?? {};
+      // Sessão de suporte (t954): dado pessoal e envio real são recusados, e toda mudança é
+      // registrada ANTES de rodar (se o registro falhar, a ação não acontece).
+      if (session.support) await guardSupport(request, session, deps);
       // Id malformado nunca chega ao banco: para quem chama, é só um registro que não existe.
       if (params.id !== undefined && !UUID.test(params.id)) throw new ApiError(404, "not_found", "Not found.");
       const base: Base<z.output<S>> = { request, session, params, body: await parseBody(request, options.body), url: new URL(request.url), deps };
@@ -290,6 +326,21 @@ export function handle<S extends ZodType = ZodType<undefined>, R = unknown>(
   };
 }
 
+async function guardSupport(request: Request, session: Session, deps: ServerDeps): Promise<void> {
+  const support = session.support;
+  if (!support) return;
+  const path = new URL(request.url).pathname;
+  const now = deps.clock.now();
+  const why = supportRefusal(path, request.method);
+  if (why) {
+    await recordSupportRefusal(deps.db, support, session.organizationId, { method: request.method, path, why }, now);
+    if (why === "personal_data") throw new ApiError(403, "support_personal_data", "Support mode does not show transcripts, recordings or contacts' personal data.");
+    if (why === "real_send") throw new ApiError(403, "support_real_send", "Support mode does not send messages or place calls.");
+    throw new ApiError(403, "support_protected", "Support mode cannot change this setting (secrets, plan, keys or system).");
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") await recordSupportAction(deps.db, support, session.organizationId, { method: request.method, path }, now);
+}
+
 /** Rota pública (login, saúde): mesma validação e mesmo envelope, sem sessão. */
 export function handlePublic<S extends ZodType = ZodType<undefined>>(
   options: { body?: S },
@@ -303,6 +354,12 @@ export function handlePublic<S extends ZodType = ZodType<undefined>>(
       return failure(error);
     }
   };
+}
+
+/** Segmento dinâmico que não é `id` e precisa ser UUID: malformado é um registro que não existe. */
+export function uuidParam(value: string | undefined): string {
+  if (value === undefined || !UUID.test(value)) throw new ApiError(404, "not_found", "Not found.");
+  return value;
 }
 
 export function notFound(): ApiError {

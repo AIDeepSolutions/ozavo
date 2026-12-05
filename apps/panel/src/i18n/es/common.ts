@@ -38,6 +38,7 @@ const common: CommonDictionary = {
     retry: "Intentar de nuevo",
   },
   shell: {
+    support: { banner: "Modo soporte — {company}", until: "Vale hasta {time}. Todo lo que haces queda registrado.", exit: "Salir del modo soporte" },
     mainNav: "Navegación principal",
     noScreens: "Su perfil aún no tiene pantallas habilitadas en esta organización. Pida al dueño o a un administrador.",
     language: "Idioma",
@@ -109,6 +110,9 @@ const common: CommonDictionary = {
     platform_scope: "Solo la organización que administra esta instalación crea una clave que provisiona empresas.",
     platform_only: "Solo la organización que administra esta instalación cambia el plan y los límites de operación.",
     platform_role: "Tu rol de plataforma no permite esta acción. Habla con un administrador de la plataforma.",
+    support_personal_data: "El modo soporte no muestra transcripciones, grabaciones ni datos personales de contactos.",
+    support_real_send: "El modo soporte no envía mensajes ni hace llamadas.",
+    support_protected: "El modo soporte no cambia secretos, plan, claves ni el sistema.",
     agenda_not_google: "Guarda la agenda de Google antes de autorizar.",
     network: "El panel no respondió. Revisa tu conexión e intenta de nuevo.",
     internal_error: "Tuvimos un problema en el servidor. No se cambió nada. Intenta de nuevo en un momento.",

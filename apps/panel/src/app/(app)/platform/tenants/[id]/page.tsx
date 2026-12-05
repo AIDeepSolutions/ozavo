@@ -16,6 +16,8 @@ import { formatCnpj, minutesOf, type TenantDetail } from "../../../../../ui/plat
 import { InviteLinkCard, LoadFailure, ReadinessBadge, StatusBadge, UsageMeter, originText, planText, useTenantsDict, useTenantsError } from "../shared";
 import { PlanChangePanel } from "./plan-change";
 import { RcdPanel } from "./rcd-panel";
+import { SupportPanel } from "./support-panel";
+import { UsersPanel } from "./users-panel";
 
 type Dict = ReturnType<typeof useTenantsDict>;
 
@@ -280,6 +282,8 @@ export default function TenantDetailPage() {
         <StatusPanel tenant={tenant} reload={state.reload} />
         <InvitePanel tenant={tenant} reload={state.reload} />
       </div>
+      <UsersPanel tenantId={tenant.organizationId} />
+      <SupportPanel tenantId={tenant.organizationId} />
       <HistoryPanel tenant={tenant} />
     </>
   );
