@@ -69,5 +69,6 @@ export * from "./collection-rules";
 export * from "./collection";
 export * from "./leads";
 export * from "./campaigns";
+export * from "./human-handoff";
 export * from "./visits";
 export * from "./surveys";

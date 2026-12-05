@@ -369,3 +369,21 @@ export interface Finops {
   cadenceBreakers: Array<{ lineE164: string; totalCalls: number; shortCalls: number; trippedAt: string }>;
   byDay: Array<{ day: string; seconds: number; calls: number; ttsCharacters: number; providerCostUsdCents: number }>;
 }
+
+export interface HandoffHistoryEntry { handoffId: string; kind: "human_handoff_requested" | "human_handoff_assumed" | "human_handoff_released"; at: string; actorName: string | null }
+export interface Handoff {
+  id: string;
+  phone: string;
+  status: "waiting" | "attending" | "closed";
+  requestedBy: "agent" | "contact" | "staff";
+  reason: string;
+  summary: string;
+  assignedUserId: string | null;
+  assignedName: string | null;
+  createdAt: string;
+  assumedAt: string | null;
+  closedAt: string | null;
+  closingNote: string | null;
+  history: HandoffHistoryEntry[];
+}
+export interface HandoffList { items: Handoff[]; canForceRelease: boolean; userId: string }

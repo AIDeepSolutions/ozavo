@@ -1,7 +1,7 @@
 "use client";
 
 import { isStaffRole, roleAllows } from "@ozavo/core/profiles";
-import { Bell, Books, Buildings, Calculator, CalendarCheck, Smiley, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Megaphone, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, Signpost, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { Bell, Books, Buildings, Calculator, CalendarCheck, Smiley, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, HandWaving, Headset, ListChecks, Megaphone, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, Signpost, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -46,6 +46,7 @@ const NAV = [
   { href: "/visits", key: "visits", icon: CalendarCheck },
   { href: "/surveys", key: "surveys", icon: Smiley },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
+  { href: "/handoffs", key: "handoffs", icon: HandWaving },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },
   { href: "/line", key: "line", icon: PlugsConnected },

@@ -1,3 +1,4 @@
+import { humanHandoffOpen } from "./human-handoff";
 import { toE164 } from "./phone";
 import { realSendEnabled } from "./real-send";
 import type { Clock, OrgQuery } from "./types";
@@ -11,7 +12,7 @@ import type { Clock, OrgQuery } from "./types";
  * chamar `sendWhatsApp`, e a cerca `whatsapp-send-requires-gate` cobra o resto.
  */
 export type SendChannel = "whatsapp";
-export type SendRefusalCode = "real_send_disabled" | "opted_out" | "do_not_call" | "outside_window" | "invalid_phone";
+export type SendRefusalCode = "real_send_disabled" | "opted_out" | "do_not_call" | "outside_window" | "invalid_phone" | "human_attending";
 
 export interface SendPermit {
   /** Organização cujo portão emitiu o passe: o conector que envia tem de ser dela. */
@@ -74,6 +75,9 @@ export async function checkSendAllowed(q: OrgQuery, phone: string, channel: Send
   const to = toE164(phone);
   if (to === null) return refuse("invalid_phone", "The destination is not a valid phone number; nothing was sent.");
   const masked = maskPhone(to);
+
+  // Atendimento humano em curso (RF-04): nada automático sai, nem resposta de agente nem aviso de campanha.
+  if (await humanHandoffOpen(q, to)) return refuse("human_attending", `${masked} is being attended by a person; automatic messages are suspended and nothing was sent.`);
 
   const optedOut = await q.one("select 1 as hit from funnel_contacts where organization_id = $1 and phone_e164 = $2 and opted_out", [q.organizationId, to]);
   if (optedOut) return refuse("opted_out", `${masked} opted out of messages; nothing was sent.`);

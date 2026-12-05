@@ -113,6 +113,7 @@ const factories: Record<string, Factory> = {
   whatsapp_meta_accounts: (organization_id) => ({ organization_id, business_account_id: unique("business"), phone_number_id: unique("phone-id"), access_token_enc: "enc-token", verify_token_enc: "enc-verify", app_secret_enc: "enc-secret", created_at: at, updated_at: at }),
   whatsapp_meta_conversations: (organization_id) => ({ organization_id, phone_e164: `+55${Math.floor(1e10 + Math.random() * 9e10)}`, last_inbound_at: at }),
   whatsapp_meta_messages: (organization_id) => ({ organization_id, message_id: unique("wamid"), phone_e164: `+55${Math.floor(1e10 + Math.random() * 9e10)}`, direction: "inbound", body: "Mensagem fictícia", status: "received", at }),
+  human_handoffs: (organization_id) => ({ organization_id, phone_e164: `+55${Math.floor(1e10 + Math.random() * 9e10)}`, requested_by: "staff", reason: "Motivo fictício", summary: "Resumo fictício", created_at: at, updated_at: at }),
   organization_events: (organization_id, p) => ({ organization_id, at, kind: "isolation_probe", actor_user_id: p.users?.id, payload: {} }),
   external_refs: (organization_id) => ({ organization_id, entity: "enrollment", entity_id: unique("entity"), source: "erp:csv", external_id: unique("external") }),
   integration_events: (organization_id) => ({ organization_id, event_name: "enrollment.updated", version: 1, source: "erp:csv", idempotency_key: unique("event"), payload: {} }),

@@ -1,4 +1,4 @@
-import { withOrg, withSystem, type ApprovalOutcome } from "@ozavo/core";
+import { requestHandoff, withOrg, withSystem, type ApprovalOutcome } from "@ozavo/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { openTestDbs } from "../../../core/test/helpers";
 import { startFakeWaha } from "../../test/fake-waha";
@@ -444,6 +444,16 @@ describe("send_whatsapp: portão de envio (t838)", () => {
     await withSystem(app, (q) => q.exec("insert into do_not_call (organization_id, e164, reason) values ($1, $2, 'pediu')", [ctx.organizationId, CALLER]));
     const net = fakeFetch();
     expect(await runTool(tool(net), { text: "Oi" }, ctx)).toMatchObject({ ok: false, data: { refused: "do_not_call" } });
+    expect(net.requests).toEqual([]);
+  });
+
+  it("conversa em atendimento humano: nada sai e o modelo recebe a mensagem própria (RF-04)", async () => {
+    const ctx = await fixture("gate human", { trust: true });
+    await withOrg(app, ctx.organizationId, (q) => requestHandoff(q, { phone: CALLER, reason: "Pediu uma pessoa", summary: "Quer a coordenação", requestedBy: "staff" }, t0));
+    const net = fakeFetch();
+    const result = await runTool(tool(net), { text: "Oi" }, ctx);
+    expect(result).toMatchObject({ ok: false, data: { refused: "human_attending" } });
+    expect(result.message).toMatch(/^Nada foi enviado: uma pessoa da equipe está atendendo este contato/);
     expect(net.requests).toEqual([]);
   });
 
