@@ -9,6 +9,11 @@ export const POST = handle(
   {
     configure: true,
     after: async (trunkId: string, { deps, session, org }) => {
+      // Linha desligada pela chave: testar não a liga. Nada é enviado ao provedor.
+      const row = await org((q) => q.one<{ enabled: boolean }>("select enabled from trunks where id = $1", [trunkId]));
+      if (row && !row.enabled) {
+        return { status: "off", steps: (["apply", "asterisk", "trunk"] as const).map((step) => ({ step, status: "skipped" as const, detail: "" })) };
+      }
       const applied = await applyTrunks(deps, session.organizationId);
       const steps: Step[] = [{ step: "apply", status: applied.applied ? "ok" : "fail", detail: applied.detail }];
       if (applied.applied) {

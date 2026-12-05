@@ -130,6 +130,7 @@ const platformTenants = {
     webhook_delivered: "Webhook entregue",
     webhook_failed: "Entrega de webhook falhou",
     webhook_queue_failed: "Aviso a webhook não enfileirado",
+    trunk_activation_changed: "Linha de telefonia ligada ou desligada",
     inbound_hook_received: "Pedido recebido por webhook de entrada",
     other: "Registro {kind}",
   },

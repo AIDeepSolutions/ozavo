@@ -48,11 +48,15 @@ export async function startOutboundCall(deps: OutboundDeps, input: { organizatio
     // A linha de saída é a do número do agente; sem número, a única linha da organização.
     const trunks = await q.many<Line>(
       `select t.id, t.caller_id_e164, coalesce(t.caller_display_name, (select p.rcd_display_name from tenant_profiles p where p.organization_id = t.organization_id)) as caller_display_name from trunks t
-        where exists (select 1 from phone_numbers p where p.trunk_id = t.id and p.agent_id = $1)
-           or not exists (select 1 from phone_numbers p where p.agent_id = $1)
+        where t.enabled and (exists (select 1 from phone_numbers p where p.trunk_id = t.id and p.agent_id = $1)
+           or not exists (select 1 from phone_numbers p where p.agent_id = $1))
         order by t.id limit 2`,
       [input.agentId],
     );
+    // Linha desligada pela chave da tela: nenhuma chamada nasce por ela (nem REGISTER, nem originate).
+    if (trunks.length === 0 && (await q.one("select 1 from trunks t where not t.enabled and exists (select 1 from phone_numbers p where p.trunk_id = t.id and p.agent_id = $1)", [input.agentId]))) {
+      return { code: "line_off", message: "The phone line of this agent is turned off. Turn it on in the phone line settings to call from it." };
+    }
     const trunk = trunks.length === 1 ? trunks[0] : undefined;
     if (!trunk) return { code: "no_line", message: "There is no single phone line for this agent to call from. Give the agent a number in the phone line settings." };
 

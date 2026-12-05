@@ -507,7 +507,7 @@ describe("removing and correcting lines and numbers", () => {
     const detail = "The lines were written, but the telephony server did not reload them: connect ECONNREFUSED";
     panel.voice.respond = () => Response.json({ applied: false, detail, skipped: [] });
 
-    const created = await call(createTrunk, { method: "POST", cookie: owner, body: { name: "Asterisk fora", host: "203.0.113.40", authMode: "ip" } });
+    const created = await call(createTrunk, { method: "POST", cookie: owner, body: { name: "Asterisk fora", host: "203.0.113.40", authMode: "ip", enabled: true } });
     expect(created.status).toBe(200);
     expect(created.data).toMatchObject({ applied: false, detail });
 
@@ -708,7 +708,7 @@ describe("voice process", () => {
   });
 
   it("tests a line step by step and records the outcome", async () => {
-    const trunk = ((await call(createTrunk, { method: "POST", cookie: owner, body: { name: "Teste", host: "sip.example.test", authMode: "register" } })).data as { id: string }).id;
+    const trunk = ((await call(createTrunk, { method: "POST", cookie: owner, body: { name: "Teste", host: "sip.example.test", authMode: "register", enabled: true } })).data as { id: string }).id;
     panel.voice.respond = () => {
       throw new Error("connect ECONNREFUSED");
     };
