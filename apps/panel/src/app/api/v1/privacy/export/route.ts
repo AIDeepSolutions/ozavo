@@ -131,7 +131,7 @@ export const POST = handle({ body: z.object({ phone }), configure: true }, async
     if (line.type === "call") line.recording = await access(recordingPath(deps.recordingsDir, q.organizationId, String(line.call))).then(() => true, () => false);
   }
   const count = (type: Line["type"]): number => lines.filter((line) => line.type === type).length;
-  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}), ...(count("funnel_contact") > 0 ? { contacts: count("funnel_contact"), leadCaptures: count("lead_capture") } : {}), ...(count("school_visit") > 0 ? { visits: count("school_visit") } : {}) };
+  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}), ...(count("funnel_contact") > 0 ? { contacts: count("funnel_contact") } : {}), ...(count("lead_capture") > 0 ? { leadCaptures: count("lead_capture") } : {}), ...(count("school_visit") > 0 ? { visits: count("school_visit") } : {}) };
   await recordOrgEvent(q, "caller_data_exported", { phone: body.phone, ...counts }, now, session.userId);
   return { phone: body.phone, exportedAt: now, counts, content: lines.map((line) => `${JSON.stringify(line)}\n`).join("") };
 });

@@ -6,6 +6,7 @@ import { GET as overview, PUT as settings } from "./leads/route";
 import { POST as retry } from "./leads/captures/retry/route";
 import { POST as closeResponse } from "./leads/responses/[id]/route";
 import { GET as formGet, POST as formPost } from "./forms/[slug]/route";
+import { POST as confirmPost } from "./forms/confirm/[token]/route";
 import { POST as hook } from "./hooks/[slug]/route";
 import { POST as erase } from "./privacy/erasure/route";
 import { POST as erasePreview } from "./privacy/erasure/preview/route";
@@ -22,7 +23,13 @@ let ipSeq = 0;
 const ip = (): Record<string, string> => ({ "x-forwarded-for": `198.51.100.${++ipSeq}` });
 const submit = (body: unknown, headers: Record<string, string> = ip(), at = slug) => call(formPost, { method: "POST", body, params: { slug: at }, headers });
 const lead = (body: unknown, headers: Record<string, string> = {}, token = key) => call(hook, { method: "POST", body, params: { slug: "lead" }, headers: { authorization: `Bearer ${token}`, ...headers } });
-const apiLead = { name: "Outra Pessoa Fictícia", phone: "+55 31 99999-0301", source: "meta", campaign: "matriculas-2027", utm: { source: "meta", medium: "cpc", campaign: "matriculas-2027" }, contactBasis: "formulário do parceiro v3", unit: "Centro" };
+const apiLead = { name: "Outra Pessoa Fictícia", phone: "+55 31 99999-0301", source: "meta", campaign: "matriculas-2027", utm: { source: "meta", medium: "cpc", campaign: "matriculas-2027" }, contactBasis: "formulário do parceiro v3", confirmContact: true, unit: "Centro" };
+/** O link de confirmação mora no corpo do aviso de WhatsApp que a captura enfileira para o próprio contato. */
+const confirmationToken = async (phone: string, nth = 0): Promise<string> => {
+  const rows = await withOrg(panel.app, org, (q) => q.many<{ body: string }>("select body from notifications where channel = 'whatsapp' and target = $1 order by created_at, id", [phone]));
+  return /\/forms\/confirm\/([\w-]+)/.exec(rows[nth]?.body ?? "")?.[1] ?? "";
+};
+const confirm = (token: string) => call(confirmPost, { method: "POST", body: {}, params: { token } });
 const counts = () => withOrg(panel.app, org, async (q) => ({
   contacts: Number((await q.one<{ n: string }>("select count(*) as n from funnel_contacts"))?.n),
   opportunities: Number((await q.one<{ n: string }>("select count(*) as n from funnel_opportunities"))?.n),
@@ -86,14 +93,37 @@ describe("lead capture (RF-02), test mode", () => {
 
     const sent = await submit({ ...form, utm: { source: "instagram", medium: "social", campaign: "open-house" } });
     expect([sent.status, sent.data]).toEqual([200, { received: true }]);
-    // Mesmo adulto, telefone em outro formato: mesmo contato, mesma oportunidade, nenhuma segunda resposta.
+    const start = panel.clock.at;
+    // Um segundo entre os envios: a ordem dos pedidos de confirmação fica determinística.
+    panel.clock.at = new Date(start.getTime() + 1000);
+    // Mesmo adulto, telefone em outro formato: cada envio espera a própria confirmação.
     expect((await submit({ ...form, phone: "+55 31 99999 0300" })).data).toEqual({ received: true });
+    panel.clock.at = new Date(start.getTime() + 2000);
     expect((await submit({ ...form, phone: "031999990300" })).data).toEqual({ received: true });
+    panel.clock.at = start;
+    // Double opt-in: até o contato confirmar, nada vira contato, oportunidade nem resposta.
+    expect(await counts()).toEqual({ contacts: 0, opportunities: 0, open: 0, captures: 3 });
+    const waiting = await withOrg(panel.app, org, (q) => q.many<{ status: string; confirmedAt: Date | null; payload: unknown }>("select status, confirmed_at as \"confirmedAt\", payload from lead_captures"));
+    expect(waiting.map((c) => [c.status, c.confirmedAt, c.payload !== null])).toEqual([["awaiting_confirmation", null, true], ["awaiting_confirmation", null, true], ["awaiting_confirmation", null, true]]);
+    // A equipe não destrava uma captura que espera o contato.
+    const stuck = await withOrg(panel.app, org, (q) => q.one<{ id: string }>("select id from lead_captures order by received_at, id limit 1"));
+    const manual = await call(retry, { method: "POST", cookie: owner, body: { id: stuck!.id } });
+    expect([manual.status, manual.code]).toEqual([409, "awaiting_confirmation"]);
+    expect(await counts()).toMatchObject({ contacts: 0 });
+    const tokens = [await confirmationToken(PHONE, 0), await confirmationToken(PHONE, 1), await confirmationToken(PHONE, 2)];
+    expect(tokens.every((t) => t.length >= 40)).toBe(true);
+    // Link inventado, só com o começo do token ou vindo de outra escola: nada acontece.
+    expect((await confirm("x".repeat(43))).status).toBe(404);
+    expect((await confirm(tokens[0]!.slice(0, 20))).status).toBe(404);
+    expect(await counts()).toMatchObject({ contacts: 0 });
+    for (const token of tokens) expect([(await confirm(token)).status, (await confirm(token)).status]).toEqual([200, 404]);
     expect(await counts()).toEqual({ contacts: 1, opportunities: 1, open: 1, captures: 3 });
     const contact = await withOrg(panel.app, org, (q) => q.one<{ phone: string; source: string; basis: string }>("select phone_e164 as phone, source, contact_basis as basis from funnel_contacts"));
     expect(contact).toEqual({ phone: PHONE, source: "instagram", basis: "consent:v1" });
     const captures = await withOrg(panel.app, org, (q) => q.many<{ outcome: string; utm: unknown; campaign: string; consent: string; payload: unknown }>("select outcome, utm, campaign, consent_version as consent, payload from lead_captures order by received_at, outcome desc"));
     expect(captures.map((c) => c.outcome).sort()).toEqual(["existing_contact", "existing_contact", "new_contact"]);
+    const via = await withOrg(panel.app, org, (q) => q.many<{ via: string }>("select confirmed_via as via from lead_captures"));
+    expect(via.map((c) => c.via)).toEqual(["contact", "contact", "contact"]);
     expect(captures.find((c) => c.outcome === "new_contact")).toMatchObject({ utm: { source: "instagram", medium: "social", campaign: "open-house" }, campaign: "open-house", consent: "v1", payload: null });
   });
 
@@ -125,21 +155,42 @@ describe("lead capture (RF-02), test mode", () => {
     expect((await lead({ ...apiLead, phone: "abc" })).status).toBe(400);
   });
 
+  it("API without the integrator's confirmContact declaration waits for the contact, and an expired link confirms nothing", async () => {
+    const { confirmContact: _declared, ...undeclared } = apiLead;
+    const phone = "+5531999990311";
+    const before = await counts();
+    const waiting = await lead({ ...undeclared, phone });
+    expect([waiting.status, waiting.data]).toMatchObject([202, { status: "awaiting_confirmation", outcome: null, contactId: null }]);
+    expect(JSON.stringify(waiting.data)).not.toContain(await confirmationToken(phone));
+    expect(await counts()).toEqual({ ...before, captures: before.captures + 1 });
+    const token = await confirmationToken(phone);
+    const start = panel.clock.at;
+    panel.clock.at = new Date(start.getTime() + 49 * 60 * 60_000);
+    try {
+      expect((await confirm(token)).status).toBe(404);
+    } finally {
+      panel.clock.at = start;
+    }
+    expect(await counts()).toEqual({ ...before, captures: before.captures + 1 });
+    expect((await confirm(token)).status).toBe(200);
+    expect(await counts()).toEqual({ contacts: before.contacts + 1, opportunities: before.opportunities + 1, open: before.open + 1, captures: before.captures + 1 });
+  });
+
   it("records a failure and reprocesses it after the fix, without a second contact", async () => {
     const failed = await lead({ ...apiLead, phone: "31999990302", unit: "Unidade Nova" });
     expect(failed.data).toMatchObject({ status: "failed", error: "unknown_unit", contactId: null });
     // Reenvio do mesmo lead com falha: outra captura com falha, ainda nenhum contato.
     await lead({ ...apiLead, phone: "31999990302", unit: "Unidade Nova" });
     expect((await call(overview, { cookie: owner })).data).toMatchObject({ failed: 2 });
-    expect(await counts()).toMatchObject({ contacts: 2 });
+    expect(await counts()).toMatchObject({ contacts: 3 });
     expect((await call(retry, { method: "POST", cookie: owner, body: {} })).data).toEqual({ processed: 0, failed: 2 });
     expect((await call(settings, { method: "PUT", cookie: owner, body: { ...config, units: ["Centro", "Unidade Nova"] } })).status).toBe(200);
     expect((await call(retry, { method: "POST", cookie: owner, body: {} })).data).toEqual({ processed: 2, failed: 0 });
-    expect(await counts()).toEqual({ contacts: 3, opportunities: 3, open: 3, captures: 7 });
+    expect(await counts()).toEqual({ contacts: 4, opportunities: 4, open: 4, captures: 8 });
     const processed = await withOrg(panel.app, org, (q) => q.one<{ id: string }>("select id from lead_captures where phone_e164 = '+5531999990302' limit 1"));
     expect((await call(retry, { method: "POST", cookie: owner, body: { id: processed!.id } })).code).toBe("already_processed");
     expect((await call(retry, { method: "POST", cookie: owner, body: {} })).data).toEqual({ processed: 0, failed: 0 });
-    expect(await counts()).toMatchObject({ contacts: 3, open: 3 });
+    expect(await counts()).toMatchObject({ contacts: 4, open: 4 });
   });
 
   it("the simulated reply respects priority and window, and a closed item reopens only on a new arrival", async () => {
@@ -162,11 +213,11 @@ describe("lead capture (RF-02), test mode", () => {
     expect((await call(closeResponse, { method: "POST", cookie: owner, params: { id } })).status).toBe(404);
     const reopened = await lead({ ...apiLead, phone: "31999990303" });
     expect((reopened.data as { responseId: string }).responseId).not.toBe(id);
-    // Nada saiu da instalação: nem processo de voz, nem tarefa, nem aviso.
+    // Nada saiu da instalação: nem processo de voz, nem tarefa, nem aviso (só os pedidos de confirmação aguardando o portão de envio).
     expect(panel.voice.requests).toEqual([]);
     const side = await withOrg(panel.app, org, async (q) => ({
-      tasks: Number((await q.one<{ n: string }>("select count(*) as n from tasks"))?.n),
-      notifications: Number((await q.one<{ n: string }>("select count(*) as n from notifications"))?.n),
+      tasks: Number((await q.one<{ n: string }>("select count(*) as n from tasks where kind <> 'deliver_notification'"))?.n),
+      notifications: Number((await q.one<{ n: string }>("select count(*) as n from notifications where body not like '%/forms/confirm/%'"))?.n),
       calls: Number((await q.one<{ n: string }>("select count(*) as n from calls"))?.n),
     }));
     expect(side).toEqual({ tasks: 0, notifications: 0, calls: 0 });
@@ -177,6 +228,8 @@ describe("lead capture (RF-02), test mode", () => {
     const blocked = await lead({ ...apiLead, phone: "31999990305" });
     expect(blocked.data).toMatchObject({ status: "processed", outcome: "excluded", contactId: null, responseId: null });
     expect(await withOrg(panel.app, org, (q) => q.many("select 1 from funnel_contacts where phone_e164 = '+5531999990305'"))).toEqual([]);
+    const exported = await call(exportData, { method: "POST", cookie: owner, body: { phone: "+5531999990305" } });
+    expect(exported.data).toMatchObject({ counts: { leadCaptures: 1 } });
   });
 
   it("is isolated per company", async () => {

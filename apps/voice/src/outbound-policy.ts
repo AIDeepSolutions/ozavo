@@ -1,6 +1,6 @@
-import { isWithinLocalWindow, readTenantProfile, toE164, type Clock, type OrgQuery } from "@ozavo/core";
+import { isWithinLocalWindow, readTenantProfile, realSendEnabled, toE164, type Clock, type OrgQuery } from "@ozavo/core";
 
-export type OutboundRefusalCode = "tenant_suspended" | "outbound_disabled" | "outside_window" | "do_not_call" | "daily_cap_reached" | "attempts_exhausted";
+export type OutboundRefusalCode = "tenant_suspended" | "outbound_disabled" | "real_send_disabled" | "outside_window" | "do_not_call" | "daily_cap_reached" | "attempts_exhausted";
 export type OutboundDecision = { allowed: true } | { allowed: false; code: OutboundRefusalCode; message: string };
 
 interface PolicyRow {
@@ -27,6 +27,7 @@ const refuse = (code: OutboundRefusalCode, message: string): OutboundDecision =>
  */
 export async function checkOutboundAllowed(q: OrgQuery, toE164Input: string, clock: Clock, lineE164?: string | null): Promise<OutboundDecision> {
   if ((await readTenantProfile(q)).status !== "active") return refuse("tenant_suspended", "This company is suspended. Ask the platform to review billing.");
+  if (!(await realSendEnabled(q))) return refuse("real_send_disabled", "Real outbound calls are turned off for this organization.");
   const policy = await q.one<PolicyRow>(
     "select enabled, daily_cap_per_line, window_start::text, window_end::text, max_attempts_per_contact, timezone from outbound_policy where organization_id = $1 for update",
     [q.organizationId],
@@ -34,7 +35,11 @@ export async function checkOutboundAllowed(q: OrgQuery, toE164Input: string, clo
   if (!policy?.enabled) return refuse("outbound_disabled", "Outbound calls are turned off for this organization.");
 
   const to = toE164(toE164Input) ?? toE164Input;
-  const blocked = await q.one("select 1 as hit from do_not_call where organization_id = $1 and e164 = $2", [q.organizationId, to]);
+  const blocked = await q.one(
+    `select 1 as hit from do_not_call where organization_id = $1 and e164 = $2
+       union all select 1 from funnel_contacts where organization_id = $1 and phone_e164 = $2 and opted_out`,
+    [q.organizationId, to],
+  );
   if (blocked) return refuse("do_not_call", `${to} is on the do-not-call list.`);
 
   const now = clock.now();

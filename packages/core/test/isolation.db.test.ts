@@ -103,6 +103,7 @@ const factories: Record<string, Factory> = {
   }),
   platform_fixed_costs: (organization_id) => ({ organization_id, month: "2026-01-01", vps_cents: 1000, updated_at: at }),
   operation_settings: (organization_id) => ({ organization_id, updated_at: at }),
+  real_send_settings: (organization_id, p) => ({ organization_id, updated_at: at, updated_by: p.users?.id }),
   cadence_breakers: (organization_id) => ({ organization_id, line_e164: "+553133330000", day: "2026-01-15", total_calls: 1200, short_calls: 950, tripped_at: at }),
   // Encerrado de propósito: só cabe um pedido ABERTO na instalação inteira, e aqui há duas organizações.
   update_requests: (organization_id, p) => ({ organization_id, requested_by: p.users?.id, status: "succeeded", from_version: "0.1.0", target_version: "0.2.0" }),

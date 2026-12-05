@@ -164,3 +164,15 @@ export async function funnelReport(q: OrgQuery, filters: FunnelFilters) {
   for (const item of items) if (item.stage === "lost") losses[item.lossReason ?? ""] = (losses[item.lossReason ?? ""] ?? 0) + 1;
   return { items, stages, losses, csv: funnelCsv([["id","name","phone","unit","period","campaign","interest","stage","source","loss_reason"], ...items.map(o => [o.id,o.name,o.phone,o.unit,o.period,o.campaign,o.interest,o.stage,o.source,o.lossReason])]), contacts: new Set(items.map(o => o.phone)).size, enrolled: items.filter(o => o.stage === "enrolled").length };
 }
+
+/**
+ * Cadastro direto na lista de não ligar (tela ou lote colado). Quem entra sai também da fila de
+ * convites de pesquisa na hora (t927 B2), sem esperar alguém tentar responder. Devolve quantos são novos.
+ */
+export async function addDoNotCallNumbers(q: OrgQuery, numbers: string[], reason: string | null, at: Date): Promise<number> {
+  const added = await q.exec("insert into do_not_call (organization_id, e164, reason) select $1, unnest($2::text[]), $3 on conflict do nothing", [q.organizationId, numbers, reason]);
+  await q.exec(
+    "update survey_invites set status = 'skipped', skip_reason = 'do_not_call', updated_at = $2 where status = 'queued' and contact_id in (select id from funnel_contacts where phone_e164 = any($1::text[]))",
+    [numbers, at]);
+  return added;
+}

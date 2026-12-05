@@ -1,4 +1,5 @@
 import { toE164 } from "./phone";
+import { realSendEnabled } from "./real-send";
 import type { Clock, OrgQuery } from "./types";
 
 /**
@@ -10,7 +11,7 @@ import type { Clock, OrgQuery } from "./types";
  * chamar `sendWhatsApp`, e a cerca `whatsapp-send-requires-gate` cobra o resto.
  */
 export type SendChannel = "whatsapp";
-export type SendRefusalCode = "opted_out" | "do_not_call" | "outside_window" | "invalid_phone";
+export type SendRefusalCode = "real_send_disabled" | "opted_out" | "do_not_call" | "outside_window" | "invalid_phone";
 
 export interface SendPermit {
   /** Organização cujo portão emitiu o passe: o conector que envia tem de ser dela. */
@@ -67,7 +68,9 @@ const refuse = (code: SendRefusalCode, message: string): SendDecision => ({ allo
  *
  * O motivo nunca leva o telefone inteiro nem o texto da mensagem.
  */
-export async function checkSendAllowed(q: OrgQuery, phone: string, channel: SendChannel, clock: Clock): Promise<SendDecision> {
+export async function checkSendAllowed(q: OrgQuery, phone: string, channel: SendChannel, clock: Clock, options: { inboundResponse?: boolean; /** Fila simulada que não envia nada: avalia as demais regras sem exigir a chave de envio real. */ simulated?: boolean } = {}): Promise<SendDecision> {
+  // Chave "envio real" da escola (padrão desligada): sem ela, nenhum canal envia, em qualquer fluxo que passe por aqui.
+  if (!options.simulated && !(await realSendEnabled(q))) return refuse("real_send_disabled", "Real sending is turned off for this organization; nothing was sent.");
   const to = toE164(phone);
   if (to === null) return refuse("invalid_phone", "The destination is not a valid phone number; nothing was sent.");
   const masked = maskPhone(to);
@@ -84,7 +87,7 @@ export async function checkSendAllowed(q: OrgQuery, phone: string, channel: Send
   );
   const audience = users.some((user) => toE164(user.whatsapp_e164) === to) ? "team" : "contact";
 
-  if (audience === "contact") {
+  if (audience === "contact" && !options.inboundResponse) {
     const policy = (await q.one<{ window_start: string; window_end: string; timezone: string }>(
       "select window_start::text, window_end::text, timezone from outbound_policy where organization_id = $1",
       [q.organizationId],

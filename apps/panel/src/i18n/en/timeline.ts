@@ -285,6 +285,7 @@ const timeline: TimelineDictionary = {
     whatsapp_answer_failed: "The agent could not answer the WhatsApp call, which kept ringing on the phone. Check the WhatsApp calls line in Health.",
     transfer_unanswered: "The transfer was not answered.",
     outbound_disabled: "Outbound calls were off.",
+    real_send_disabled: "Real sending was off for this school.",
     outside_window: "Outside the hours allowed for outbound calls.",
     do_not_call: "The number is on the do-not-call list.",
     daily_cap_reached: "The daily call limit of this line had been reached.",

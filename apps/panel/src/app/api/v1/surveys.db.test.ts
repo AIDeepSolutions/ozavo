@@ -114,6 +114,10 @@ describe("survey (RF-07) routes, test mode", () => {
     expect(((await call(overview, { cookie: manager })).data as { tasks: unknown[] }).tasks).toEqual([]);
     expect((await call(close, { method: "POST", cookie: manager, params })).status).toBe(403);
     expect((await call(close, { method: "POST", cookie: owner, params })).data).toMatchObject({ status: "closed" });
+    // A trilha diz quem lançou e quem encerrou (t831 A4), pela rota e não só pela função.
+    const trail = await withOrg(panel.app, org, (q) => q.many<{ actor: string | null; action: string }>("select actor_user_id as actor, payload->>'action' as action from organization_events where kind = 'survey_lifecycle_changed' order by at, id"));
+    expect(trail.map((e) => e.action)).toEqual(["launch", "close"]);
+    expect(trail.every((e) => e.actor !== null)).toBe(true);
     // Nada saiu: o processo de voz não recebeu pedido algum.
     expect(panel.voice.requests).toEqual([]);
   });

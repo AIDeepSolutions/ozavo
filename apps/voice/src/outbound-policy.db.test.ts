@@ -24,6 +24,7 @@ async function organization(label: string, policy: Record<string, unknown> | nul
       q.exec(`insert into outbound_policy (organization_id, ${names.join(", ")}) values ($1, ${names.map((_, index) => `$${index + 2}`).join(", ")})`, [id, ...Object.values(columns)]),
     );
   }
+  await withSystem(app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2)", [id, NOON_SP]));
   return id;
 }
 
@@ -49,11 +50,20 @@ describe("checkOutboundAllowed", { timeout: 120_000 }, () => {
   });
 
   it("outbound_disabled: sem política nenhuma e com a política desligada (o padrão)", async () => {
-    expect(await check(await organization("policy-none", null), TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "outbound_disabled" });
+    const none = await createOrganization(app, "policy-none");
+    await withSystem(app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2)", [none, NOON_SP]));
+    expect(await check(none, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "outbound_disabled" });
     expect(await check(await organization("policy-off", { enabled: false }), TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "outbound_disabled" });
     const defaults = await createOrganization(app, "policy-defaults");
+    await withSystem(app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2)", [defaults, NOON_SP]));
     await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id) values ($1)", [defaults]));
     expect(await check(defaults, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "outbound_disabled" });
+  });
+
+  it("real_send_disabled: a chave por escola bloqueia mesmo com a política de saída ligada", async () => {
+    const org = await organization("policy-real-send");
+    await withSystem(app, (q) => q.exec("update real_send_settings set enabled = false where organization_id = $1", [org]));
+    expect(await check(org, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "real_send_disabled" });
   });
 
   it("do_not_call: o número é normalizado para E.164 antes de comparar", async () => {
@@ -65,6 +75,12 @@ describe("checkOutboundAllowed", { timeout: 120_000 }, () => {
     expect(await check(org, "+5531999997777", at(NOON_SP.toISOString()))).toEqual({ allowed: true });
     // A lista é da organização: a de outra não vale aqui.
     expect(await check(await organization("policy-dnc-other"), TO, at(NOON_SP.toISOString()))).toEqual({ allowed: true });
+  });
+
+  it("opted_out: a ligação real respeita a baixa do funil mesmo sem do_not_call", async () => {
+    const org = await organization("policy-opted-out");
+    await withSystem(app, (q) => q.exec("insert into funnel_contacts (organization_id, name, phone_e164, source, contact_basis, opted_out, created_at) values ($1, 'Contato', $2, 'teste', 'consentimento', true, $3)", [org, TO, NOON_SP]));
+    expect(await check(org, TO, at(NOON_SP.toISOString()))).toMatchObject({ allowed: false, code: "do_not_call" });
   });
 
   it("outside_window: a janela vale no fuso da política, não em UTC nem no da máquina", async () => {

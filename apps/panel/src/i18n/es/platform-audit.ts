@@ -21,6 +21,8 @@ const platformAudit: typeof ptBR = {
     tenant_rcd_changed: "Cambió la identidad RCD",
     plan_changed: "Cambió el plan de la plataforma",
     operation_settings_changed: "Cambió los límites de operación",
+    real_send_changed: "Cambió el envío real",
+    survey_lifecycle_changed: "Cambió el ciclo de vida de la encuesta",
     asaas_config_changed: "Cambió la configuración de Asaas",
     asaas_events_retried: "Reenvió los eventos de Asaas",
     other: "Registro {kind}",

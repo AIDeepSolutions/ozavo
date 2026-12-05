@@ -58,8 +58,10 @@ const wahaCalls = (): string[] => waha.requests.map((request) => `${request.meth
 /** A pessoa lê o QR Code no celular. */
 const scan = (session: string, digits = "553133330000"): void => waha.connect(session, digits);
 /** Organização já conectada, com o aviso de conexão criado. */
-const connectedOrg = async (label: string) => {
+const enableRealSend = (org: string) => withSystem(panel.app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2) on conflict (organization_id) do update set enabled = true", [org, panel.clock.at]));
+const connectedOrg = async (label: string, options: { realSend?: boolean } = {}) => {
   const created = await newOrg(label);
+  if (options.realSend !== false) await enableRealSend(created.org);
   await start(created.owner.cookie);
   scan(created.session);
   await state(created.owner.cookie);
@@ -215,6 +217,16 @@ describe("test message", () => {
     expect(waha.sent).toEqual([]);
   });
 
+  it("refuses with 409 whatsapp_send_blocked while the real-send key is off, and sends nothing (t944)", async () => {
+    const { org, owner } = await connectedOrg("wa test key off", { realSend: false });
+    await setWhatsapp(org, owner.id, "+5531999998888");
+    waha.contacts.set("5531999998888", "553199998888@c.us");
+    const refused = await call(sendTest, { method: "POST", cookie: owner.cookie, body: {} });
+    expect([refused.status, refused.code]).toEqual([409, "whatsapp_send_blocked"]);
+    expect(refused.text).toContain("real_send_disabled");
+    expect(waha.sent).toEqual([]);
+  });
+
   it("goes to the WhatsApp of whoever is logged in, at the canonical address", async () => {
     const { org, owner, session } = await connectedOrg("wa test ok");
     await setWhatsapp(org, owner.id, "+5531999998888");
@@ -264,6 +276,7 @@ describe("test message", () => {
 
   it("goes through the operator connector, the same path as a notice", async () => {
     const { org, owner } = await bareOrg("wa test connector");
+    await enableRealSend(org);
     const phone = "+5531999998888";
     await setWhatsapp(org, owner.id, phone);
     await call(writeSetting, { method: "PUT", cookie: owner.cookie, params: { key: "whatsapp.connector" }, body: { value: { type: "webhook", url: "https://wa.example.com/send", token: "hook-token" } } });
@@ -293,6 +306,7 @@ describe("test message", () => {
 
   it("says the connector refused, instead of a nameless server error", async () => {
     const { org, owner } = await bareOrg("wa test connector refuses");
+    await enableRealSend(org);
     await setWhatsapp(org, owner.id, "+5531999998888");
     await call(writeSetting, { method: "PUT", cookie: owner.cookie, params: { key: "whatsapp.connector" }, body: { value: { type: "deskcomm", url: "https://crm.example.test/send", token: "hook-token" } } });
 

@@ -4,9 +4,11 @@
 // enfileira tarefa, não notifica, não liga e não envia nada (cerca `leads-send-nothing`).
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { hashToken } from "./password";
 import { toE164 } from "./phone";
 import type { Db, OrgQuery } from "./types";
-import { withSystem } from "./with-org";
+import { requestLeadConfirmation } from "./lead-confirmation";
+import { withOrg, withSystem } from "./with-org";
 
 export class LeadError extends Error {}
 export const LEAD_PRIORITIES = ["high", "normal", "low"] as const;
@@ -103,6 +105,8 @@ export const leadFormSchema = z.object({
 /** Corpo do `POST /api/v1/hooks/lead`. Quem integra declara a base de contato que tem. */
 export const leadApiSchema = z.object({
   ...contactFields,
+  /** O integrador declara que o contato já confirmou o interesse no sistema dele; sem isto, o contato confirma por mensagem. */
+  confirmContact: z.literal(true).optional(),
   source: z.string().trim().min(1).max(200),
   campaign: optional(200),
   utm: utmSchema.optional(),
@@ -112,8 +116,8 @@ export const leadApiSchema = z.object({
 }).strict();
 
 export interface LeadPayload { name: string; phone: string; email?: string; interest?: string; unit?: string; grade?: string }
-export interface LeadArrival { channel: LeadChannel; requestKey?: string; payload: LeadPayload; source: string; campaign?: string; utm: Record<string, string | undefined>; contactBasis: string; consentVersion?: string }
-export interface LeadResult { captureId: string; status: "processed" | "failed"; repeated: boolean; outcome: "new_contact" | "existing_contact" | "excluded" | null; contactId: string | null; responseId: string | null; error: string | null }
+export interface LeadArrival { channel: LeadChannel; requestKey?: string; payload: LeadPayload; source: string; campaign?: string; utm: Record<string, string | undefined>; contactBasis: string; consentVersion?: string; confirmedBy?: "integrator"; confirmationLink?: (token: string) => string }
+export interface LeadResult { captureId: string; status: "processed" | "failed" | "awaiting_confirmation"; repeated: boolean; outcome: "new_contact" | "existing_contact" | "excluded" | null; contactId: string | null; responseId: string | null; error: string | null }
 
 async function lock(q: OrgQuery): Promise<void> {
   await q.exec("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`leads:${q.organizationId}`]);
@@ -133,13 +137,45 @@ export async function captureLead(q: OrgQuery, arrival: LeadArrival, at: Date): 
     if (prior) return { ...(await resultOf(q, prior.id)), repeated: true };
   }
   const utm = Object.fromEntries(Object.entries(arrival.utm).filter(([, v]) => v !== undefined));
+  // Double opt-in: sem a declaração do integrador, a captura espera o próprio contato confirmar pelo link enviado.
+  const awaiting = arrival.confirmedBy === undefined;
+  if (awaiting && !arrival.confirmationLink) throw new LeadError("confirmation_link_required");
+  const token = awaiting ? randomBytes(32).toString("base64url") : null;
   const row = await q.one<{ id: string }>(
-    `insert into lead_captures (organization_id, channel, request_key, status, payload, phone_e164, source, campaign, utm, contact_basis, consent_version, received_at)
-     values ($1,$2,$3,'pending',$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-    [q.organizationId, arrival.channel, arrival.requestKey ?? null, JSON.stringify(arrival.payload), arrival.payload.phone, arrival.source, arrival.campaign ?? null, JSON.stringify(utm), arrival.contactBasis, arrival.consentVersion ?? null, at]);
+    `insert into lead_captures (organization_id, channel, request_key, status, payload, phone_e164, source, campaign, utm, contact_basis, consent_version, received_at, confirmation_token_hash, confirmed_at, confirmed_via)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`,
+    [q.organizationId, arrival.channel, arrival.requestKey ?? null, awaiting ? "awaiting_confirmation" : "pending", JSON.stringify(arrival.payload), arrival.payload.phone, arrival.source, arrival.campaign ?? null, JSON.stringify(utm), arrival.contactBasis, arrival.consentVersion ?? null, at,
+      token ? hashToken(token) : null, awaiting ? null : at, awaiting ? null : "integrator"]);
   if (!row) throw new LeadError("capture_failed");
+  if (token && arrival.confirmationLink) {
+    await requestLeadConfirmation(q, arrival.payload.phone, arrival.confirmationLink(token), at);
+    return resultOf(q, row.id);
+  }
   await processCapture(q, row.id, settings, at);
   return resultOf(q, row.id);
+}
+
+/** Prazo do link de confirmação enviado ao contato. */
+export const LEAD_CONFIRMATION_TTL_MS = 48 * 60 * 60_000;
+
+/**
+ * O contato confirmou pelo link: só aqui a captura vira contato ativo. Token desconhecido, já usado
+ * ou vencido é `not_found`, sem dizer qual. Rota pública, sem sessão.
+ */
+export async function confirmLeadCapture(db: Db, token: string, at: Date): Promise<{ confirmed: true }> {
+  const found = await withSystem(db, (q) => q.one<{ organizationId: string; id: string; receivedAt: Date }>(
+    `select organization_id as "organizationId", id, received_at as "receivedAt" from lead_captures where confirmation_token_hash = $1 and status = 'awaiting_confirmation'`, [hashToken(token)]));
+  if (!found || at.getTime() - found.receivedAt.getTime() > LEAD_CONFIRMATION_TTL_MS) throw new LeadError("not_found");
+  await withOrg(db, found.organizationId, async (q) => {
+    await lock(q);
+    const settings = await leadSettings(q);
+    if (!settings.enabled) throw new LeadError("not_found");
+    const claimed = await q.exec(
+      "update lead_captures set status = 'pending', confirmed_at = $2, confirmed_via = 'contact', confirmation_token_hash = null where id = $1 and status = 'awaiting_confirmation'", [found.id, at]);
+    if (claimed === 0) throw new LeadError("not_found");
+    await processCapture(q, found.id, settings, at);
+  });
+  return { confirmed: true };
 }
 
 /** Reprocessa capturas com falha: sem `id`, todas. O contato é o mesmo do telefone, nunca um segundo. */
@@ -150,6 +186,8 @@ export async function retryLeadCaptures(q: OrgQuery, at: Date, id?: string): Pro
   const rows = await q.many<{ id: string; status: string }>(`select id, status from lead_captures where ${id ? "id = $1" : "status = 'failed'"} order by received_at, id for update`, id ? [id] : []);
   if (id && rows.length === 0) throw new LeadError("not_found");
   if (id && rows[0]?.status === "processed") throw new LeadError("already_processed");
+  // Só o próprio contato libera uma captura que espera confirmação: a equipe não a processa à mão.
+  if (id && rows[0]?.status === "awaiting_confirmation") throw new LeadError("awaiting_confirmation");
   let processed = 0;
   for (const row of rows) if (await processCapture(q, row.id, settings, at)) processed++;
   return { processed, failed: rows.length - processed };
@@ -224,12 +262,12 @@ async function finish(q: OrgQuery, id: string, outcome: string, contactId: strin
 }
 
 async function resultOf(q: OrgQuery, id: string): Promise<LeadResult> {
-  const row = await q.one<{ status: "pending" | "processed" | "failed"; outcome: LeadResult["outcome"]; contactId: string | null; responseId: string | null; error: string | null }>(
+  const row = await q.one<{ status: "pending" | "awaiting_confirmation" | "processed" | "failed"; outcome: LeadResult["outcome"]; contactId: string | null; responseId: string | null; error: string | null }>(
     `select c.status, c.outcome, c.contact_id as "contactId", c.error,
             (select r.id from lead_responses r where r.contact_id = c.contact_id order by r.closed_at is null desc, r.created_at desc limit 1) as "responseId"
        from lead_captures c where c.id = $1`, [id]);
   if (!row) throw new LeadError("not_found");
-  return { captureId: id, status: row.status === "processed" ? "processed" : "failed", repeated: false, outcome: row.outcome, contactId: row.contactId, responseId: row.responseId, error: row.error };
+  return { captureId: id, status: row.status === "processed" ? "processed" : row.status === "awaiting_confirmation" ? "awaiting_confirmation" : "failed", repeated: false, outcome: row.outcome, contactId: row.contactId, responseId: row.responseId, error: row.error };
 }
 
 // --- painel -----------------------------------------------------------------------------------

@@ -71,6 +71,19 @@ const answers = (rating: number, leave: boolean, text?: string) => ({
 });
 
 describe("pesquisa de satisfação (RF-07), modo teste", () => {
+  it("registra o ator ao lançar e encerrar a pesquisa", async () => {
+    const s = await school("Pesquisa auditoria");
+    const survey = await inOrg(s, (q) => createSurvey(q, SURVEY, s.user, T0));
+    await inOrg(s, (q) => launchSurvey(q, survey.id, T0, s.user));
+    await inOrg(s, (q) => closeSurvey(q, survey.id, days(1), s.user));
+    expect(await inOrg(s, (q) => q.many<{ kind: string; actor: string; action: string }>(
+      "select kind, actor_user_id as actor, payload->>'action' as action from organization_events where kind = 'survey_lifecycle_changed' order by at",
+    ))).toEqual([
+      { kind: "survey_lifecycle_changed", actor: s.user, action: "launch" },
+      { kind: "survey_lifecycle_changed", actor: s.user, action: "close" },
+    ]);
+  });
+
   it("nasce desligada: nada é criado nem lançado", async () => {
     const s = await school("Pesquisa desligada", false);
     expect(await codeOf(inOrg(s, (q) => createSurvey(q, SURVEY, s.user, T0)))).toBe("module_disabled");
