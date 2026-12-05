@@ -1,0 +1,4 @@
+// Fixture: a definição de sendWhatsApp que esqueceu de conferir o passe.
+export async function sendWhatsApp(connector: never, message: { to: string; text: string }, permit: unknown): Promise<void> {
+  void connector; void message; void permit;
+}

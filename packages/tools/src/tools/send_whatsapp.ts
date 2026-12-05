@@ -1,4 +1,4 @@
-import { toE164 } from "@ozavo/core";
+import { checkSendAllowed, toE164, type SendRefusalCode } from "@ozavo/core";
 import { z } from "zod";
 import { askApproval } from "../approval";
 import { WahaError } from "../connectors/waha";
@@ -84,6 +84,14 @@ async function isTeamNumber(ctx: ToolContext, e164: string): Promise<boolean> {
 
 const refused = (message: string): ToolResult => ({ ok: false, message });
 
+/** O que o modelo diz à pessoa quando o portão de envio recusa. Sem telefone e sem o texto. */
+const GATE_REFUSAL: Record<SendRefusalCode, string> = {
+  opted_out: "Nada foi enviado: este número pediu para não receber mensagens desta empresa. Não insista no envio; passe a informação por voz.",
+  do_not_call: "Nada foi enviado: este número está na lista de não contatar desta empresa. Não insista no envio; passe a informação por voz.",
+  outside_window: "Nada foi enviado: está fora do horário permitido para mensagens a contatos. Passe a informação por voz ou anote para a equipe enviar depois (create_task).",
+  invalid_phone: "Nada foi enviado: o número de destino não é um telefone válido. Passe a informação por voz.",
+};
+
 export function createSendWhatsApp(deps: ToolDeps = {}) {
   return defineTool({
     name: "send_whatsapp",
@@ -126,6 +134,11 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
           return refused(`Nada foi enviado: o limite de ${MAX_WHATSAPP_PER_CALL} mensagens por ligação já foi atingido. Passe o restante por voz ou anote para a equipe enviar depois (create_task).`);
         }
 
+        // Portão único de envio: opt-out, lista de não contatar e horário local, antes até de pedir
+        // confirmação a alguém. Recusa volta ao modelo como erro, com o código no `data` para o log.
+        let gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+        if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
+
         const connector = await loadWhatsAppConnector(ctx.q, (deps.secretKey ?? configSecretKey)());
         if (connector === null) {
           return refused(
@@ -137,6 +150,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
         // de outra pessoa e faz o agente escrever para ela. Sem o operador declarar que confia
         // nesse número, um humano confirma destino e texto. Número que o próprio sistema discou
         // e número da equipe não têm esse risco.
+        let approvalAsked = false;
         if (!team && line.inbound && (await readSetting(ctx.q, TRUST_CALLER_ID_KEY)) !== true) {
           // Os envios desta ligação são um de cada vez (`serialized`): o pedido anterior já gravou o
           // `approval_requested`, com `tool`, quando este chega aqui. `asked` cobre o banco que não gravou.
@@ -150,6 +164,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
             );
           }
           sends.asked += 1;
+          approvalAsked = true;
           const answer = await askApproval(ctx, {
             question: `Posso enviar esta mensagem de WhatsApp para ${to}, o número exibido nesta ligação?\n\n${input.text}`,
             tool: "send_whatsapp",
@@ -167,9 +182,16 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
           }
         }
 
+        // Passou tempo desde o primeiro portão (a aprovação espera de segundos a minutos): um opt-out
+        // gravado nesse intervalo tem de barrar o envio, e o passe novo é o que vai ao conector.
+        if (approvalAsked) {
+          gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+          if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
+        }
+
         let addressVerified: boolean;
         try {
-          ({ addressVerified } = await sendWhatsApp(connector, { to, text: input.text, callId: ctx.callId }, deps));
+          ({ addressVerified } = await sendWhatsApp(connector, { to, text: input.text, callId: ctx.callId }, gate.permit, deps));
         } catch (error) {
           // Número sem WhatsApp tem uma fala própria para quem está na linha. As outras falhas (sessão
           // desconectada, WAHA fora do ar) seguem para o `runTool`, que grava o motivo no evento.

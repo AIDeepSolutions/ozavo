@@ -1,0 +1,4 @@
+// Fixture: o conector cru pode falar com o WAHA.
+export async function wahaSendText(): Promise<void> {
+  await fetch("http://waha.invalid/api/sendText");
+}
