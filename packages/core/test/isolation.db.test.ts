@@ -27,6 +27,9 @@ const factories: Record<string, Factory> = {
   collection_imports: (organization_id, p) => ({ organization_id, actor_user_id: p.users?.id, at, total: 1, created: 1, updated: 0, rejected: 0, divergent: 0 }),
   collection_debts: (organization_id) => ({ organization_id, reference: unique("ref"), guardian_name: "Fictício", phone_e164: "+5531999990000", due_on: "2026-01-15", amount_cents: 100, status: "open", source_updated_at: at, created_at: at, updated_at: at }),
   collection_events: (organization_id, p) => ({ organization_id, debt_id: p.collection_debts?.id, kind: "attempt", at }),
+  collection_real_settings: (organization_id) => ({ organization_id, updated_at: at }),
+  collection_charges: (organization_id, p) => ({ organization_id, debt_id: p.collection_debts?.id, asaas_charge_id: unique("pay"), amount_cents: 100, due_on: "2026-01-15", status: "pending", created_at: at, updated_at: at }),
+  collection_asaas_events: (organization_id) => ({ organization_id, event_id: unique("evt"), event_kind: "PAYMENT_RECEIVED", outcome: "ignored", received_at: at }),
   collection_tasks: (organization_id, p) => ({ organization_id, debt_id: p.collection_debts?.id, reason: "stale", created_at: at, closed_at: at }),
   lead_capture_settings: (organization_id) => ({ organization_id, updated_at: at }),
   lead_captures: (organization_id, p) => ({ organization_id, channel: "api", status: "processed", phone_e164: "+5531999990000", source: "test", contact_basis: "consent", outcome: "new_contact", contact_id: p.funnel_contacts?.id, received_at: at }),
@@ -142,6 +145,7 @@ const RLS_VIOLATION = "42501";
 const APPEND_ONLY_TABLES: Record<string, string> = {
   collection_events: "histórico dos registros de cobrança; só sai pela cascata do apagamento do débito",
   collection_imports: "auditoria imutável dos lotes de débitos",
+  collection_asaas_events: "caixa de entrada da conciliação do Recupera: o evento entregue não se reescreve",
   funnel_imports: "auditoria imutável dos lotes de importação",
   funnel_stage_events: "auditoria imutável das transições do funil",
   school_visit_events: "histórico das situações da visita; só sai pela cascata do apagamento da visita",

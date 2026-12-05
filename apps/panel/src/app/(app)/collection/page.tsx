@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import type { CollectionIndicators, CollectionOverview, CollectionPlanItem, CollectionPreviewRow, CollectionRules } from "@ozavo/core";
+import type { CollectionIndicators, CollectionOverview, CollectionRealSettings, CollectionPlanItem, CollectionPreviewRow, CollectionRules } from "@ozavo/core";
 import ptBR from "../../../i18n/pt-BR/collection";
 import en from "../../../i18n/en/collection";
 import es from "../../../i18n/es/collection";
@@ -8,6 +8,7 @@ import { fill } from "../../../i18n/locales";
 import { useDict, useLocale } from "../../../i18n/provider";
 import { ApiFailure, api, useApi } from "../../../ui/api";
 import { canOperateCollection, seesCollection } from "../../../ui/collection-access";
+import { chargeHref } from "../../../ui/collection-link";
 import { useNow } from "../../../ui/live";
 import { useMe } from "../../../ui/me";
 import { Button, Field, Notice, PageHeader, Panel, Select, TextArea, TextInput } from "../../../ui/kit";
@@ -37,6 +38,7 @@ export default function CollectionPage() {
   const operates = allowed && canOperateCollection(me?.role);
   const overview = useApi<CollectionOverview>(allowed ? "/collection" : null);
   const data = overview.data;
+  const real = useApi<CollectionRealSettings & { webhookUrl: string }>(operates && data?.settings.enabled ? "/collection/real" : null);
   return <>
     <PageHeader title={t.title} lead={t.lead} />
     <Notice tone="warn">{t.disclaimer}</Notice>
@@ -47,7 +49,8 @@ export default function CollectionPage() {
       <Import reload={overview.reload} />
       <Plan reload={overview.reload} />
       <Tasks data={data} reload={overview.reload} />
-      <Debts data={data} reload={overview.reload} />
+      <Debts data={data} reload={overview.reload} realEnabled={real.data?.enabled === true} />
+      <RealMode state={real.data} reload={() => { real.reload(); overview.reload(); }} />
       <Indicators />
       <Rules rules={data.settings.rules} reload={overview.reload} />
       <Disable debts={data.debts.length} reload={overview.reload} />
@@ -134,12 +137,15 @@ function Tasks({ data, reload }: { data: CollectionOverview; reload?: () => void
 }
 
 /** Sem `reload`, só leitura: os débitos sem o formulário de registro. */
-function Debts({ data, reload }: { data: CollectionOverview; reload?: () => void }) {
-  const t = useDict(ptBR, en, es); const locale = useLocale();
+function Debts({ data, reload, realEnabled = false }: { data: CollectionOverview; reload?: () => void; realEnabled?: boolean }) {
+  const t = useDict(ptBR, en, es); const locale = useLocale(); const action = useRun();
   return <Panel title={t.debtsTitle}>
     {data.debts.length === 0 ? <p>{t.empty}</p> : null}
     {data.debts.map((debt) => <div key={debt.id} className="grid gap-2 border-t border-line pt-3">
       <p><strong>{debt.reference}</strong> · {t.responsible}: {debt.name} · {t.dueOn}: {debt.dueOn} · {t.amount}: {money(debt.amountCents, locale)} · {t.situation}: {t.debtStatuses[debt.status]}{debt.suspension ? ` · ${t.suspensions[debt.suspension]}` : null}</p>
+      {debt.chargeStatus ? <p>{t.chargeStatus}: {t.chargeStatuses[debt.chargeStatus]}{chargeHref(debt.chargeUrl) ? <> · <a className="underline" href={chargeHref(debt.chargeUrl)!} target="_blank" rel="noreferrer noopener">{t.chargeLink}</a></> : null}</p> : null}
+      {reload && realEnabled && debt.status !== "paid" && !debt.suspension && (!debt.chargeStatus || debt.chargeStatus === "received" || debt.chargeStatus === "refunded")
+        ? <div><Button busy={action.busy} onClick={() => action.run(async () => { await api(`/collection/debts/${debt.id}/charge`, { method: "POST" }); reload(); })}>{t.charge}</Button>{action.error ? <Notice tone="fail">{action.error}</Notice> : null}</div> : null}
       {reload && debt.status !== "paid" ? <Record id={debt.id} reload={reload} /> : null}
     </div>)}
   </Panel>;
@@ -175,6 +181,7 @@ function Indicators() {
     [i.eligibleContacts, r.eligibleContacts], [i.overdueTracked, money(r.overdueTrackedCents, locale)], [i.suspended, r.suspended],
     [i.attempts, r.attempts], [i.agreements, r.agreements], [i.promises, r.promises], [i.reconciled, r.reconciled.count],
     [i.recovered, money(r.reconciled.amountCents, locale)], [i.associated, amount(r.associated)], [i.spontaneous, amount(r.spontaneous)],
+    [t.chargesIndicators.generated, amount(r.charges.generated)], [t.chargesIndicators.received, amount(r.charges.received)], [t.chargesIndicators.open, amount(r.charges.open)],
   ] : [];
   return <Panel title={t.indicatorsTitle} description={t.indicatorsHint}>
     <div className="grid gap-3 md:grid-cols-2">
@@ -211,6 +218,30 @@ function Rules({ rules, reload }: { rules: CollectionRules; reload(): void }) {
     </>)}
     {group(t.events.payment_promise, promise.enabled, (enabled) => setDraft({ ...draft, promise: { ...promise, enabled } }), number(t.followUpDays, promise.followUpDays, (followUpDays) => setDraft({ ...draft, promise: { ...promise, followUpDays } })))}
     <Button busy={action.busy} onClick={() => action.run(async () => { await api("/collection", { method: "PUT", body: { enabled: true, rules: draft } }); reload(); })}>{t.save}</Button>
+    {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
+  </Panel>;
+}
+
+/** Chave "Recupera real" (sandbox) desta escola. Ligar exige o gate jurídico; a chave do Asaas nunca volta do servidor. */
+function RealMode({ state, reload }: { state: (CollectionRealSettings & { webhookUrl: string }) | undefined; reload(): void }) {
+  const t = useDict(ptBR, en, es); const action = useRun(); const locale = useLocale();
+  const [apiKey, setApiKey] = useState(""); const [gate, setGate] = useState(false); const [token, setToken] = useState("");
+  if (!state) return null;
+  const save = (enabled: boolean, rotate = false) => action.run(async () => {
+    const saved = await api<{ webhookToken: string | null }>("/collection/real", { method: "PUT", body: { enabled, ...(gate && { confirmGate: true, gateVersion: state.gateVersion }), ...(apiKey && { apiKey }), ...(rotate && { rotateWebhookToken: true }) } });
+    setToken(saved.webhookToken ?? ""); setApiKey(""); setGate(false); reload();
+  });
+  return <Panel title={t.realTitle} description={t.realHint}>
+    <p><strong>{state.enabled ? t.realOn : t.realOff}</strong>{state.gateConfirmedAt ? ` · ${t.realConfirmedAt} ${new Date(state.gateConfirmedAt).toLocaleDateString(locale)}` : null}</p>
+    {!state.gateConfirmedAt ? <label className="flex items-start gap-2"><input type="checkbox" checked={gate} onChange={(e) => setGate(e.target.checked)} /><span>{t.realGate}</span></label> : null}
+    <Field label={t.realApiKey}><TextInput type="password" autoComplete="off" value={apiKey} placeholder={state.hasApiKey ? t.realApiKeyKept : undefined} onChange={(e) => setApiKey(e.target.value)} /></Field>
+    <p className="break-all font-mono text-sm">{t.realWebhookUrl}: {state.webhookUrl}</p>
+    {token ? <Notice tone="warn">{t.realToken}: <span className="break-all font-mono">{token}</span></Notice> : null}
+    <div className="flex flex-wrap gap-2">
+      <Button busy={action.busy} disabled={!state.gateConfirmedAt && !gate} onClick={() => save(true)}>{t.realSave}</Button>
+      {state.hasWebhookToken ? <Button busy={action.busy} onClick={() => save(state.enabled, true)}>{t.realRotate}</Button> : null}
+      {state.enabled ? <Button variant="danger" busy={action.busy} onClick={() => save(false)}>{t.realTurnOff}</Button> : null}
+    </div>
     {action.error ? <Notice tone="fail">{action.error}</Notice> : null}
   </Panel>;
 }

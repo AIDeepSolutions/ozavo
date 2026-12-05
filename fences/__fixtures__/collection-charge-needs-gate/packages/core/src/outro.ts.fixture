@@ -1,0 +1,2 @@
+import { asaasCollectionClient } from "./asaas-client";
+export const sneaky = (key: string) => asaasCollectionClient(key, "sandbox");

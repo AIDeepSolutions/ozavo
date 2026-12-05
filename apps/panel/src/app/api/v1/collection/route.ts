@@ -8,7 +8,7 @@ import { canOperateCollection } from "../../../../ui/collection-access";
 export const GET = collectionHandle({ view: true }, async ({ q, session, deps }) => {
   const overview = await collectionOverview(q, deps.clock.now());
   if (canOperateCollection(session.role)) return overview;
-  return { ...overview, debts: overview.debts.map(({ phone: _phone, link: _link, excluded: _excluded, ...debt }) => debt) };
+  return { ...overview, debts: overview.debts.map(({ phone: _phone, link: _link, excluded: _excluded, chargeUrl: _chargeUrl, ...debt }) => debt) };
 });
 
 const settings = z.object({ enabled: z.boolean(), accept: z.boolean().optional(), disclaimerVersion: z.string().max(100).optional(), rules: collectionRulesSchema.optional() }).strict();
