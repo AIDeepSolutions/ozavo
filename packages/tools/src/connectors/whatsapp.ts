@@ -5,6 +5,7 @@ import { connectorBody, connectorHeaders } from "./http-request";
 import { readSetting } from "../settings";
 import { sendViaDeskcomm } from "./deskcomm";
 import { sendViaWaha, wahaFromEnv, wahaSessionName, type WahaOptions } from "./waha";
+import { sendViaMeta, type MetaWhatsAppConnector } from "./meta-whatsapp";
 
 export const WHATSAPP_CONNECTOR_KEY = "whatsapp.connector";
 
@@ -25,7 +26,7 @@ export interface HttpConnector {
   /** Já decifrado. */
   token: string;
 }
-export type WhatsAppConnector = HttpConnector | { type: "waha"; /** Nome da sessão no WAHA. */ session: string };
+export type WhatsAppConnector = HttpConnector | { type: "waha"; /** Nome da sessão no WAHA. */ session: string } | MetaWhatsAppConnector;
 
 /** O que o envio recebe de fora; em teste, tudo falso. */
 export interface WhatsAppDeps extends SafeFetchOptions {
@@ -39,7 +40,10 @@ export interface WhatsAppMessage {
   callId?: string | null;
   /** Chave de repetição segura (`Idempotency-Key`) nos conectores HTTP. */
   idempotencyKey?: string;
+  template?: { name: string; language: string };
 }
+
+export interface WhatsAppSendResult { addressVerified: boolean; messageId: string | null }
 
 export async function hasWhatsAppConnector(q: OrgQuery): Promise<boolean> {
   return (await readSetting(q, WHATSAPP_CONNECTOR_KEY)) !== null;
@@ -47,6 +51,10 @@ export async function hasWhatsAppConnector(q: OrgQuery): Promise<boolean> {
 
 /** O conector da organização, ou `null` se nenhum foi configurado. Configuração malformada é erro. */
 export async function loadWhatsAppConnector(q: OrgQuery, secretKey: Buffer): Promise<WhatsAppConnector | null> {
+  const meta = await q.one<{ id: string; business_account_id: string; phone_number_id: string; access_token_enc: string; app_secret_enc: string; enabled: boolean; message_cost_microcents: string; cost_ceiling_microcents: string }>(
+    "select id, business_account_id, phone_number_id, access_token_enc, app_secret_enc, enabled, message_cost_microcents, cost_ceiling_microcents from whatsapp_meta_accounts limit 1",
+  );
+  if (meta?.enabled) return { type: "meta", organizationId: q.organizationId, phoneNumberId: meta.phone_number_id, businessAccountId: meta.business_account_id, accessToken: decryptSecret(meta.access_token_enc, secretKey), appSecret: decryptSecret(meta.app_secret_enc, secretKey), enabled: true, messageCostMicrocents: Number(meta.message_cost_microcents), costCeilingMicrocents: Number(meta.cost_ceiling_microcents) };
   const value = await readSetting(q, WHATSAPP_CONNECTOR_KEY);
   if (value === null) return null;
   const parsed = stored.safeParse(value);
@@ -63,12 +71,16 @@ export async function loadWhatsAppConnector(q: OrgQuery, secretKey: Buffer): Pro
  * `permit` vem de `checkSendAllowed` (opt-out, lista de não ligar, horário local) para este mesmo
  * destino: é o único caminho de envio de WhatsApp, e sem o passe nada sai.
  */
-export async function sendWhatsApp(connector: WhatsAppConnector, message: WhatsAppMessage, permit: SendPermit, net: WhatsAppDeps = {}): Promise<{ addressVerified: boolean }> {
-  if (connector.type === "waha") return sendViaWaha(net.waha ?? wahaFromEnv(), connector.session, message, permit);
+export async function sendWhatsApp(connector: WhatsAppConnector, message: WhatsAppMessage, permit: SendPermit, net: WhatsAppDeps = {}): Promise<WhatsAppSendResult> {
+  if (connector.type === "waha") return { ...(await sendViaWaha(net.waha ?? wahaFromEnv(), connector.session, message, permit)), messageId: null };
+  if (connector.type === "meta") {
+    const messageId = await sendViaMeta(connector, message, permit, net);
+    return { addressVerified: true, messageId };
+  }
   assertSendPermit(permit, "whatsapp", message.to, connector.organizationId);
   const response = connector.type === "deskcomm" ? await sendViaDeskcomm(connector, message, permit, net) : await sendViaWebhook(connector, message, permit, net);
   if (!response.ok) throw new Error(`WhatsApp connector (${connector.type}) answered HTTP ${response.status}`);
-  return { addressVerified: true };
+  return { addressVerified: true, messageId: null };
 }
 
 async function sendViaWebhook(connector: HttpConnector, message: WhatsAppMessage, permit: SendPermit, net: SafeFetchOptions): Promise<SafeResponse> {

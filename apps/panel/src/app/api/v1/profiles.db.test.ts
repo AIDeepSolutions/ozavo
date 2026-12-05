@@ -20,7 +20,7 @@ type Handler = (request: Request, context: { params: Promise<Record<string, stri
 const API = import.meta.dirname;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 /** Rotas sem sessão de pessoa: login, convite, saúde, agente de atualização, chave de API e webhook. */
-const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "hooks/[slug]", "connectors/google/callback", "forms/[slug]"];
+const SESSIONLESS = ["auth/login", "invites/[token]", "invites/[token]/accept", "system/health", "system/agent", "tenants/provision", "webhooks/asaas", "webhooks/whatsapp-meta", "hooks/[slug]", "connectors/google/callback", "forms/[slug]"];
 
 /** A matriz (perfil × rota). O que não está aqui é recusado a todos os perfis, inclusive rota nova. */
 const MANAGER_AND_ATTENDANT = ["manager", "attendant"] as const;

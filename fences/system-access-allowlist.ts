@@ -19,4 +19,5 @@ export const SYSTEM_ACCESS_ALLOWLIST: Record<string, string> = {
   "apps/routines/src/runner.ts": "a fila atravessa organizações: devolve tarefa presa e acha a próxima agendada",
   "apps/voice/src/reconcile.ts": "na partida, fecha chamadas órfãs de qualquer organização que ficaram sem processo",
   "apps/voice/src/trunks.ts": "o arquivo de linhas do Asterisk reúne os troncos de todas as organizações",
+  "apps/panel/src/app/api/v1/webhooks/whatsapp-meta/route.ts": "webhook público da Meta localiza a organização pelo phone_number_id antes de abrir withOrg",
 };
