@@ -31,6 +31,7 @@ const company: CompanyDictionary = {
     "calls:outbound": "Pedir llamadas salientes (POST /api/v1/calls/outbound). La llamada pasa por las mismas reglas de llamadas salientes.",
     "tenants:provision": "Crear empresas nuevas (POST /api/v1/tenants/provision). Solo la organización que administra esta instalación tiene este alcance.",
     "hooks:inbound": "Recibir webhooks de entrada (POST /api/v1/hooks/call). Cada solicitud pide una llamada, con las mismas reglas de llamadas salientes.",
+    "visits:report": "Informar visitas agendadas, asistencia y matrícula (POST /api/v1/visits). No envía nada: alimenta la cola simulada de visitas.",
   },
   createKey: "Crear clave",
   createdTitle: "Clave creada",

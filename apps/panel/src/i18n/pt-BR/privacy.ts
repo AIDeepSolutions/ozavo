@@ -75,6 +75,7 @@ const privacy = {
   erasurePreview: "Ver o que sairia",
   erasureCounts: "Chamadas: {calls}. Eventos: {events}. Pendências: {followUps}. Avisos: {notifications}. Aprovações: {approvals}. Notas do agente: {notes}. Gravações: {recordings}.",
   erasureDebts: "Débitos de cobrança (demonstração): {debts}.",
+  erasureVisits: "Visitas escolares (modo teste): {visits}.",
   erasureEmpty: "Esta organização não tem nada a apagar de {phone}.",
   erasureLive: "Há uma chamada em andamento com {phone}. Enquanto ela dura, a conversa continua sendo registrada. Espere terminar e veja a prévia de novo.",
   erasureConfirmTitle: "Apagar o que esta organização guarda de {phone}?",

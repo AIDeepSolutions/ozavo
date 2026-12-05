@@ -4,6 +4,7 @@ const common = {
     collection: "Cobrança (demo)",
     leads: "Leads (teste)",
     campaigns: "Campanhas (teste)",
+    visits: "Visitas (teste)",
     calls: "Chamadas",
     approvals: "Aprovações",
     followUps: "Pendências",

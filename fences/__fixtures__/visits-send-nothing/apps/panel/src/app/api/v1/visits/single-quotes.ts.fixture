@@ -1,0 +1,2 @@
+import { sendWhatsApp } from '@ozavo/core';
+export const send = (x: never) => sendWhatsApp(x);

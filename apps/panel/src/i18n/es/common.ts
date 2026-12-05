@@ -6,6 +6,7 @@ const common: CommonDictionary = {
     collection: "Cobranza (demo)",
     leads: "Leads (prueba)",
     campaigns: "Campañas (prueba)",
+    visits: "Visitas (prueba)",
     calls: "Llamadas",
     approvals: "Aprobaciones",
     followUps: "Pendientes",

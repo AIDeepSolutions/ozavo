@@ -1,7 +1,7 @@
 "use client";
 
 import { isStaffRole, roleAllows } from "@ozavo/core/profiles";
-import { Bell, Books, Buildings, Calculator, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Megaphone, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, Signpost, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
+import { Bell, Books, Buildings, Calculator, CalendarCheck, ChartBar, ChartLineUp, CircleHalf, ClockCounterClockwise, Gauge, GearSix, Headset, ListChecks, Megaphone, Moon, PhoneCall, PhoneOutgoing, PlugsConnected, Receipt, SealQuestion, Signpost, SignOut, Sun, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -19,6 +19,7 @@ import { BrandLogo, BrandSignature } from "./brand";
 import { seesCollection } from "./collection-access";
 import { canSeeCampaigns } from "./campaign-access";
 import { canSeeLeads } from "./lead-access";
+import { canUseVisits } from "./visits-access";
 import { formatDateTime } from "./format";
 import { useLive, useNow } from "./live";
 import { MeContext } from "./me";
@@ -40,6 +41,7 @@ const NAV = [
   { href: "/collection", key: "collection", icon: Receipt },
   { href: "/leads", key: "leads", icon: Signpost },
   { href: "/campaigns", key: "campaigns", icon: Megaphone },
+  { href: "/visits", key: "visits", icon: CalendarCheck },
   { href: "/follow-ups", key: "followUps", icon: ListChecks },
   { href: "/agents", key: "agents", icon: Headset },
   { href: "/knowledge", key: "knowledge", icon: Books },
@@ -220,7 +222,7 @@ export function Shell({ me, theme, children }: { me: Me; theme: Theme; children:
   const staff = isStaffRole(me.role);
   const items = NAV.filter((item) =>
     staff
-      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || seesCollection(me)) && (item.key !== "leads" || canSeeLeads(me.role)) && (item.key !== "campaigns" || canSeeCampaigns(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
+      ? (item.key !== "team" || me.role !== "operator") && (item.key !== "audit" || me.role !== "operator") && (item.key !== "collection" || seesCollection(me)) && (item.key !== "visits" || canUseVisits(me.role)) && (item.key !== "leads" || canSeeLeads(me.role)) && (item.key !== "campaigns" || canSeeCampaigns(me.role)) && (!PLATFORM_ONLY.has(item.key) || me.platform === true) && (!PLATFORM_ANY_ROLE.has(item.key) || me.salesSimulator === true || me.platform === true)
       : profileSeesItem(me, item.key),
   );
   // Perfil da escola fora das próprias telas (o login leva a "/calls") vai para a primeira delas.

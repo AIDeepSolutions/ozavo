@@ -92,10 +92,22 @@ const RECORD_SQL = `
            )
       from lead_captures lc
      where lc.phone_e164 = $1
+    union all
+    select v.created_at, null, 8, 0,
+           json_build_object(
+             'type', 'school_visit', 'visit', v.id, 'name', v.guardian_name, 'phone', v.phone_e164, 'startsAt', v.starts_at,
+             'appointmentRef', v.appointment_ref, 'status', v.status, 'createdAt', v.created_at, 'updatedAt', v.updated_at,
+             'history', (select coalesce(json_agg(json_build_object('from', e.from_status, 'to', e.to_status, 'startsAt', e.starts_at, 'at', e.at) order by e.at), '[]'::json)
+                           from school_visit_events e where e.visit_id = v.id and e.organization_id = v.organization_id),
+             'simulatedQueue', (select coalesce(json_agg(json_build_object('kind', m.kind, 'reason', m.reason, 'dueAt', m.due_at, 'status', m.status) order by m.due_at), '[]'::json)
+                           from school_visit_messages m where m.visit_id = v.id and m.organization_id = v.organization_id)
+           )
+      from school_visits v
+     where v.phone_e164 = $1
   )
   select line from record order by sort_at, call_id nulls last, rank, seq`;
 
-type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" | "collection_debt" | "funnel_contact" | "lead_capture" } & Record<string, unknown>;
+type Line = { type: "call" | "event" | "do_not_call" | "follow_up" | "note" | "collection_debt" | "funnel_contact" | "lead_capture" | "school_visit" } & Record<string, unknown>;
 
 /**
  * Exporta a ficha de um telefone como NDJSON e registra quem exportou, de qual telefone e quando,
@@ -110,7 +122,7 @@ export const POST = handle({ body: z.object({ phone }), configure: true }, async
     if (line.type === "call") line.recording = await access(recordingPath(deps.recordingsDir, q.organizationId, String(line.call))).then(() => true, () => false);
   }
   const count = (type: Line["type"]): number => lines.filter((line) => line.type === type).length;
-  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}), ...(count("funnel_contact") > 0 ? { contacts: count("funnel_contact"), leadCaptures: count("lead_capture") } : {}) };
+  const counts = { calls: count("call"), events: count("event"), doNotCall: count("do_not_call") > 0, followUps: count("follow_up"), notes: count("note"), ...(count("collection_debt") > 0 ? { debts: count("collection_debt") } : {}), ...(count("funnel_contact") > 0 ? { contacts: count("funnel_contact"), leadCaptures: count("lead_capture") } : {}), ...(count("school_visit") > 0 ? { visits: count("school_visit") } : {}) };
   await recordOrgEvent(q, "caller_data_exported", { phone: body.phone, ...counts }, now, session.userId);
   return { phone: body.phone, exportedAt: now, counts, content: lines.map((line) => `${JSON.stringify(line)}\n`).join("") };
 });

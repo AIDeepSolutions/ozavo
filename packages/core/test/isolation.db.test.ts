@@ -35,6 +35,10 @@ const factories: Record<string, Factory> = {
   campaigns: (organization_id) => ({ organization_id, name: "Campanha fictícia", playbook: "missed_visit", channel: "text", status: "draft", created_at: at, updated_at: at }),
   campaign_items: (organization_id, p) => ({ organization_id, campaign_id: p.campaigns?.id, contact_id: p.funnel_contacts?.id, status: "stopped", reason: "stage:no_show", stop_reason: "declined", created_at: at, updated_at: at }),
   campaign_touches: (organization_id, p) => ({ organization_id, item_id: p.campaign_items?.id, contact_id: p.funnel_contacts?.id, channel: "text", at }),
+  visit_settings: (organization_id) => ({ organization_id, updated_at: at }),
+  school_visits: (organization_id) => ({ organization_id, guardian_name: "Fictício", phone_e164: "+5531999990000", starts_at: at, created_at: at, updated_at: at }),
+  school_visit_events: (organization_id, p) => ({ organization_id, visit_id: p.school_visits?.id, to_status: "scheduled", at }),
+  school_visit_messages: (organization_id, p) => ({ organization_id, visit_id: p.school_visits?.id, kind: "confirmation", reason: "scheduled", due_at: at, visit_starts_at: at, created_at: at }),
   sessions: (organization_id, p) => ({ organization_id, user_id: p.users?.id, token_hash: unique("token"), expires_at: at }),
   invites: (organization_id, p) => ({ organization_id, email: `${unique("invite")}@example.com`, name: "Invited", role: "operator", token_hash: unique("invite-token"), expires_at: at, created_by: p.users?.id }),
   settings: (organization_id) => ({ organization_id, key: unique("key"), value: { on: true } }),
@@ -122,6 +126,7 @@ const APPEND_ONLY_TABLES: Record<string, string> = {
   collection_imports: "auditoria imutável dos lotes de débitos",
   funnel_imports: "auditoria imutável dos lotes de importação",
   funnel_stage_events: "auditoria imutável das transições do funil",
+  school_visit_events: "histórico das situações da visita; só sai pela cascata do apagamento da visita",
   organization_events: "auditoria dos direitos de quem ligou (registro 0014): registro que se reescreve não prova nada",
 };
 const isAppendOnly = (table: string): boolean => Object.hasOwn(APPEND_ONLY_TABLES, table);

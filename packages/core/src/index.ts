@@ -66,3 +66,4 @@ export * from "./collection-rules";
 export * from "./collection";
 export * from "./leads";
 export * from "./campaigns";
+export * from "./visits";
