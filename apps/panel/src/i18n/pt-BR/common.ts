@@ -36,6 +36,7 @@ const common = {
   },
   shell: {
     mainNav: "Navegação principal",
+    noScreens: "Seu perfil ainda não tem telas liberadas nesta organização. Peça ao dono ou a um administrador.",
     language: "Idioma",
     themeSystem: "Tema: igual ao do sistema",
     themeLight: "Tema: claro",

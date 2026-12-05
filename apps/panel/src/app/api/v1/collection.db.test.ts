@@ -76,6 +76,8 @@ describe("collection API", () => {
     expect((await call(putSetting, { method: "PUT", cookie: owner, params: { key: "profile.finance_enabled" }, body: { value: true } })).status).toBe(200);
     const seen = await call(overview, { cookie: finance });
     expect(seen.status).toBe(200); expect(seen.data).toMatchObject({ settings: { enabled: true }, debts: [{ id }] });
+    // RF-17: a contestação "vai ao financeiro". A tarefa aberta pela contestação chega à visão dele (t837).
+    expect(seen.data).toMatchObject({ tasks: [{ id: task, debtId: id, reason: "contested" }] });
     // Quem só vê não recebe telefone, link de pagamento nem o flag de não-ligar (M1, t859); dono e admin seguem recebendo.
     expect(JSON.stringify(seen.data)).not.toContain(PHONE); expect(JSON.stringify(seen.data)).not.toContain("pay.example.com");
     expect(Object.keys((seen.data as { debts: object[] }).debts[0]!)).not.toContain("excluded");

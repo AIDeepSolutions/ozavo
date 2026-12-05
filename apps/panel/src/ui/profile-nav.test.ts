@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileSeesItem } from "./profile-nav";
+import { PROFILE_NAV, profileSeesItem } from "./profile-nav";
 
 describe("menu dos perfis da escola", () => {
   it("o comercial só vê o simulador quando o servidor libera", () => {
@@ -11,7 +11,7 @@ describe("menu dos perfis da escola", () => {
   it("perfil vê só as próprias telas, e nenhum outro perfil vê o simulador", () => {
     expect(profileSeesItem({ role: "auditor", salesSimulator: true }, "audit")).toBe(true);
     expect(profileSeesItem({ role: "auditor", salesSimulator: true }, "platformSimulator")).toBe(false);
-    expect(profileSeesItem({ role: "finance" }, "finops")).toBe(true);
+    expect(profileSeesItem({ role: "finance", financeEnabled: true }, "finops")).toBe(true);
     expect(profileSeesItem({ role: "finance" }, "calls")).toBe(false);
     expect(profileSeesItem({ role: "commercial", salesSimulator: true }, "calls")).toBe(false);
   });
@@ -22,6 +22,15 @@ describe("menu dos perfis da escola", () => {
     expect(profileSeesItem({ role: "finance" }, "collection")).toBe(false);
     expect(profileSeesItem({ role: "finance", financeEnabled: true }, "finops")).toBe(true);
     for (const role of ["manager", "attendant", "auditor", "commercial"] as const) expect(profileSeesItem({ role, financeEnabled: true }, "collection")).toBe(false);
+  });
+
+  it("o financeiro sem o perfil habilitado não vê nenhuma tela, nem FinOps (t837)", () => {
+    expect(PROFILE_NAV.finance).toEqual(["finops", "collection"]);
+    for (const key of PROFILE_NAV.finance ?? []) {
+      expect(profileSeesItem({ role: "finance", financeEnabled: false }, key)).toBe(false);
+      expect(profileSeesItem({ role: "finance" }, key)).toBe(false);
+      expect(profileSeesItem({ role: "finance", financeEnabled: true }, key)).toBe(true);
+    }
   });
 
   it("só o gestor, entre os perfis da escola, vê a pesquisa de satisfação no menu", () => {

@@ -38,6 +38,7 @@ const common: CommonDictionary = {
   },
   shell: {
     mainNav: "Main navigation",
+    noScreens: "Your profile has no screens enabled in this organization yet. Ask the owner or an admin.",
     language: "Language",
     themeSystem: "Theme: same as the system",
     themeLight: "Theme: light",
