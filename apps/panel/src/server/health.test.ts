@@ -109,6 +109,9 @@ describe("panel, voice and the lines that ask the voice process", () => {
       "warn needs_voice",
     ]);
     expect(trunkLine(voice("ok", ["fail", "ok"])).params).toEqual({ down: 1, total: 2 });
+    // Só linha desligada: está cadastrada, e a saúde manda ligar, não cadastrar. Com linha ligada, a desligada não pesa.
+    expect([trunkLine(voice("ok"), 2), trunkLine(voice("ok", ["ok"]), 2), trunkLine(voice("ok", ["fail"]), 1), trunkLine(null, 1)].map(brief)).toEqual(["warn trunk_off", "ok trunk_ok", "fail trunk_down", "warn needs_voice"]);
+    expect(trunkLine(voice("ok"), 2)).toMatchObject({ params: { off: 2 }, action: "trunk_off" });
     expect([engineLine(keys(1)), engineLine(keys(0)), engineLine(null)].map(brief)).toEqual(["ok engine_ok", "warn engine_none", "warn needs_database"]);
   });
 

@@ -92,4 +92,27 @@ describe("chave de acionamento da linha", { timeout: 120_000 }, () => {
     expect(await dial()).toMatchObject({ code: "outbound_disabled" });
     expect(ari.originated).toEqual([]);
   });
+
+  it("agente sem número, e a única linha da empresa desligada: line_off, e não 'dê um número ao agente'", async () => {
+    const organizationId = await createOrganization(app, "chave-saida-sem-numero");
+    const agentId = await createAgent(app, organizationId);
+    const unica = await createTrunk(app, organizationId, { callerId: "+553133336666" });
+    await setEnabled(unica, false);
+    await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '00:00', '23:59')", [organizationId]));
+    const ari = fakeAri();
+    const clock = fakeClock();
+    const calls = new AsteriskCalls({ ari, db: app, clock, log: () => undefined });
+    const dial = () => startOutboundCall({ db: app, ari, clock, calls, log: () => undefined }, { organizationId, agentId, toE164: "+5531999997777" });
+
+    expect(await dial()).toMatchObject({ code: "line_off" });
+    expect(ari.originated).toEqual([]);
+    // Empresa sem linha nenhuma segue com a recusa de sempre: a linha desligada de outra empresa não muda isso.
+    const outra = await createOrganization(app, "chave-saida-sem-linha");
+    const outroAgente = await createAgent(app, outra);
+    expect(await startOutboundCall({ db: app, ari, clock, calls, log: () => undefined }, { organizationId: outra, agentId: outroAgente, toE164: "+5531999997777" })).toMatchObject({ code: "no_line" });
+
+    await setEnabled(unica, true);
+    expect(await dial()).toMatchObject({ callId: expect.any(String) });
+    expect(ari.originated.map((call) => call.endpoint)).toEqual([`PJSIP/5531999997777@trunk-${unica}`]);
+  });
 });

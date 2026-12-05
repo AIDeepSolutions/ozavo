@@ -54,8 +54,15 @@ export async function startOutboundCall(deps: OutboundDeps, input: { organizatio
       [input.agentId],
     );
     // Linha desligada pela chave da tela: nenhuma chamada nasce por ela (nem REGISTER, nem originate).
-    if (trunks.length === 0 && (await q.one("select 1 from trunks t where not t.enabled and exists (select 1 from phone_numbers p where p.trunk_id = t.id and p.agent_id = $1)", [input.agentId]))) {
-      return { code: "line_off", message: "The phone line of this agent is turned off. Turn it on in the phone line settings to call from it." };
+    // Vale a mesma escolha de cima: a linha do número do agente, ou, sem número, qualquer linha da organização
+    // (nenhuma ligada sobrou). Mandar "dê um número ao agente" aqui mandaria fazer a coisa errada.
+    const off = trunks.length === 0 && (await q.one(
+      `select 1 from trunks t where not t.enabled and (exists (select 1 from phone_numbers p where p.trunk_id = t.id and p.agent_id = $1)
+          or not exists (select 1 from phone_numbers p where p.agent_id = $1)) limit 1`,
+      [input.agentId],
+    ));
+    if (off) {
+      return { code: "line_off", message: "The phone line this agent would call from is turned off. Turn it on in the phone line settings to call from it." };
     }
     const trunk = trunks.length === 1 ? trunks[0] : undefined;
     if (!trunk) return { code: "no_line", message: "There is no single phone line for this agent to call from. Give the agent a number in the phone line settings." };

@@ -80,6 +80,21 @@ describe("system health", () => {
     expect(report.trunk).toMatchObject({ status: "warn", detail: "nenhuma linha cadastrada" });
   });
 
+  it("a company whose only line is turned off is told to turn it on, not to register one", async () => {
+    await routinesRunning();
+    const org = await createOrganization(panel.app, "health line off");
+    const owner = await createUser(panel.app, org, "owner");
+    await withOrg(panel.app, org, (q) => q.exec("insert into trunks (organization_id, name, host, auth_mode, enabled) values ($1, 'Parada', 'sip.parada.example.test', 'ip', false)", [org]));
+    const report = await read(owner.cookie);
+    expect(line(report, "trunk")).toBe("warn trunk_off");
+    expect(report.trunk).toMatchObject({ params: { off: 1 }, action: "trunk_off", detail: "1 linha(s) cadastrada(s), desligada(s)" });
+    // Outra empresa, sem linha, não herda a linha desligada desta.
+    const other = await createUser(panel.app, await createOrganization(panel.app, "health no line"), "owner");
+    expect(line(await read(other.cookie), "trunk")).toBe("warn trunk_none");
+    // Sem sessão a linha pública não conta as desligadas de ninguém.
+    expect(line(await read(), "trunk")).toBe("warn trunk_none");
+  });
+
   it("stopped routines show up: no listener is a failure even with an empty queue, and a stuck queue too", async () => {
     const org = await createOrganization(panel.app, "health routines");
     const owner = await createUser(panel.app, org, "owner");

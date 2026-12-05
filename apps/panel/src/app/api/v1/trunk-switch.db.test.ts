@@ -60,4 +60,25 @@ describe("chave da linha", () => {
     expect(checked.data).toMatchObject({ status: "off", steps: [{ status: "skipped" }, { status: "skipped" }, { status: "skipped" }] });
     expect(await stored("select enabled from trunks where id = $1", [id])).toEqual({ enabled: false });
   });
+
+  it("outra empresa não liga nem desliga a linha desta: 404, chave e eventos inalterados", async () => {
+    const id = ((await call(createTrunk, { method: "POST", cookie: owner.cookie, body: { ...body, name: "Alheia" } })).data as { id: string }).id;
+    const otherOrg = await createOrganization(panel.app, "trunk-switch-outra");
+    const intruder = await createUser(panel.app, otherOrg, "owner");
+    const foreignEvents = () => withOrg(panel.app, otherOrg, (q) => q.many("select 1 from organization_events where kind = 'trunk_activation_changed'"));
+    const before = await events();
+    for (const enabled of [true, false]) {
+      const refused = await call(patchTrunk, { method: "PATCH", cookie: intruder.cookie, params: { id }, body: { enabled } });
+      expect([refused.status, refused.code]).toEqual([404, "not_found"]);
+      expect(await stored("select enabled from trunks where id = $1", [id])).toEqual({ enabled: false });
+    }
+    // Ligada pela dona, a outra empresa também não desliga.
+    expect((await call(patchTrunk, { method: "PATCH", cookie: owner.cookie, params: { id }, body: { enabled: true } })).status).toBe(200);
+    const refused = await call(patchTrunk, { method: "PATCH", cookie: intruder.cookie, params: { id }, body: { enabled: false } });
+    expect([refused.status, refused.code]).toEqual([404, "not_found"]);
+    expect(await stored("select enabled from trunks where id = $1", [id])).toEqual({ enabled: true });
+    expect((await events()).length).toBe(before.length + 1);
+    expect(await foreignEvents()).toEqual([]);
+    expect((await call(checkTrunk, { method: "POST", cookie: intruder.cookie, params: { id } })).status).toBe(404);
+  });
 });
