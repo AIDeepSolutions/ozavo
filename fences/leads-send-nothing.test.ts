@@ -5,6 +5,8 @@
 //   e nenhum outro (uma rotina, por exemplo) lê a fila simulada para "responder de verdade".
 // teto: confere texto de import e de chamada, não o grafo inteiro. Um nome novo de envio exportado
 //   por um dos módulos permitidos passaria; a lista de nomes aceitos do core cobre isso.
+//   Exceção revisada (t944): `lead-confirmation.ts`, fora do módulo, é o único envio: o pedido de
+//   confirmação (double opt-in) ao próprio contato, que só sai pelo portão de envio da escola.
 // revisar em: 2027-03-05
 import { describe, it, expect } from "vitest";
 import { REPO_ROOT, expectClean, fixture, isSource, isTest, listFiles, read } from "./_lib";
@@ -21,8 +23,8 @@ const READERS = new Set([
 ]);
 const TOUCHES = /\blead_(capture_settings|captures|responses)\b|\b(captureLead|retryLeadCaptures|leadOverview|closeLeadResponse|saveLeadSettings)\b/;
 
-const IMPORTS = /^(zod|react|node:crypto|\.{1,2}\/(?:.*\/)?(?:leads|lead-intake|lead-access|phone|types|with-org|context|api|api-auth|client-ip|rate-limit|kit|me|format|brand|errors|shell|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/leads)$/;
-const CORE_NAMES = /^(Lead[A-Za-z]*|LEAD_[A-Z_]+|lead[A-Za-z]*|(capture|find|save|retry|close)Lead[A-Za-z]*|recordOrgEvent|withOrg)$/;
+const IMPORTS = /^(zod|react|node:crypto|\.{1,2}\/(?:.*\/)?(?:leads|lead-intake|lead-access|lead-confirmation|password|phone|types|with-org|context|api|api-auth|client-ip|rate-limit|kit|me|format|brand|errors|shell|locales|provider)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/leads)$/;
+const CORE_NAMES = /^(Lead[A-Za-z]*|LEAD_[A-Z_]+|lead[A-Za-z]*|(capture|find|save|retry|close|confirm)Lead[A-Za-z]*|recordOrgEvent|withOrg)$/;
 const OUTWARD = /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|\.originate\s*\(|enqueueTask|recordEvent\b|WebhookEvent|sendMessage|voiceRequest|XMLHttpRequest|sendBeacon|WebSocket|window\.open|mailto:|tel:|wa\.me|pg_notify|\b(notifications|tasks|follow_ups|calls)\s*\(|\b(from|into|update|join)\s+(notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+)\b/;
 
 const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");

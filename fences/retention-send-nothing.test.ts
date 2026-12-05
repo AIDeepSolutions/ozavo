@@ -23,7 +23,7 @@ const READERS = new Set([
 ]);
 const TOUCHES = /\b(survey_(settings|invites)|contact_feedback|retention_tasks)\b|\b(from|into|update|join)\s+surveys\b|\b(createSurvey|updateSurvey|closeSurvey|launchSurvey|answerSurveyInvite|recordContactFeedback|closeRetentionTask|saveSurveySettings|surveyOverview|surveyDetail|retentionTasks)\b/;
 
-const IMPORTS = /^(zod|\.{1,2}\/(?:.*\/)?(?:surveys|survey-access|survey-topics|campaigns|types|context|errors)|\.{1,2}\/(?:.*\/)?ui\/survey-access)$/;
+const IMPORTS = /^(zod|\.{1,2}\/(?:.*\/)?(?:surveys|surveys-audit|survey-access|survey-topics|campaigns|types|context|errors)|\.{1,2}\/(?:.*\/)?ui\/survey-access)$/;
 const CORE_NAMES = /^(Survey[A-Za-z]*|survey[A-Za-z]*|(create|update|close|launch|save)Survey[A-Za-z]*|answerSurveyInvite|recordContactFeedback|manualFeedbackSchema|closeRetentionTask|retentionTasks|RetentionTask)$/;
 /** Só lê as campanhas (limite de frequência e itens em andamento); criar, agendar ou alterar item de campanha é proibido aqui. */
 const OUTWARD = /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|\.originate\s*\(|enqueueTask|recordEvent\b|WebhookEvent|sendMessage|voiceRequest|XMLHttpRequest|sendBeacon|WebSocket|window\.open|mailto:|tel:|wa\.me|pg_notify|\b(notifications|tasks|follow_ups|calls)\s*\(|\b(from|into|update|join)\s+(notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+)\b|\b(into|update)\s+(campaigns|campaign_[a-z_]+)\b/;

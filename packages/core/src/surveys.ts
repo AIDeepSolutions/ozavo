@@ -8,6 +8,7 @@ import { z } from "zod";
 import { campaignSettings } from "./campaigns";
 import { FORBIDDEN_TOPIC } from "./survey-topics";
 import type { OrgQuery } from "./types";
+import { recordSurveyLifecycleEvent } from "./surveys-audit";
 
 export class SurveyError extends Error {}
 
@@ -115,13 +116,14 @@ export async function updateSurvey(q: OrgQuery, id: string, input: SurveyInput, 
 }
 
 /** Encerra a pesquisa: convites ainda na fila são cancelados e nada mais é aceito. */
-export async function closeSurvey(q: OrgQuery, id: string, at: Date): Promise<Survey> {
+export async function closeSurvey(q: OrgQuery, id: string, at: Date, actorId?: string): Promise<Survey> {
   await lock(q);
   await requireEnabled(q);
   const current = await load(q, id, true);
   if (current.status === "closed") throw new SurveyError("invalid_state");
   await q.exec("update survey_invites set status = 'cancelled', updated_at = $2 where survey_id = $1 and status = 'queued'", [id, at]);
   await q.exec("update surveys set status = 'closed', updated_at = $2 where id = $1", [id, at]);
+  if (actorId) await recordSurveyLifecycleEvent(q, id, "close", at, actorId);
   return load(q, id);
 }
 
@@ -153,7 +155,7 @@ export interface SurveyLaunch { survey: Survey; invited: number; skipped: Record
  * ser contatado vira um item `skipped` com o motivo. Pausa geral das campanhas vale: nada anda.
  * Só uma vez por pesquisa: relançar não convida de novo quem já foi convidado.
  */
-export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<SurveyLaunch> {
+export async function launchSurvey(q: OrgQuery, id: string, at: Date, actorId?: string): Promise<SurveyLaunch> {
   await lock(q);
   await requireEnabled(q);
   const survey = await load(q, id, true);
@@ -181,6 +183,7 @@ export async function launchSurvey(q: OrgQuery, id: string, at: Date): Promise<S
     else invited++;
   }
   await q.exec("update surveys set status = 'active', launched_at = coalesce(launched_at, $2), updated_at = $2 where id = $1", [id, at]);
+  if (actorId) await recordSurveyLifecycleEvent(q, id, "launch", at, actorId);
   return { survey: await load(q, id), invited, skipped, truncated };
 }
 

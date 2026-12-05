@@ -54,7 +54,7 @@ describe("visits API: school reports, panel and API key (C2)", () => {
     panel.clock.at = new Date(later(49));
     expect((await call(report, { method: "POST", cookie: owner, params: { id }, body: { status: "attended" } })).data).toMatchObject({ visit: { status: "attended", next: ["enrolled", "negotiating", "closed", "human_task"] } });
     const queue = (await call(overview, { cookie: owner })).data as { messages: Array<{ kind: string; status: string }> };
-    expect(queue.messages.map((m) => `${m.kind}:${m.status}`).sort()).toEqual(["confirmation:simulated", "post_visit_objection:simulated", "reminder:simulated"]);
+    expect(queue.messages.map((m) => `${m.kind}:${m.status}`).sort()).toEqual(["confirmation:simulated", "post_visit_objection:pending", "reminder:simulated"]);
     // Outra empresa (com o módulo desligado) não alcança a visita.
     expect((await call(report, { method: "POST", cookie: outsider, params: { id }, body: { status: "enrolled" } })).code).toBe("module_disabled");
     // O atendimento registra, informa a situação e remarca.

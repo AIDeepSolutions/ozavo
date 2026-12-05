@@ -15,7 +15,7 @@ const MODULE = /(^|\/)visits(-access)?\.tsx?$|\/api\/v1\/visits\/|\/\(app\)\/vis
 const READERS = new Set(["packages/core/src/erasures.ts", "apps/panel/src/app/api/v1/privacy/export/route.ts"]);
 const TOUCHES = /\b(visit_settings|school_visits|school_visit_events|school_visit_messages)\b|\b(createVisit|reportVisit|visitOverview|saveVisitSettings)\b/;
 
-const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:visits(-access)?|funnel|phone|types|context|api|api-auth|kit|live|me|locales|provider|format)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/visits)$/;
+const IMPORTS = /^(zod|react|\.{1,2}\/(?:.*\/)?(?:visits(-access)?|funnel|phone|types|context|api|api-auth|kit|live|me|locales|provider|format|send-gate|real-send)|\.\.\/(?:.*\/)?i18n\/(?:pt-BR|en|es)\/visits)$/;
 const CORE_NAMES = /^(Visit[A-Za-z]*|VISIT_[A-Z_]+|visit[A-Za-z]*|(create|report|save)Visit[A-Za-z]*|nextVisitStatuses|canRescheduleVisit)$/;
 const OUTWARD = /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|\.originate\s*\(|enqueueTask|recordEvent|WebhookEvent|sendMessage|XMLHttpRequest|sendBeacon|WebSocket|window\.open|mailto:|tel:|wa\.me|pg_notify|voiceRequest|\b(notifications|tasks|follow_ups|calls)\s*\(|\b(from|into|update|join)\s+(notifications|tasks|follow_ups|calls|approvals|webhook_[a-z_]+|whatsapp_[a-z_]+|collection_[a-z_]+)\b/;
 

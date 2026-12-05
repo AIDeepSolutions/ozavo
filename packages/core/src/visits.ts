@@ -8,6 +8,8 @@
 import { z } from "zod";
 import { FunnelError, canTransition, transitionFunnel, type FunnelStage } from "./funnel";
 import { toE164 } from "./phone";
+import { checkSendAllowed } from "./send-gate";
+import { realSendEnabled } from "./real-send";
 import type { OrgQuery } from "./types";
 
 export class VisitError extends Error {}
@@ -48,6 +50,7 @@ const QUEUED_ON: Partial<Record<VisitStatus, { kind: VisitMessageKind; reason: V
   negotiating: { kind: "human_task", reason: "negotiating" },
   human_task: { kind: "human_task", reason: "human_task" },
 };
+const POST_VISIT_OBJECTION_DELAY_MS = 24 * 3_600_000;
 
 /** Onde a oportunidade ligada deve chegar. Sem entrada, a etapa não muda. */
 const FUNNEL_TARGET: Partial<Record<VisitStatus, { stage: FunnelStage; reason: string }>> = {
@@ -98,15 +101,21 @@ async function lock(q: OrgQuery): Promise<void> {
  * humana é interna e nunca é bloqueada. Idempotente: roda no começo de toda operação do módulo.
  */
 async function settle(q: OrgQuery, at: Date): Promise<void> {
-  await q.exec(
-    `update school_visit_messages m
-        set status = case when m.kind <> 'human_task' and exists (
-                       select 1 from school_visits v where v.id = m.visit_id and (
-                         exists (select 1 from do_not_call d where d.e164 = v.phone_e164)
-                         or exists (select 1 from funnel_contacts c where c.phone_e164 = v.phone_e164 and c.opted_out)))
-                     then 'blocked' else 'simulated' end,
-            settled_at = m.due_at
-      where m.status = 'pending' and m.due_at <= $1`, [at]);
+  const realSend = await realSendEnabled(q);
+  const pending = await q.many<{ id: string; kind: VisitMessageKind; phone: string }>(
+    `select m.id, m.kind, v.phone_e164 as phone from school_visit_messages m join school_visits v on v.id = m.visit_id
+      where m.status = 'pending' and m.due_at <= $1 for update of m`, [at]);
+  for (const message of pending) {
+    if (message.kind === "human_task") {
+      await q.exec("update school_visit_messages set status='simulated', settled_at=due_at where id=$1", [message.id]);
+      continue;
+    }
+    // Enquanto a chave está desligada a fila permanece explicitamente simulada. Ao sair do modo
+    // teste, o mesmo portão de WhatsApp passa a decidir se a mensagem pode vencer.
+    const decision = await checkSendAllowed(q, message.phone, "whatsapp", { now: () => at }, { simulated: !realSend });
+    const allowed = decision.allowed || (!realSend && decision.code === "outside_window");
+    await q.exec("update school_visit_messages set status=$2, settled_at=due_at where id=$1", [message.id, allowed ? "simulated" : "blocked"]);
+  }
 }
 
 async function queue(q: OrgQuery, visitId: string, kind: VisitMessageKind, reason: VisitMessageReason, dueAt: Date, at: Date): Promise<void> {
@@ -336,7 +345,7 @@ export async function reportVisit(q: OrgQuery, visitId: string, input: VisitRepo
   if (input.status !== "confirmed") await cancelPending(q, visitId, at);
   if (startsAt) await queueBooking(q, visitId, startsAt, "rescheduled", settings, at);
   const queued = QUEUED_ON[input.status];
-  if (queued) await queue(q, visitId, queued.kind, queued.reason, at, at);
+  if (queued) await queue(q, visitId, queued.kind, queued.reason, input.status === "attended" ? new Date(at.getTime() + POST_VISIT_OBJECTION_DELAY_MS) : at, at);
   await syncFunnel(q, visit.opportunityId, input.status, await actorOf(q, actor), at);
   await settle(q, at);
   const updated = await loadVisit(q, visitId);

@@ -86,6 +86,7 @@ const refused = (message: string): ToolResult => ({ ok: false, message });
 
 /** O que o modelo diz à pessoa quando o portão de envio recusa. Sem telefone e sem o texto. */
 const GATE_REFUSAL: Record<SendRefusalCode, string> = {
+  real_send_disabled: "Nada foi enviado: o envio real está desligado para esta escola. Peça ao responsável para ligar a chave em Configurações antes de usar este canal.",
   opted_out: "Nada foi enviado: este número pediu para não receber mensagens desta empresa. Não insista no envio; passe a informação por voz.",
   do_not_call: "Nada foi enviado: este número está na lista de não contatar desta empresa. Não insista no envio; passe a informação por voz.",
   outside_window: "Nada foi enviado: está fora do horário permitido para mensagens a contatos. Passe a informação por voz ou anote para a equipe enviar depois (create_task).",
@@ -136,7 +137,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
 
         // Portão único de envio: opt-out, lista de não contatar e horário local, antes até de pedir
         // confirmação a alguém. Recusa volta ao modelo como erro, com o código no `data` para o log.
-        let gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+        let gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock, { inboundResponse: line.inbound });
         if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
 
         const connector = await loadWhatsAppConnector(ctx.q, (deps.secretKey ?? configSecretKey)());
@@ -185,7 +186,7 @@ export function createSendWhatsApp(deps: ToolDeps = {}) {
         // Passou tempo desde o primeiro portão (a aprovação espera de segundos a minutos): um opt-out
         // gravado nesse intervalo tem de barrar o envio, e o passe novo é o que vai ao conector.
         if (approvalAsked) {
-          gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock);
+          gate = await checkSendAllowed(ctx.q, to, "whatsapp", ctx.clock, { inboundResponse: line.inbound });
           if (!gate.allowed) return { ok: false, message: GATE_REFUSAL[gate.code], data: { refused: gate.code } };
         }
 

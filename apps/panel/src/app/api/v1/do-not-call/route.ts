@@ -1,4 +1,4 @@
-import { toE164 } from "@ozavo/core";
+import { addDoNotCallNumbers, toE164 } from "@ozavo/core";
 import { z } from "zod";
 import { ApiError, handle, notFound } from "../../../../server/context";
 import { phone } from "../../../../server/shapes";
@@ -9,14 +9,11 @@ const add = z.object({ numbers: z.array(z.string()).min(1).max(500), reason: z.s
 
 // Vários de uma vez (colados da planilha). Um inválido reprova o lote inteiro e a resposta diz
 // quais: melhor que gravar metade e deixar a pessoa achando que todos estão protegidos.
-export const POST = handle({ body: add, configure: true }, async ({ q, body }) => {
+export const POST = handle({ body: add, configure: true }, async ({ q, body, deps }) => {
   const normalized = body.numbers.map((raw) => ({ raw, e164: toE164(raw) }));
   const invalid = normalized.filter((entry) => entry.e164 === null).map((entry) => entry.raw);
   if (invalid.length > 0) throw new ApiError(400, "invalid_numbers", invalid.join(", "));
-  const added = await q.exec(
-    `insert into do_not_call (organization_id, e164, reason) select $1, unnest($2::text[]), $3 on conflict do nothing`,
-    [q.organizationId, [...new Set(normalized.map((entry) => entry.e164))], body.reason || null],
-  );
+  const added = await addDoNotCallNumbers(q, [...new Set(normalized.map((entry) => entry.e164 as string))], body.reason || null, deps.clock.now());
   return { added };
 });
 

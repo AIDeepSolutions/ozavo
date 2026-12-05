@@ -95,6 +95,14 @@ describe("reminder and confirmation (C1)", () => {
     expect(await queueAt(org, hours(24))).toEqual(["confirmation:scheduled:blocked@0h", "reminder:reminder_window:blocked@24h"]);
   });
 
+  it("uses the real-send portão window when the school leaves test mode", async () => {
+    const org = await school();
+    await run(org, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2)", [org, at]));
+    await run(org, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '13:00', '14:00')", [org]));
+    await book(org, "+5531999990308");
+    expect(await queueAt(org, at)).toEqual(["confirmation:scheduled:blocked@0h", "reminder:reminder_window:pending@24h"]);
+  });
+
   it("replays the same request key without a second visit, and refuses the key for another request", async () => {
     const org = await school();
     const first = await book(org, "+5531999990303", VISIT_AT, { requestKey: "crm-1" });
@@ -186,9 +194,10 @@ describe("attendance and enrollment reported by the school (C2)", () => {
     const org = await school();
     const visits = await Promise.all(["+5531999990320", "+5531999990321", "+5531999990322"].map(async (phone) => (await book(org, phone)).visit));
     for (const v of visits) await report(org, v.id, { status: "attended" }, hours(49));
-    expect((await queueAt(org, hours(49))).filter((m) => m.startsWith("post_visit"))).toEqual(Array(3).fill("post_visit_objection:attended:simulated@49h"));
+    expect((await queueAt(org, hours(49))).filter((m) => m.startsWith("post_visit"))).toEqual(Array(3).fill("post_visit_objection:attended:pending@73h"));
     const [enrolled, negotiating, closed] = visits as [typeof visits[0], typeof visits[0], typeof visits[0]];
     expect((await report(org, enrolled.id, { status: "enrolled" }, hours(50))).visit.next).toEqual([]);
+    expect(await run(org, (q) => q.one<{ status: string }>("select status from school_visit_messages where visit_id = $1 and kind = 'post_visit_objection'", [enrolled.id]))).toEqual({ status: "canceled" });
     expect((await report(org, negotiating.id, { status: "negotiating" }, hours(50))).visit.next).toEqual(["enrolled", "closed"]);
     expect((await report(org, closed.id, { status: "closed" }, hours(50))).visit.next).toEqual([]);
     expect((await queueAt(org, hours(50))).filter((m) => m.startsWith("human_task"))).toEqual(["human_task:negotiating:simulated@50h"]);

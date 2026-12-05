@@ -1,4 +1,4 @@
-import { captureLead, findLeadForm, recordOrgEvent, withOrg, type LeadResult, type leadApiSchema, type leadFormSchema } from "@ozavo/core";
+import { captureLead, confirmLeadCapture, findLeadForm, recordOrgEvent, withOrg, type LeadResult, type leadApiSchema, type leadFormSchema } from "@ozavo/core";
 import type { z } from "zod";
 import type { ApiKeyArgs } from "./api-auth";
 import { UNKNOWN_IP, addressBucket, clientIp } from "./client-ip";
@@ -46,6 +46,7 @@ export async function submitLeadForm(request: Request, deps: ServerDeps, slug: s
       utm: body.utm ?? {},
       contactBasis: `consent:${form.noticeVersion}`,
       consentVersion: form.noticeVersion,
+      confirmationLink: (token) => `${deps.publicUrl.replace(/\/+$/, "")}/forms/confirm/${token}`,
     }, now));
   } catch (error) {
     // Desligado entre a leitura e a gravação: para quem está de fora, o formulário não existe mais.
@@ -71,6 +72,7 @@ export async function receiveLeadHook({ key, body, request, deps, org }: ApiKeyA
         utm: body.utm ?? {},
         contactBasis: body.contactBasis,
         ...(body.noticeVersion ? { consentVersion: body.noticeVersion } : {}),
+        ...(body.confirmContact ? { confirmedBy: "integrator" as const } : { confirmationLink: (token: string) => `${deps.publicUrl.replace(/\/+$/, "")}/forms/confirm/${token}` }),
       }, now);
       await recordOrgEvent(q, "inbound_hook_received", { slug: "lead", apiKeyId: key.id, captureId: captured.captureId, repeated: captured.repeated }, now);
       return captured;
@@ -78,5 +80,15 @@ export async function receiveLeadHook({ key, body, request, deps, org }: ApiKeyA
     return { status: result.repeated ? 200 : 202, data: result };
   } catch (error) {
     return leadFailure(error);
+  }
+}
+
+/** `POST /api/v1/forms/confirm/[token]`: o contato confirmou pelo link que recebeu. Sem sessão. */
+export async function confirmLead(deps: ServerDeps, token: string): Promise<{ confirmed: true }> {
+  try {
+    return await confirmLeadCapture(deps.db, token, deps.clock.now());
+  } catch (error) {
+    if (error instanceof Error && error.message === "not_found") throw notFound();
+    throw error;
   }
 }

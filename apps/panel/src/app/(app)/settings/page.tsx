@@ -287,6 +287,27 @@ function TranscriptionSetting({ t }: { t: SettingsDictionary }) {
   );
 }
 
+function RealSendSetting({ t }: { t: SettingsDictionary }) {
+  const canConfigure = useCanConfigure();
+  const setting = useApi<{ enabled: boolean }>("/real-send");
+  const save = useAction();
+  const enabled = setting.data?.enabled === true;
+  return (
+    <Panel title={t.realSendTitle} description={t.realSendLead}>
+      <div className="grid max-w-xl gap-4">
+        <Switch
+          checked={enabled}
+          onChange={(next) => void save.run(() => api("/real-send", { method: "PUT", body: { enabled: next } })).then(setting.reload)}
+          label={t.realSendSwitch}
+          disabled={!canConfigure || !setting.data || save.busy}
+        />
+        <ActionStatus action={save} />
+        <Notice tone={enabled ? "warn" : "neutral"}>{enabled ? t.realSendOn : t.realSendOff}</Notice>
+      </div>
+    </Panel>
+  );
+}
+
 export default function AiSettings() {
   const t = useDict(ptBR, en, es);
   const common = useDict(commonPtBR, commonEn, commonEs);
@@ -328,6 +349,7 @@ export default function AiSettings() {
       <OutcomeSetting t={t} />
       <AnalysisSetting t={t} />
       <TranscriptionSetting t={t} />
+      <RealSendSetting t={t} />
     </>
   );
 }
