@@ -23,7 +23,7 @@ function draftOf(tenant: TenantDetail) {
     plan,
     overageRule: (current?.overageRule ?? "pause_outbound") as Rule,
     overagePrice: current ? centsToReais(current.overagePriceCentsPerMinute) : "0",
-    price: current && plan === "custom" ? centsToReais(current.monthlyPriceCents) : "",
+    price: current && (plan === "custom" || plan === "essencial" || plan === "crescimento" || plan === "performance") && current.monthlyPriceCents > 0 ? centsToReais(current.monthlyPriceCents) : "",
     minutes: current && plan === "custom" ? String(current.includedMinutes) : "",
     channels: current && plan === "custom" ? String(current.maxConcurrentCalls) : "",
   };
@@ -41,6 +41,7 @@ export function PlanChangePanel({ tenant, reload }: { tenant: TenantDetail; relo
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const custom = draft.plan === "custom";
+  const school = draft.plan === "essencial" || draft.plan === "crescimento" || draft.plan === "performance";
 
   const values = () => {
     const overagePrice = reaisToCents(draft.overagePrice);
@@ -74,7 +75,8 @@ export function PlanChangePanel({ tenant, reload }: { tenant: TenantDetail; relo
         plan: draft.plan,
         overageRule: draft.overageRule,
         overagePriceCentsPerMinute: draft.overageRule === "bill_overage" ? overagePrice : 0,
-        ...(custom && { monthlyPriceCents: price, includedMinutes: minutes, maxConcurrentCalls: channels }),
+        ...((custom || school) && price !== null && { monthlyPriceCents: price }),
+        ...(custom && { includedMinutes: minutes, maxConcurrentCalls: channels }),
       },
     })
       .then(() => {
@@ -110,18 +112,18 @@ export function PlanChangePanel({ tenant, reload }: { tenant: TenantDetail; relo
             </Field>
           ) : null}
         </div>
-        {custom ? (
+        {custom || school ? (
           <fieldset className="grid gap-4 md:grid-cols-3">
-            <legend className="sr-only">{t.plans.custom}</legend>
+            <legend className="sr-only">{t.plans[custom ? "custom" : draft.plan]}</legend>
             <Field label={t.customPrice} error={invalid.price ? t.invalidNumber : undefined}>
-              <TextInput mono inputMode="decimal" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} required aria-invalid={invalid.price === true} />
+              <TextInput mono inputMode="decimal" value={draft.price} onChange={(event) => setDraft({ ...draft, price: event.target.value })} required={custom} aria-invalid={invalid.price === true} />
             </Field>
-            <Field label={t.customMinutes} error={invalid.minutes ? t.invalidNumber : undefined}>
+            {custom ? <Field label={t.customMinutes} error={invalid.minutes ? t.invalidNumber : undefined}>
               <TextInput mono inputMode="numeric" value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: event.target.value })} required aria-invalid={invalid.minutes === true} />
-            </Field>
-            <Field label={t.customChannels} error={invalid.channels ? t.invalidNumber : undefined}>
+            </Field> : null}
+            {custom ? <Field label={t.customChannels} error={invalid.channels ? t.invalidNumber : undefined}>
               <TextInput mono inputMode="numeric" value={draft.channels} onChange={(event) => setDraft({ ...draft, channels: event.target.value })} required aria-invalid={invalid.channels === true} />
-            </Field>
+            </Field> : null}
           </fieldset>
         ) : null}
         {tenant.billedByAsaas ? <Notice>{t.planChange.asaasNotice}</Notice> : null}

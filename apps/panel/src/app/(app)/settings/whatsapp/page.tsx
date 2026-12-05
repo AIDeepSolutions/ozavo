@@ -9,7 +9,7 @@ import { fill } from "../../../../i18n/locales";
 import commonPtBR from "../../../../i18n/pt-BR/common";
 import ptBR from "../../../../i18n/pt-BR/settings";
 import { useDict } from "../../../../i18n/provider";
-import { useApi } from "../../../../ui/api";
+import { api, useApi } from "../../../../ui/api";
 import { ActionStatus, useAction } from "../../../../ui/errors";
 import { Button, Field, Notice, Panel, Select, Switch, TextInput } from "../../../../ui/kit";
 import { useCanConfigure } from "../../../../ui/me";
@@ -48,6 +48,7 @@ export default function WhatsAppSettings() {
   return (
     <>
       <WhatsAppPanel onChanged={connector.reload} />
+      <MetaWhatsAppPanel />
 
       <Panel title={t.whatsappTitle} description={t.whatsappLead}>
         {connectedByQr ? (
@@ -145,5 +146,40 @@ export default function WhatsAppSettings() {
 
       <WhatsAppCallsPanel />
     </>
+  );
+}
+
+interface MetaAccountView { businessAccountId: string | null; phoneNumberId: string | null; displayLabel: string | null; enabled: boolean; messageCostMicrocents: number; costCeilingMicrocents: number; replyTemplateName: string | null; replyTemplateLanguage: string | null; accessToken: { configured: boolean }; verifyToken: { configured: boolean }; appSecret: { configured: boolean } }
+
+function MetaWhatsAppPanel() {
+  const t = useDict(ptBR, en, es);
+  const canConfigure = useCanConfigure();
+  const account = useApi<MetaAccountView>("/whatsapp/meta");
+  const save = useAction();
+  const [form, setForm] = useState({ businessAccountId: "", phoneNumberId: "", displayLabel: "", accessToken: "", verifyToken: "", appSecret: "", messageCostMicrocents: "0", costCeilingMicrocents: "0", replyTemplateName: "", replyTemplateLanguage: "pt_BR", enabled: false });
+  useEffect(() => {
+    const data = account.data;
+    if (!data) return;
+    setForm((current) => ({ ...current, businessAccountId: data.businessAccountId ?? "", phoneNumberId: data.phoneNumberId ?? "", displayLabel: data.displayLabel ?? "", messageCostMicrocents: String(data.messageCostMicrocents), costCeilingMicrocents: String(data.costCeilingMicrocents), replyTemplateName: data.replyTemplateName ?? "", replyTemplateLanguage: data.replyTemplateLanguage ?? "pt_BR", enabled: data.enabled }));
+  }, [account.data]);
+  return (
+    <Panel title={t.metaTitle} description={t.metaLead}>
+      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void save.run(() => api("/whatsapp/meta", { method: "PUT", body: { ...form, messageCostMicrocents: Number(form.messageCostMicrocents), costCeilingMicrocents: Number(form.costCeilingMicrocents) } })).then(account.reload); }}>
+        <fieldset disabled={!canConfigure} className="grid gap-3 md:grid-cols-2">
+          <Field label={t.metaBusinessAccount}><TextInput value={form.businessAccountId} onChange={(event) => setForm({ ...form, businessAccountId: event.target.value })} required /></Field>
+          <Field label={t.metaPhoneNumber}><TextInput value={form.phoneNumberId} onChange={(event) => setForm({ ...form, phoneNumberId: event.target.value })} required /></Field>
+          <Field label={t.metaDisplayLabel}><TextInput value={form.displayLabel} onChange={(event) => setForm({ ...form, displayLabel: event.target.value })} /></Field>
+          <Field label={t.metaAccessToken}><TextInput type="password" autoComplete="off" value={form.accessToken} onChange={(event) => setForm({ ...form, accessToken: event.target.value })} required={!account.data?.accessToken.configured} /></Field>
+          <Field label={t.metaVerifyToken}><TextInput type="password" autoComplete="off" value={form.verifyToken} onChange={(event) => setForm({ ...form, verifyToken: event.target.value })} required={!account.data?.verifyToken.configured} /></Field>
+          <Field label={t.metaAppSecret}><TextInput type="password" autoComplete="off" value={form.appSecret} onChange={(event) => setForm({ ...form, appSecret: event.target.value })} required={!account.data?.appSecret.configured} /></Field>
+          <Field label={t.metaMessageCost}><TextInput type="number" min="0" value={form.messageCostMicrocents} onChange={(event) => setForm({ ...form, messageCostMicrocents: event.target.value })} /></Field>
+          <Field label={t.metaCostCeiling}><TextInput type="number" min="0" value={form.costCeilingMicrocents} onChange={(event) => setForm({ ...form, costCeilingMicrocents: event.target.value })} /></Field>
+          <Field label={t.metaTemplateName}><TextInput value={form.replyTemplateName} onChange={(event) => setForm({ ...form, replyTemplateName: event.target.value })} /></Field>
+          <Field label={t.metaTemplateLanguage}><TextInput value={form.replyTemplateLanguage} onChange={(event) => setForm({ ...form, replyTemplateLanguage: event.target.value })} /></Field>
+        </fieldset>
+        <Switch label={t.metaEnabled} disabled={!canConfigure || save.busy} checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })} />
+        {canConfigure ? <div className="flex items-center gap-3"><Button type="submit" busy={save.busy}>{t.metaSave}</Button><ActionStatus action={save} /></div> : null}
+      </form>
+    </Panel>
   );
 }

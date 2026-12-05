@@ -67,7 +67,7 @@ const finops: FinopsDictionary = {
     sends: "Envíos activos por mes",
     users: "Usuarios",
     of: "{used} de {max}",
-    noChannel: "El canal todavía no existe: el límite es informativo y no hay consumo.",
+    noChannel: "Acumulado en el ciclo / límite. El canal está desactivado de fábrica.",
     addon: "Adicional Recupera (+{text} créditos, +{minutes} min, +{sends} envíos; usuarios del plan): todavía no disponible.",
     none: "Esta organización no tiene un plan con estos límites.",
     billing: "Plan y cobro",

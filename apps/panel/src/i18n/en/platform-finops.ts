@@ -1,6 +1,7 @@
 import type ptBR from "../pt-BR/platform-finops";
 
 const platformFinops: typeof ptBR = {
+  schoolCatalog: { title: "School plan prices", lead: "Set the monthly price per plan. Empty keeps it as to be defined.", pending: "to be defined", save: "Save", plans: { essencial: "Essential", crescimento: "Growth", performance: "Performance" } },
   fixedTitle: "Installation cost · {month} (UTC)",
   allocationNote: "UTC calendar month, including platform and tenant usage. Real cost per minute = (providers + recorded telephony + number monthly fees + VPS + Asaas fees) ÷ spoken minutes. Full monthly costs, without daily proration. Provider list prices, not invoices. Independent of the subscription cycles below.",
   notInformed: "Not informed",

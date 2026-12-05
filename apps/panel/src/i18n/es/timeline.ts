@@ -285,6 +285,7 @@ const timeline: TimelineDictionary = {
     whatsapp_answer_failed: "El agente no pudo contestar la llamada por WhatsApp, que siguió sonando en el celular. Revisa la línea Llamadas por WhatsApp en Salud.",
     transfer_unanswered: "La transferencia no fue atendida.",
     outbound_disabled: "Las llamadas salientes estaban desactivadas.",
+    real_send_disabled: "Los envíos reales estaban desactivados para esta escuela.",
     outside_window: "Fuera del horario permitido para llamadas salientes.",
     do_not_call: "El número está en la lista de no llamar.",
     daily_cap_reached: "Se había alcanzado el tope diario de llamadas de esta línea.",

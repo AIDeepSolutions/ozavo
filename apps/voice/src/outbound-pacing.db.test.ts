@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { openTestDbs } from "../../../packages/core/test/helpers";
 import { AsteriskCalls } from "./asterisk-transport";
 import { startOutboundCall } from "./outbound";
-import { callsOf, createAgent, createOrganization, createPhoneNumber, createTrunk, eventsOf, fakeAri, fakeClock } from "./testing/db";
+import { callsOf, createAgent, createOrganization, createPhoneNumber, createTrunk, eventsOf, fakeAri, fakeClock, enableRealSend } from "./testing/db";
 
 const { app, owner } = openTestDbs();
 afterAll(async () => {
@@ -22,6 +22,7 @@ async function scene(label: string) {
   const trunkId = await createTrunk(app, organizationId, { callerId: LINE });
   await createPhoneNumber(app, organizationId, trunkId, LINE, agentId);
   await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end, timezone) values ($1, true, '00:00', '23:59', 'UTC')", [organizationId]));
+  await enableRealSend(app, organizationId);
   const ari = fakeAri();
   const clock = fakeClock();
   const calls = new AsteriskCalls({ ari, db: app, clock, log: () => undefined });

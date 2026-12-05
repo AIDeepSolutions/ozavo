@@ -1,4 +1,5 @@
 const platformFinops = {
+  schoolCatalog: { title: "Preços dos planos escolares", lead: "Defina o preço mensal por plano. Vazio mantém o valor a definir.", pending: "a definir", save: "Salvar", plans: { essencial: "Essencial", crescimento: "Crescimento", performance: "Performance" } },
   fixedTitle: "Custo da instalação · {month} (UTC)",
   allocationNote: "Mês do calendário UTC, incluindo uso da plataforma e das empresas. Custo real por minuto = (provedores + telefonia gravada + mensalidades dos números + VPS + taxas do Asaas) ÷ minutos falados. Custos mensais integrais, sem proporção por dias. Valores de tabela dos provedores, não de fatura. Independente dos ciclos na tabela abaixo.",
   notInformed: "Não informado",

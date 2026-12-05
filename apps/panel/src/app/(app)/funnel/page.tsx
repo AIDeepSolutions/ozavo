@@ -20,15 +20,17 @@ function download(csv: string, name: string) {
 }
 export default function FunnelPage() {
   const t = useDict(ptBR,en,es); const errors = useErrorText(); const canConfigure = useCan("funnel.import");
-  const [from,setFrom] = useState(""); const [until,setUntil] = useState(""); const [source,setSource] = useState("");
-  const query = new URLSearchParams(); if (from) query.set("from",from); if (until) query.set("until",until); if (source) query.set("source",source);
+  const [from,setFrom] = useState(""); const [until,setUntil] = useState(""); const [source,setSource] = useState(""); const [campaign,setCampaign] = useState(""); const [unitFilter,setUnitFilter] = useState("");
+  const query = new URLSearchParams(); if (from) query.set("from",from); if (until) query.set("until",until); if (source) query.set("source",source); if (campaign) query.set("campaign",campaign); if (unitFilter) query.set("unit",unitFilter);
   const report = useApi<Report>(`/funnel?${query}`);
   return <>
     <PageHeader title={t.title} lead={t.lead} actions={<Button disabled={!report.data} onClick={() => report.data && download(report.data.csv,"funnel.csv")}>{t.export}</Button>} />
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-5">
       <Field label={t.from}><TextInput type="date" value={from} onChange={e => setFrom(e.target.value)} /></Field>
       <Field label={t.until}><TextInput type="date" value={until} onChange={e => setUntil(e.target.value)} /></Field>
       <Field label={t.source}><TextInput value={source} maxLength={200} onChange={e => setSource(e.target.value)} /></Field>
+      <Field label={t.campaign}><TextInput value={campaign} maxLength={200} onChange={e => setCampaign(e.target.value)} /></Field>
+      <Field label={t.unitFilter}><TextInput value={unitFilter} maxLength={200} onChange={e => setUnitFilter(e.target.value)} /></Field>
     </div>
     {report.error ? <Notice tone="fail">{errors(report.error)}</Notice> : null}
     <Notice>{t.cohort}</Notice>

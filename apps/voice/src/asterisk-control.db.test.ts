@@ -26,8 +26,7 @@ import {
   kindsOf,
   secretKey,
   testSchedule,
-  type FakeAri,
-} from "./testing/db";
+  type FakeAri, enableRealSend } from "./testing/db";
 import { waitFor } from "./testing/helpers";
 import { applyTrunks, BLOCK_TOO_WIDE_REASON, checkTrunks, extraNameReason, type TrunksDeps } from "./trunks";
 import { createSimulatedEngine } from "@ozavo/voice-engine";
@@ -221,6 +220,7 @@ describe("ligação de saída", { timeout: 120_000 }, () => {
     const agentId = await createAgent(app, organizationId);
     const trunkId = await createTrunk(app, organizationId, { callerId: "+553133334444" });
     await createPhoneNumber(app, organizationId, trunkId, "+553133334444", agentId);
+    await enableRealSend(app, organizationId);
     if (policy === "on") await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '00:00', '23:59')", [organizationId]));
     const ari = fakeAri();
     const clock = fakeClock();

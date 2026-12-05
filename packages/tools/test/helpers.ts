@@ -87,8 +87,14 @@ export async function putSetting(app: Db, organizationId: string, key: string, v
   );
 }
 
+/** Liga a chave "envio real" da escola: os testes de envio a ligam de propósito, porque o padrão é desligada. */
+export async function enableRealSend(app: Db, organizationId: string): Promise<void> {
+  await withSystem(app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, now()) on conflict (organization_id) do update set enabled = true", [organizationId]));
+}
+
 export async function putWhatsAppConnector(app: Db, organizationId: string, type: "deskcomm" | "webhook" = "webhook"): Promise<void> {
   await putSetting(app, organizationId, "whatsapp.connector", { type, url: "https://wa.example.com/send", token: encryptSecret("wa-token", secretKey) });
+  await enableRealSend(app, organizationId);
 }
 
 export async function createUser(app: Db, organizationId: string, whatsapp: string | null): Promise<string> {
@@ -194,11 +200,11 @@ export async function seedCallerHistory(
 }
 
 /**
- * Passe do portão de envio para um teste sem banco: um `OrgQuery` vazio da organização `organizationId` (sem opt-out, sem lista de
+ * Passe do portão de envio para um teste sem banco: um `OrgQuery` vazio da organização `organizationId` (com a chave de envio real ligada, sem opt-out, sem lista de
  * não contatar, sem equipe, política padrão) e o relógio às 12:00 de Brasília, dentro da janela.
  */
 export async function permitFor(to: string, organizationId: string = randomUUID()): Promise<SendPermit> {
-  const empty: OrgQuery = { organizationId, one: async () => null, many: async () => [], exec: async () => 0 };
+  const empty: OrgQuery = { organizationId, one: async <T>(sql: string) => (sql.includes("real_send_settings") ? ({ enabled: true } as T) : null), many: async () => [], exec: async () => 0 };
   const decision = await checkSendAllowed(empty, to, "whatsapp", { now: () => t0 });
   if (!decision.allowed) throw new Error(`test permit refused: ${decision.code}`);
   return decision.permit;

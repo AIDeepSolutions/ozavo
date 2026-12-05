@@ -8,7 +8,7 @@ import type { AriChannel } from "./ari";
 import { AsteriskCalls } from "./asterisk-transport";
 import { handleInbound } from "./inbound";
 import { startOutboundCall } from "./outbound";
-import { callsOf, createAgent, createOrganization, createPhoneNumber, createTrunk, eventsOf, fakeAri, fakeClock } from "./testing/db";
+import { callsOf, createAgent, createOrganization, createPhoneNumber, createTrunk, eventsOf, fakeAri, fakeClock, enableRealSend } from "./testing/db";
 
 const { app, owner } = openTestDbs();
 afterAll(async () => {
@@ -26,6 +26,7 @@ async function tenant(label: string, number: string) {
   const trunkId = await createTrunk(app, organizationId, { callerId: number });
   await createPhoneNumber(app, organizationId, trunkId, number, agentId);
   await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end, timezone) values ($1, true, '00:00', '23:59', 'UTC')", [organizationId]));
+  await enableRealSend(app, organizationId);
   return { organizationId, agentId, trunkId, number };
 }
 

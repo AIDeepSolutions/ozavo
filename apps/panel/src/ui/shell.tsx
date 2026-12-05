@@ -54,6 +54,7 @@ const NAV = [
   { href: "/finops", key: "finops", icon: Gauge },
   { href: "/team", key: "team", icon: UsersThree },
   { href: "/audit", key: "audit", icon: ClockCounterClockwise },
+  { href: "/integrations", key: "integrations", icon: PlugsConnected },
   { href: "/platform/tenants", key: "tenants", icon: Buildings },
   { href: "/platform/finops", key: "platformFinops", icon: ChartLineUp },
   { href: "/platform/audit", key: "platformAudit", icon: ClockCounterClockwise },

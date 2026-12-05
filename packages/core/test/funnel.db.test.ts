@@ -86,6 +86,13 @@ describe("funnel state persistence and indicators", () => {
     expect((await withOrg(app,org,q => funnelReport(q,{source:"missing"}))).items).toEqual([]);
     expect(report.csv).toContain('"Fictício"');
   });
+  it("filtra os indicadores por campanha e unidade sem misturar organizações", async () => {
+    const id = await imported("+5531999990999");
+    await withOrg(app, org, q => q.exec("update funnel_opportunities set campaign = 'matriculas-2027', unit = 'Centro' where id = $1", [id]));
+    expect((await withOrg(app, org, q => funnelReport(q, { campaign: "matriculas-2027", unit: "Centro" }))).items.map(item => item.id)).toEqual([id]);
+    expect((await withOrg(app, org, q => funnelReport(q, { campaign: "outra" }))).items).toEqual([]);
+    expect((await withOrg(app, otherOrg, q => funnelReport(q, { campaign: "matriculas-2027" }))).items).toEqual([]);
+  });
   it("rejects foreign contacts and events even when the opportunity belongs to the caller", async () => {
     const foreignId = await imported("+5531999990902");
     const foreignContact = await withOrg(app,org,q => q.one<{contact_id:string}>("select contact_id from funnel_opportunities where id=$1",[foreignId]));

@@ -22,7 +22,7 @@ describe("erase_funnel_contact", () => {
     const b = await school("Leads erase B");
     for (const s of [a, b]) {
       await withOrg(app, s.org, async (q) => {
-        await captureLead(q, { channel: "api", payload: { name: "Pessoa Fictícia", phone: PHONE, unit: "Centro" }, source: "test", utm: {}, contactBasis: "consent" }, at);
+        await captureLead(q, { channel: "api", confirmedBy: "integrator", payload: { name: "Pessoa Fictícia", phone: PHONE, unit: "Centro" }, source: "test", utm: {}, contactBasis: "consent" }, at);
         const opp = await q.one<{ id: string }>("select id from funnel_opportunities");
         // Histórico de etapa vindo do funil (t767): só a função do banco o apaga.
         await q.exec("insert into funnel_stage_events (organization_id, opportunity_id, actor_user_id, at, from_stage, to_stage) values ($1,$2,$3,$4,'new','contacted')", [s.org, opp!.id, s.user, at]);

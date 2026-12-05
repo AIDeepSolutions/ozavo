@@ -19,6 +19,8 @@ const platformAudit = {
     tenant_rcd_changed: "Alterou a identidade RCD",
     plan_changed: "Trocou o plano da plataforma",
     operation_settings_changed: "Alterou os limites de operação",
+    real_send_changed: "Alterou o envio real",
+    survey_lifecycle_changed: "Alterou o ciclo de vida da pesquisa",
     asaas_config_changed: "Alterou a configuração do Asaas",
     asaas_events_retried: "Reenviou os eventos do Asaas",
     other: "Registro {kind}",

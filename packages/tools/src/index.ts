@@ -8,6 +8,7 @@ export * from "./run-tool";
 export * from "./to-spec";
 export * from "./net/safe-fetch";
 export * from "./connectors/whatsapp";
+export * from "./connectors/meta-whatsapp";
 export * from "./connectors/waha";
 export * from "./connectors/webhook";
 export { readAgendaConnector } from "./connectors/agenda-settings";

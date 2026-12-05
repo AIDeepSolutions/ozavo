@@ -26,6 +26,7 @@ type Wait = (approvalId: string, ctx: FakeContext) => Promise<ApprovalOutcome>;
  */
 async function fixture(label: string, options: { connector?: "webhook" | "deskcomm" | null; direction?: "inbound" | "outbound"; trust?: boolean; onWait?: Wait } = {}): Promise<FakeContext> {
   const ctx = await createFixture(app, label, { onWait: options.onWait });
+  await withSystem(app, (q) => q.exec("insert into real_send_settings (organization_id, enabled, updated_at) values ($1, true, $2)", [ctx.organizationId, t0]));
   const inbound = (options.direction ?? "inbound") === "inbound";
   await withSystem(app, (q) =>
     q.exec("update calls set direction = $2, from_e164 = $3, to_e164 = $4 where id = $1", [ctx.callId, inbound ? "inbound" : "outbound", inbound ? CALLER : "+553133334444", inbound ? "+553133334444" : CALLER]),
@@ -447,7 +448,7 @@ describe("send_whatsapp: portão de envio (t838)", () => {
   });
 
   it("fora do horário local: nada sai para o contato, e o envio à equipe continua", async () => {
-    const ctx = await fixture("gate janela", { trust: true });
+    const ctx = await fixture("gate janela", { direction: "outbound", trust: true });
     await createUser(app, ctx.organizationId, "+5531988887777");
     ctx.advance(12 * 60 * 60_000); // 00:00 em Brasília
     const net = fakeFetch();

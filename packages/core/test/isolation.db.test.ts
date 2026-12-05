@@ -80,6 +80,9 @@ const factories: Record<string, Factory> = {
   usage_ledger: (organization_id, p) => ({ organization_id, call_id: p.calls?.id, engine: "simulated", at }),
   plan_subscriptions: (organization_id) => ({ organization_id, plan: "starter", monthly_price_cents: 49700, included_minutes: 300, max_concurrent_calls: 2, cycle_started_on: "2026-01-15", updated_at: at }),
   usage_alerts: (organization_id) => ({ organization_id, period_start: "2026-01-15", threshold: 80, consumed_seconds: 14400, included_seconds: 18000, at }),
+  plan_message_usage: (organization_id) => ({ organization_id, period_start: "2026-01-15", text_credits: 1, sends: 1, updated_at: at }),
+  plan_message_usage_alerts: (organization_id) => ({ organization_id, period_start: "2026-01-15", metric: "sends", threshold: 80, consumed: 1, included: 2, at }),
+  platform_school_plan_prices: (organization_id, p) => ({ organization_id, plan: "essencial", monthly_price_cents: 100, updated_by: p.users?.id, updated_at: at }),
   overage_charges: (organization_id) => ({
     organization_id,
     period_start: "2026-01-15",
@@ -100,13 +103,22 @@ const factories: Record<string, Factory> = {
   }),
   platform_fixed_costs: (organization_id) => ({ organization_id, month: "2026-01-01", vps_cents: 1000, updated_at: at }),
   operation_settings: (organization_id) => ({ organization_id, updated_at: at }),
+  real_send_settings: (organization_id, p) => ({ organization_id, updated_at: at, updated_by: p.users?.id }),
   cadence_breakers: (organization_id) => ({ organization_id, line_e164: "+553133330000", day: "2026-01-15", total_calls: 1200, short_calls: 950, tripped_at: at }),
   // Encerrado de propósito: só cabe um pedido ABERTO na instalação inteira, e aqui há duas organizações.
   update_requests: (organization_id, p) => ({ organization_id, requested_by: p.users?.id, status: "succeeded", from_version: "0.1.0", target_version: "0.2.0" }),
   update_agent_status: (organization_id) => ({ organization_id, last_seen_at: at, announced_version: "0.1.0" }),
   whatsapp_sessions: (organization_id) => ({ organization_id, session_name: unique("session") }),
   whatsapp_call_sessions: (organization_id) => ({ organization_id, session_name: unique("call-session") }),
+  whatsapp_meta_accounts: (organization_id) => ({ organization_id, business_account_id: unique("business"), phone_number_id: unique("phone-id"), access_token_enc: "enc-token", verify_token_enc: "enc-verify", app_secret_enc: "enc-secret", created_at: at, updated_at: at }),
+  whatsapp_meta_conversations: (organization_id) => ({ organization_id, phone_e164: `+55${Math.floor(1e10 + Math.random() * 9e10)}`, last_inbound_at: at }),
+  whatsapp_meta_messages: (organization_id) => ({ organization_id, message_id: unique("wamid"), phone_e164: `+55${Math.floor(1e10 + Math.random() * 9e10)}`, direction: "inbound", body: "Mensagem fictícia", status: "received", at }),
   organization_events: (organization_id, p) => ({ organization_id, at, kind: "isolation_probe", actor_user_id: p.users?.id, payload: {} }),
+  external_refs: (organization_id) => ({ organization_id, entity: "enrollment", entity_id: unique("entity"), source: "erp:csv", external_id: unique("external") }),
+  integration_events: (organization_id) => ({ organization_id, event_name: "enrollment.updated", version: 1, source: "erp:csv", idempotency_key: unique("event"), payload: {} }),
+  inbound_events: (organization_id) => ({ organization_id, source: "erp:csv", external_event_id: unique("inbound"), event_name: "enrollment.updated", version: 1, payload: {} }),
+  integration_exceptions: (organization_id) => ({ organization_id, source: "erp:csv", event_name: "enrollment.updated", idempotency_key: unique("exception"), reason: "Falha fictícia" }),
+  integration_reconciliation_reports: (organization_id) => ({ organization_id, adapter: "erp-csv", status: "completed", divergences: [], started_at: at }),
   share_links: (organization_id, p) => ({
     organization_id,
     call_id: p.calls?.id,
@@ -133,6 +145,7 @@ const APPEND_ONLY_TABLES: Record<string, string> = {
   funnel_stage_events: "auditoria imutável das transições do funil",
   school_visit_events: "histórico das situações da visita; só sai pela cascata do apagamento da visita",
   organization_events: "auditoria dos direitos de quem ligou (registro 0014): registro que se reescreve não prova nada",
+  plan_message_usage_alerts: "alerta de franquia por ciclo; só nasce uma vez por limiar",
 };
 const isAppendOnly = (table: string): boolean => Object.hasOwn(APPEND_ONLY_TABLES, table);
 const PERMISSION_DENIED = { code: "42501", message: expect.stringMatching(/permission denied/) };

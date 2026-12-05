@@ -286,6 +286,7 @@ const timeline = {
     whatsapp_answer_failed: "O agente não conseguiu atender a ligação pelo WhatsApp, que continuou tocando no celular. Confira a linha Ligação pelo WhatsApp em Saúde.",
     transfer_unanswered: "A transferência não foi atendida.",
     outbound_disabled: "As ligações de saída estavam desligadas.",
+    real_send_disabled: "O envio real estava desligado para esta escola.",
     outside_window: "Fora do horário permitido para ligações de saída.",
     do_not_call: "O número está na lista de não ligar.",
     daily_cap_reached: "O teto diário de ligações desta linha tinha sido atingido.",

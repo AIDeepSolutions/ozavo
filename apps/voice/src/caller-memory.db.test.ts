@@ -20,8 +20,7 @@ import {
   manualTransport,
   sessionHarness,
   t0,
-  type SessionHarness,
-} from "./testing/db";
+  type SessionHarness, enableRealSend } from "./testing/db";
 import { waitFor } from "./testing/helpers";
 
 /**
@@ -117,6 +116,7 @@ describe("memória do número numa chamada feita", { timeout: 120_000 }, () => {
     const trunkId = await createTrunk(app, organizationId, { callerId: line });
     await createPhoneNumber(app, organizationId, trunkId, line, agentId);
     await withSystem(app, (q) => q.exec("insert into outbound_policy (organization_id, enabled, window_start, window_end) values ($1, true, '00:00', '23:59')", [organizationId]));
+    await enableRealSend(app, organizationId);
 
     // Ontem o número ligou para a empresa e ficou uma pendência aberta.
     const inbound = await createCall(app, organizationId, agentId, new Date(t0.getTime() - 86_400_000));

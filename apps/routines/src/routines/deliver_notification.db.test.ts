@@ -2,7 +2,7 @@ import { encryptSecret, withSystem, type Clock } from "@ozavo/core";
 import { wahaSessionName } from "@ozavo/tools";
 import { afterAll, describe, expect, it } from "vitest";
 import { startFakeWaha } from "../../../../packages/tools/test/fake-waha";
-import { createCall, createNotification, createOrganization, createUser, depsFor, fakeFetch, fakeLookup, openTestDbs, putSetting, putWhatsAppConnector, secretKey, t0, task } from "../../test/helpers";
+import { createCall, createNotification, enableRealSend, createOrganization, createUser, depsFor, fakeFetch, fakeLookup, openTestDbs, putSetting, putWhatsAppConnector, secretKey, t0, task } from "../../test/helpers";
 import deliverNotification from "./deliver_notification";
 
 const { app, owner } = openTestDbs();
@@ -40,6 +40,17 @@ describe("deliver_notification", () => {
       { url: "https://wa.example.com/send", method: "POST", headers: { authorization: "Bearer wa-token", "content-type": "application/json", "idempotency-key": id }, body: { to: "+5531988887777", text: "Cliente pediu retorno.", callId } },
     ]);
     expect(await rowOf(id)).toEqual({ status: "sent", error: null });
+  });
+
+  it("whatsapp: com a chave de envio real desligada nada sai e o aviso fica failed com o motivo", async () => {
+    const org = await createOrganization(app, "deliver key off");
+    await putWhatsAppConnector(app, org);
+    await withSystem(app, (q) => q.exec("update real_send_settings set enabled = false where organization_id = $1", [org]));
+    const id = await createNotification(app, org, "whatsapp", "+5531988887777");
+    const net = fakeFetch();
+    await run(org, id, net);
+    expect(net.requests).toEqual([]);
+    expect(await rowOf(id)).toMatchObject({ status: "failed", error: expect.stringContaining("real_send_disabled") });
   });
 
   it("webhook: chama o webhook cadastrado com o nome do aviso", async () => {
@@ -103,6 +114,7 @@ describe("deliver_notification", () => {
   it("whatsapp pelo número conectado (conector waha): confere o número e envia ao endereço canônico", async () => {
     const org = await createOrganization(app, "deliver waha");
     await putSetting(app, org, "whatsapp.connector", { type: "waha" }, false);
+    await enableRealSend(app, org);
     waha.connect(wahaSessionName(org), "553133330000");
     waha.contacts.set("5531988887777", "553188887777@c.us");
     const id = await createNotification(app, org, "whatsapp", "+5531988887777");
@@ -116,6 +128,7 @@ describe("deliver_notification", () => {
   it("conector waha: consulta de endereço indisponível não derruba a entrega, e a ressalva fica no aviso enviado", async () => {
     const org = await createOrganization(app, "deliver waha sem consulta");
     await putSetting(app, org, "whatsapp.connector", { type: "waha" }, false);
+    await enableRealSend(app, org);
     waha.connect(wahaSessionName(org), "553133330000");
     waha.sent.length = 0;
     waha.override("GET /api/contacts/check-exists", { status: 400, body: { message: "Enable NOWEB store" } });
@@ -129,6 +142,7 @@ describe("deliver_notification", () => {
   it("conector waha: número sem WhatsApp e sessão desconectada ficam no aviso como falha com o motivo, e nada sai", async () => {
     const org = await createOrganization(app, "deliver waha falha");
     await putSetting(app, org, "whatsapp.connector", { type: "waha" }, false);
+    await enableRealSend(app, org);
     waha.connect(wahaSessionName(org), "553133330000");
     waha.sent.length = 0;
     const deps = depsFor(app, { fetch: fakeFetch().fetch, lookup: fakeLookup(), waha: waha.options, clock: noon });
@@ -165,6 +179,7 @@ describe("deliver_notification: portão de envio", () => {
     if (via === "webhook") await putWhatsAppConnector(app, org);
     else {
       await putSetting(app, org, "whatsapp.connector", { type: "waha" }, false);
+    await enableRealSend(app, org);
       waha.connect(wahaSessionName(org), "553133330000");
       waha.contacts.set(CONTACT.slice(1), `${CONTACT.slice(1)}@c.us`);
     }
